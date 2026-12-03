@@ -1,0 +1,10 @@
+{
+  "name": "column-formwork-pressure",
+  "version": "1.0.0",
+  "description": "柱模側壓力計算（ACI 347R-14）",
+  "private": true,
+  "scripts": {
+    "test": "node test/calc.test.js",
+    "start": "python3 -m http.server 8000"
+  }
+}

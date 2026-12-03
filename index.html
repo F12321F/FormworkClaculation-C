@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>柱模側壓力計算</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>柱模側壓力計算</h1>
+    <p class="sub">依 ACI 347R-14（SI 單位）· 柱：平面尺寸皆不大於 2 m 之構件</p>
+  </header>
+
+  <main>
+    <section class="card" id="inputs">
+      <h2>輸入條件</h2>
+
+      <fieldset>
+        <legend>柱尺寸</legend>
+        <label>柱寬 B (m)<input type="number" id="width" value="0.8" step="0.05" min="0" /></label>
+        <label>柱深 D (m)<input type="number" id="depth" value="0.8" step="0.05" min="0" /></label>
+        <label>澆置高度 h (m)<input type="number" id="height" value="4.0" step="0.1" min="0" /></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>澆置速率</legend>
+        <div class="radio-row">
+          <label class="inline"><input type="radio" name="rateMode" value="direct" checked /> 直接輸入</label>
+          <label class="inline"><input type="radio" name="rateMode" value="time" /> 由澆置時間推算</label>
+        </div>
+        <label id="rateDirect">澆置速率 R (m/h)<input type="number" id="rate" value="3.0" step="0.1" min="0" /></label>
+        <label id="rateTime" hidden>澆置總時間 (分鐘)<input type="number" id="minutes" value="60" step="1" min="0" /></label>
+      </fieldset>
+
+      <fieldset>
+        <legend>混凝土</legend>
+        <label>混凝土溫度 T (°C)<input type="number" id="temp" value="25" step="1" /></label>
+        <label>混凝土密度 w (kg/m³)<input type="number" id="density" value="2400" step="10" min="0" /></label>
+        <label>水泥 / 摻料 / 緩凝劑
+          <select id="chemistry"></select>
+        </label>
+        <label class="inline check"><input type="checkbox" id="hydro" />
+          採全液壓（自充填混凝土、坍度 &gt; 175 mm、內部振動深度 &gt; 1.2 m、外模振動等情況）</label>
+      </fieldset>
+
+      <fieldset>
+        <legend>安全係數（選用）</legend>
+        <label>載重係數<input type="number" id="factor" value="1.0" step="0.05" min="0" /></label>
+      </fieldset>
+    </section>
+
+    <section class="card" id="results">
+      <h2>計算結果</h2>
+      <div id="errors" class="errors" hidden></div>
+      <div class="big">
+        <div>最大側壓力 P<sub>max</sub></div>
+        <div class="value"><span id="pmax">—</span> <small>kPa</small></div>
+        <div class="tf"><span id="pmaxTf">—</span> tf/m²</div>
+        <div id="governs" class="badge"></div>
+      </div>
+      <table>
+        <tbody id="detail"></tbody>
+      </table>
+      <ul id="notes" class="notes"></ul>
+
+      <h3>側壓力分佈圖</h3>
+      <svg id="chart" viewBox="0 0 360 420" role="img" aria-label="側壓力分佈圖"></svg>
+    </section>
+
+    <section class="card" id="formula">
+      <h2>計算依據</h2>
+      <ul>
+        <li>柱（ACI 347R-14 §4.2.2.1）：
+          <code>C<sub>max</sub> = C<sub>w</sub>·C<sub>c</sub>·[7.2 + 785R / (T + 17.8)]</code> kPa</li>
+        <li>下限：<code>30·C<sub>w</sub></code> kPa；上限：液壓 <code>ρ·g·h</code></li>
+        <li>單位重係數 C<sub>w</sub>：w &lt; 2240 時 <code>0.5(1 + w/2320)</code>（≥ 0.80）；2240–2400 時 1.0；w &gt; 2400 時 <code>w/2320</code></li>
+        <li>化學係數 C<sub>c</sub>：1.0 / 1.2 / 1.4，依水泥種類、摻料及緩凝劑</li>
+        <li>適用：坍度 ≤ 175 mm、一般內部振動且振動深度 ≤ 1.2 m；不符合時應採全液壓</li>
+        <li>側壓分佈：自頂部依液壓線性增加至深度 h<sub>c</sub> = P<sub>max</sub>/γ，以下維持 P<sub>max</sub></li>
+      </ul>
+      <p class="disclaimer">本工具僅供初步估算參考，實際模板設計應由專業技師依相關規範及現場條件檢核。</p>
+    </section>
+  </main>
+
+  <script src="calc.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
