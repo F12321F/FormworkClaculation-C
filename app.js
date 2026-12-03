@@ -11,6 +11,7 @@
     minimum: '下限 30·Cw 控制',
     hydrostatic: '液壓控制',
     'hydrostatic-forced': '全液壓（使用者指定）',
+    'hydrostatic-rate': '液壓（牆 R > 4.5 m/h）',
   };
 
   // 化學係數選單
@@ -25,7 +26,16 @@
     return document.querySelector('input[name=rateMode]:checked').value;
   }
 
+  function elementType() {
+    return document.querySelector('input[name=element]:checked').value;
+  }
+
   function update() {
+    const element = elementType();
+    const isWall = element === 'wall';
+    $('dimLegend').textContent = isWall ? '牆尺寸' : '柱尺寸';
+    $('widthLabel').textContent = isWall ? '牆長 L (m)' : '柱寬 B (m)';
+    $('depthLabel').textContent = isWall ? '牆厚 t (m)' : '柱深 D (m)';
     const mode = rateMode();
     $('rateDirect').hidden = mode !== 'direct';
     $('rateTime').hidden = mode !== 'time';
@@ -35,7 +45,8 @@
     const factor = num('factor') > 0 ? num('factor') : 1;
     const B = num('width'), D = num('depth');
 
-    const r = C.columnPressure({
+    const r = C.lateralPressure({
+      element,
       height: h, rate, temp: num('temp'), density: num('density'),
       chemistry: sel.value, forceHydrostatic: $('hydro').checked,
     });
@@ -45,7 +56,7 @@
       errBox.hidden = false;
       errBox.innerHTML = r.errors.map((e) => `• ${e}`).join('<br>');
       $('pmax').textContent = '—'; $('pmaxTf').textContent = '—';
-      $('governs').textContent = ''; $('detail').innerHTML = ''; $('notes').innerHTML = '';
+      $('governs').textContent = ''; $('formulaUsed').textContent = ''; $('detail').innerHTML = ''; $('notes').innerHTML = '';
       $('chart').innerHTML = '';
       return;
     }
@@ -55,9 +66,14 @@
     $('pmax').textContent = fmt(pd);
     $('pmaxTf').textContent = fmt(pd * KPA_TO_TF);
     $('governs').textContent = GOVERNS[r.governs];
+    $('formulaUsed').textContent = `採用公式：${r.formulaLabel}`;
+    document.querySelectorAll('.ftable tr[data-f]').forEach((tr) => {
+      tr.classList.toggle('active', tr.dataset.f === r.formulaKey);
+    });
 
     const notes = [...r.notes];
-    if (Math.max(B, D) > 2) notes.push('柱平面尺寸大於 2 m，依 ACI 347 應視為牆，請改用牆模公式。');
+    if (!isWall && Math.max(B, D) > 2) notes.push('柱平面尺寸大於 2 m，依 ACI 347 應視為牆，請切換為「牆模」。');
+    if (isWall && B > 0 && D > 0 && Math.max(B, D) <= 2) notes.push('牆之平面尺寸皆不大於 2 m，依 ACI 347 應視為柱，請切換為「柱模」。');
     if (factor !== 1) notes.push(`下列設計值已乘以載重係數 ${factor}。`);
 
     const rows = [
@@ -65,15 +81,20 @@
       ['單位重係數 Cw', fmt(r.Cw, 3)],
       ['化學係數 Cc', fmt(r.Cc, 1)],
       ['混凝土單位重 γ', `${fmt(r.gamma)} kN/m³`],
-      ['ACI 公式值', `${fmt(r.formula)} kPa`],
+      ['ACI 公式值', r.formula === null ? '—（採液壓）' : `${fmt(r.formula)} kPa`],
       ['下限 30·Cw', `${fmt(r.minP)} kPa`],
       ['液壓 γ·h', `${fmt(r.hydro)} kPa`],
       ['液壓區深度 hc', `${fmt(r.hc)} m`],
       ['單位寬度合力 F', `${fmt(r.force * factor)} kN/m`],
       ['合力作用點（距底）', `${fmt(r.yBar)} m`],
     ];
-    if (B > 0) rows.push([`B 面總側推力（寬 ${fmt(B)} m）`, `${fmt(r.force * factor * B)} kN`]);
-    if (D > 0) rows.push([`D 面總側推力（寬 ${fmt(D)} m）`, `${fmt(r.force * factor * D)} kN`]);
+    if (isWall) {
+      if (B > 0) rows.push([`牆面總側推力（長 ${fmt(B)} m）`, `${fmt(r.force * factor * B)} kN`]);
+      if (D > 0) rows.push([`牆端總側推力（厚 ${fmt(D)} m）`, `${fmt(r.force * factor * D)} kN`]);
+    } else {
+      if (B > 0) rows.push([`B 面總側推力（寬 ${fmt(B)} m）`, `${fmt(r.force * factor * B)} kN`]);
+      if (D > 0) rows.push([`D 面總側推力（寬 ${fmt(D)} m）`, `${fmt(r.force * factor * D)} kN`]);
+    }
     $('detail').innerHTML = rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('');
     $('notes').innerHTML = notes.map((n) => `<li>${n}</li>`).join('');
 
@@ -114,11 +135,26 @@
     s += `<text x="${L + pw / 2}" y="${H - 10}" text-anchor="middle">側壓力 (kPa)　虛線：全液壓</text>`;
     s += `<text x="14" y="${T + ph / 2}" text-anchor="middle" transform="rotate(-90 14 ${T + ph / 2})">深度 (m)</text>`;
     // 標註
-    const lx = Math.min(x(pd) + 4, W - R);
-    s += `<text x="${lx}" y="${y(r.hc) - 4}" text-anchor="${x(pd) > W - 90 ? 'end' : 'start'}">Pmax = ${pd.toFixed(1)}</text>`;
-    if (r.hc < h) s += `<text x="${x(pd) / 2 + L / 2}" y="${y(r.hc) + 14}" text-anchor="middle">hc = ${r.hc.toFixed(2)} m</text>`;
+    // 標籤放在分佈線右側；空間不足時改放左側（區域內）
+    const right = x(pd) <= W - 110;
+    const lx = right ? x(pd) + 6 : x(pd) - 6;
+    const anchor = right ? 'start' : 'end';
+    s += `<text x="${lx}" y="${y(r.hc) - 4}" text-anchor="${anchor}">Pmax = ${pd.toFixed(1)}</text>`;
+    if (r.hc < h) s += `<text x="${lx}" y="${y(r.hc) + 14}" text-anchor="${anchor}">hc = ${r.hc.toFixed(2)} m</text>`;
     $('chart').innerHTML = s;
   }
+
+  // 柱／牆各自記憶尺寸，切換時互換
+  const dims = { column: { width: '0.8', depth: '0.8' }, wall: { width: '6.0', depth: '0.25' } };
+  let lastElement = elementType();
+  document.querySelectorAll('input[name=element]').forEach((el) => {
+    el.addEventListener('change', () => {
+      dims[lastElement] = { width: $('width').value, depth: $('depth').value };
+      lastElement = elementType();
+      $('width').value = dims[lastElement].width;
+      $('depth').value = dims[lastElement].depth;
+    });
+  });
 
   document.querySelectorAll('input, select').forEach((el) => {
     el.addEventListener('input', update);

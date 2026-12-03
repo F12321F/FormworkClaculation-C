@@ -3,23 +3,28 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>柱模側壓力計算</title>
+  <title>模板側壓力計算（柱／牆）</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header>
-    <h1>柱模側壓力計算</h1>
-    <p class="sub">依 ACI 347R-14（SI 單位）· 柱：平面尺寸皆不大於 2 m 之構件</p>
+    <h1>模板側壓力計算</h1>
+    <p class="sub">依 ACI 347R-14（SI 單位）· 柱：平面尺寸皆 ≤ 2 m；牆：至少一邊 &gt; 2 m</p>
   </header>
 
   <main>
     <section class="card" id="inputs">
       <h2>輸入條件</h2>
 
+      <div class="segmented" role="radiogroup" aria-label="構件類型">
+        <label><input type="radio" name="element" value="column" checked /><span>柱模</span></label>
+        <label><input type="radio" name="element" value="wall" /><span>牆模</span></label>
+      </div>
+
       <fieldset>
-        <legend>柱尺寸</legend>
-        <label>柱寬 B (m)<input type="number" id="width" value="0.8" step="0.05" min="0" /></label>
-        <label>柱深 D (m)<input type="number" id="depth" value="0.8" step="0.05" min="0" /></label>
+        <legend id="dimLegend">柱尺寸</legend>
+        <label><span id="widthLabel">柱寬 B (m)</span><input type="number" id="width" value="0.8" step="0.05" min="0" /></label>
+        <label><span id="depthLabel">柱深 D (m)</span><input type="number" id="depth" value="0.8" step="0.05" min="0" /></label>
         <label>澆置高度 h (m)<input type="number" id="height" value="4.0" step="0.1" min="0" /></label>
       </fieldset>
 
@@ -58,6 +63,7 @@
         <div class="value"><span id="pmax">—</span> <small>kPa</small></div>
         <div class="tf"><span id="pmaxTf">—</span> tf/m²</div>
         <div id="governs" class="badge"></div>
+        <div id="formulaUsed" class="formula-used"></div>
       </div>
       <table>
         <tbody id="detail"></tbody>
@@ -70,9 +76,17 @@
 
     <section class="card" id="formula">
       <h2>計算依據</h2>
+      <table class="ftable">
+        <thead><tr><th>構件</th><th>條件</th><th>C<sub>max</sub> (kPa)</th></tr></thead>
+        <tbody>
+          <tr data-f="column"><td>柱</td><td>所有澆置速率</td><td><code>C<sub>w</sub>C<sub>c</sub>[7.2 + 785R/(T+17.8)]</code></td></tr>
+          <tr data-f="wallA"><td>牆</td><td>R &lt; 2.1 m/h 且 h ≤ 4.2 m</td><td><code>C<sub>w</sub>C<sub>c</sub>[7.2 + 785R/(T+17.8)]</code></td></tr>
+          <tr data-f="wallB"><td>牆</td><td>R &lt; 2.1 m/h 且 h &gt; 4.2 m，或 2.1 ≤ R ≤ 4.5 m/h</td><td><code>C<sub>w</sub>C<sub>c</sub>[7.2 + 1156/(T+17.8) + 244R/(T+17.8)]</code></td></tr>
+          <tr data-f="wallHydro"><td>牆</td><td>R &gt; 4.5 m/h</td><td>液壓 <code>ρ·g·h</code></td></tr>
+        </tbody>
+      </table>
+      <p class="hint">目前採用的公式以底色標示。</p>
       <ul>
-        <li>柱（ACI 347R-14 §4.2.2.1）：
-          <code>C<sub>max</sub> = C<sub>w</sub>·C<sub>c</sub>·[7.2 + 785R / (T + 17.8)]</code> kPa</li>
         <li>下限：<code>30·C<sub>w</sub></code> kPa；上限：液壓 <code>ρ·g·h</code></li>
         <li>單位重係數 C<sub>w</sub>：w &lt; 2240 時 <code>0.5(1 + w/2320)</code>（≥ 0.80）；2240–2400 時 1.0；w &gt; 2400 時 <code>w/2320</code></li>
         <li>化學係數 C<sub>c</sub>：1.0 / 1.2 / 1.4，依水泥種類、摻料及緩凝劑</li>

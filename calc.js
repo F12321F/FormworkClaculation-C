@@ -1,5 +1,5 @@
 /**
- * 柱模側壓力計算核心（依 ACI 347R-14，SI 單位）
+ * 柱模／牆模側壓力計算核心（依 ACI 347R-14，SI 單位）
  * 可同時於瀏覽器與 Node.js 使用。
  */
 (function (root) {
@@ -24,7 +24,29 @@
   };
 
   /**
-   * 計算柱模側壓力
+   * 依構件類型選用 ACI 347R-14 公式
+   * 柱：一律採 785R 式
+   * 牆：R < 2.1 且 h ≤ 4.2 → 785R 式；R > 4.5 → 液壓；其餘 → 1156 + 244R 式
+   * @returns {{key:string, value:number|null, label:string}}
+   */
+  function selectFormula(element, h, R, T, Cw, Cc) {
+    const fA = Cw * Cc * (7.2 + (785 * R) / (T + 17.8));
+    if (element === 'column') {
+      return { key: 'column', value: fA, label: '柱：Cw·Cc·[7.2 + 785R/(T+17.8)]' };
+    }
+    if (R > 4.5) {
+      return { key: 'wallHydro', value: null, label: '牆，R > 4.5 m/h：採液壓 ρgh' };
+    }
+    if (R < 2.1 && h <= 4.2) {
+      return { key: 'wallA', value: fA, label: '牆，R < 2.1 m/h 且 h ≤ 4.2 m：Cw·Cc·[7.2 + 785R/(T+17.8)]' };
+    }
+    const fB = Cw * Cc * (7.2 + 1156 / (T + 17.8) + (244 * R) / (T + 17.8));
+    const cond = R < 2.1 ? 'R < 2.1 m/h 且 h > 4.2 m' : '2.1 ≤ R ≤ 4.5 m/h';
+    return { key: 'wallB', value: fB, label: `牆，${cond}：Cw·Cc·[7.2 + 1156/(T+17.8) + 244R/(T+17.8)]` };
+  }
+
+  /**
+   * 計算模板側壓力（柱或牆）
    * @param {object} p
    * @param {number} p.height    澆置高度 h (m)
    * @param {number} p.rate      澆置速率 R (m/h)
@@ -32,8 +54,10 @@
    * @param {number} p.density   混凝土密度 w (kg/m³)
    * @param {string} p.chemistry 化學係數鍵值（見 CHEMISTRY）
    * @param {boolean} p.forceHydrostatic 強制採液壓（自充填、坍度 > 175 mm、振動深度 > 1.2 m 等）
+   * @param {'column'|'wall'} [p.element='column'] 構件類型
    */
-  function columnPressure(p) {
+  function lateralPressure(p) {
+    const element = p.element || 'column';
     const { height: h, rate: R, temp: T, density: w } = p;
     const errors = [];
     if (!(h > 0)) errors.push('澆置高度須大於 0');
@@ -42,6 +66,7 @@
     if (!(w > 0)) errors.push('混凝土密度須大於 0');
     const chem = CHEMISTRY[p.chemistry];
     if (!chem) errors.push('化學係數選項無效');
+    if (element !== 'column' && element !== 'wall') errors.push('構件類型無效');
     if (errors.length) return { ok: false, errors };
 
     const Cw = unitWeightCoef(w);
@@ -50,7 +75,8 @@
     const hydro = gamma * h; // kPa
     const minP = 30 * Cw; // kPa
 
-    const formula = Cw * Cc * (7.2 + (785 * R) / (T + 17.8));
+    const sel = selectFormula(element, h, R, T, Cw, Cc);
+    const formula = sel.value;
     const notes = [];
     let pmax;
     let governs;
@@ -59,6 +85,10 @@
       pmax = hydro;
       governs = 'hydrostatic-forced';
       notes.push('依使用者設定採全液壓（ρgh）。');
+    } else if (formula === null) {
+      pmax = hydro;
+      governs = 'hydrostatic-rate';
+      notes.push('牆模澆置速率 R > 4.5 m/h，依 ACI 347R-14 採液壓 ρgh。');
     } else if (formula >= hydro) {
       pmax = hydro;
       governs = 'hydrostatic';
@@ -85,9 +115,20 @@
 
     return {
       ok: true,
+      element, formulaKey: sel.key, formulaLabel: sel.label,
       Cw, Cc, gamma, hydro, minP, formula,
       pmax, governs, hc, force, yBar, notes,
     };
+  }
+
+  /** 柱模側壓力（相容舊介面） */
+  function columnPressure(p) {
+    return lateralPressure({ ...p, element: 'column' });
+  }
+
+  /** 牆模側壓力 */
+  function wallPressure(p) {
+    return lateralPressure({ ...p, element: 'wall' });
   }
 
   /** 深度 z (m，自頂部量起) 之側壓力 */
@@ -100,7 +141,7 @@
     return height / (minutes / 60);
   }
 
-  const api = { G, unitWeightCoef, CHEMISTRY, columnPressure, pressureAt, rateFromTime };
+  const api = { G, unitWeightCoef, CHEMISTRY, selectFormula, lateralPressure, columnPressure, wallPressure, pressureAt, rateFromTime };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FormworkCalc = api;
 })(typeof self !== 'undefined' ? self : this);

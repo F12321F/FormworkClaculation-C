@@ -48,3 +48,16 @@ svg .area { fill: var(--accent); fill-opacity: .25; stroke: var(--accent); strok
 svg .hydro { stroke: var(--muted); stroke-dasharray: 4 4; fill: none; }
 code { font-size: .9em; }
 .disclaimer { color: var(--muted); font-size: .85rem; }
+
+.segmented { display: flex; border: 1px solid var(--accent); border-radius: 8px; overflow: hidden; margin-bottom: .8rem; }
+.segmented label { flex: 1; margin: 0; justify-content: center; cursor: pointer; }
+.segmented input { position: absolute; opacity: 0; pointer-events: none; }
+.segmented span { display: block; width: 100%; text-align: center; padding: .5rem; font-weight: 600; color: var(--accent); }
+.segmented input:checked + span { background: var(--accent); color: var(--card); }
+.segmented input:focus-visible + span { outline: 2px solid var(--fg); outline-offset: -4px; }
+.ftable { margin-top: 0; }
+.ftable th { text-align: left; padding: .3rem .2rem; border-bottom: 2px solid var(--border); font-size: .9rem; }
+.ftable td:last-child { text-align: left; }
+.ftable tr.active td { background: var(--accent-soft); }
+.hint { color: var(--muted); font-size: .85rem; margin: .3rem 0 .8rem; }
+.formula-used { font-size: .85rem; color: var(--muted); margin-top: .4rem; }
