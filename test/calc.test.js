@@ -74,3 +74,66 @@ assert.strictEqual(C.columnPressure({ ...base, height: 8, rate: 6 }).formulaKey,
 assert.strictEqual(C.lateralPressure({ ...base, height: 3, rate: 1, element: 'slab' }).ok, false);
 
 console.log('All tests passed');
+
+// ---- 材料 ----
+const M = require('../materials.js');
+const D = require('../design.js');
+// 方管斷面性質與 JIS G3466 表列值比對
+[[50, 1.6, 303.2, 11.7e4, 4.68e3], [50, 2.3, 425.2, 15.9e4, 6.34e3], [100, 3.2, 1213, 187e4, 37.5e3],
+ [100, 6.0, 2163, 311e4, 62.3e3]].forEach(([B, t, A, I, Z]) => {
+  const p = M.squareTubeProps(B, t);
+  near(p.A / A, 1, 0.005); near(p.I / I, 1, 0.005); near(p.Z / Z, 1, 0.005);
+});
+const steel = { Fy: 245, E: 200000 };
+const sec2C = M.steelSection(M.PRIMARY_OPTIONS[1], { steel });
+near(sec2C.I, 2 * 188e4, 1); near(sec2C.Fb, 147);
+// 自訂斷面未填 → missing
+assert.ok(M.steelSection(M.SECONDARY_OPTIONS[3], { steel, custom: {} }).missing);
+
+// ---- 梁檢核 ----
+// 簡支：w = 10 N/mm, L = 1000 mm → M = 1.25e6 N·mm, V = 5000 N, δ = 5wL⁴/384EI
+const sec = { I: 1e6, Z: 1e4, Aw: 500, shearFactor: 1, E: 200000, Fb: 150, Fv: 100 };
+let b = D.checkBeam(10, 1000, sec, D.SUPPORT.simple, { ratio: 360, abs: 0 });
+near(b.M, 1.25e6); near(b.V, 5000); near(b.fb, 125); near(b.fv, 10);
+near(b.delta, 5 * 10 * 1e12 / (384 * 2e11), 1e-6);
+// 最大跨距：彎矩控制 sqrt(150*1e4/(0.125*10)) = 1095.4
+near(b.Lmax, Math.min(Math.sqrt(150e4 / 1.25), Math.cbrt(2e11 / ((5 / 384) * 10 * 360))), 0.01);
+// 在 Lmax 時檢核比恰為 1
+const bm = D.checkBeam(10, b.Lmax, sec, D.SUPPORT.simple, { ratio: 360, abs: 0 });
+near(bm.ratio, 1, 1e-6);
+// 連續梁含撓度絕對值限制
+const bc = D.checkBeam(10, 800, sec, D.SUPPORT.continuous, { ratio: 270, abs: 2 });
+near(D.checkBeam(10, bc.Lmax, sec, D.SUPPORT.continuous, { ratio: 270, abs: 2 }).ratio, 1, 1e-6);
+
+// ---- 系統設計 ----
+const ply = M.plywoodSection(18, M.PLYWOOD_DEFAULT);
+const res = D.designFormwork({
+  pressure: 60, plywood: ply,
+  secondary: M.steelSection(M.SECONDARY_OPTIONS[0], { steel, thickness: 2.3 }),
+  primary: sec2C, s1: 250, s2: 600, s3: 900,
+  support: 'continuous', defl: { ratio: 360, abs: 3 }, tieCapacity: 50,
+});
+assert.ok(res.ok);
+near(res.members[0].w, 60); // 0.06 N/mm² × 1000 mm
+near(res.members[1].w, 15); // 0.06 × 250
+near(res.members[2].w, 36); // 0.06 × 600
+near(res.tie.force, 0.06 * 600 * 900 / 1000); // 32.4 kN
+near(res.tie.ratio, 32.4 / 50);
+
+// 合板片數
+const sh = D.plywoodSheets([800, 800, 800, 800], 4000, M.PLYWOOD_SIZES[0]);
+assert.strictEqual(sh.total, 8); // 每面 1 × 2 片
+
+// 柱箍：主墊條簡支、繫桿負擔一半
+const resCol = D.designFormwork({
+  pressure: 60, plywood: ply,
+  secondary: M.steelSection(M.SECONDARY_OPTIONS[0], { steel, thickness: 2.3 }),
+  primary: sec2C, s1: 250, s2: 600, s3: 900,
+  support: 'continuous', defl: { ratio: 360, abs: 3 },
+  primarySupport: 'simple', tieShare: 0.5,
+});
+near(resCol.members[2].M, 0.125 * 36 * 900 * 900);
+near(resCol.members[1].M, 0.1 * 15 * 600 * 600); // 次墊條仍為連續
+near(resCol.tie.force, 16.2);
+
+console.log('Design tests passed');

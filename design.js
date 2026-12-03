@@ -1,0 +1,125 @@
+/**
+ * 模板構件設計檢核（容許應力法）
+ * 傳力路徑：合板 → 次墊條 → 主墊條 → 繫桿
+ * 單位：N、mm、MPa
+ */
+(function (root) {
+  'use strict';
+
+  /** 等跨均布載重之係數：M = m·wL²、V = v·wL、δ = d·wL⁴/EI */
+  const SUPPORT = {
+    continuous: { m: 0.1, v: 0.6, d: 1 / 145, label: '連續梁（三跨以上）' },
+    simple: { m: 0.125, v: 0.5, d: 5 / 384, label: '簡支梁' },
+  };
+
+  /**
+   * 單一構件檢核
+   * @param {number} w   均布載重 (N/mm)
+   * @param {number} L   跨距 (mm)
+   * @param {object} sec 斷面 { I, Z, Aw, shearFactor, E, Fb, Fv }
+   * @param {object} coef SUPPORT 係數
+   * @param {object} defl { ratio, abs }  撓度限制 L/ratio 及絕對值 (mm，0 = 不限)
+   */
+  function checkBeam(w, L, sec, coef, defl) {
+    const M = coef.m * w * L * L;
+    const V = coef.v * w * L;
+    const fb = M / sec.Z;
+    const fv = (sec.shearFactor * V) / sec.Aw;
+    const delta = (coef.d * w * L ** 4) / (sec.E * sec.I);
+    const deltaAllow = Math.min(L / defl.ratio, defl.abs > 0 ? defl.abs : Infinity);
+
+    const rb = fb / sec.Fb, rv = fv / sec.Fv, rd = delta / deltaAllow;
+
+    // 容許最大跨距
+    const Lb = Math.sqrt((sec.Fb * sec.Z) / (coef.m * w));
+    const Lv = (sec.Fv * sec.Aw) / (sec.shearFactor * coef.v * w);
+    const Ld1 = Math.cbrt((sec.E * sec.I) / (coef.d * w * defl.ratio));
+    const Ld2 = defl.abs > 0 ? Math.pow((defl.abs * sec.E * sec.I) / (coef.d * w), 0.25) : Infinity;
+    const Lmax = Math.min(Lb, Lv, Ld1, Ld2);
+    const ctrl = Lmax === Lb ? '彎矩' : Lmax === Lv ? '剪力' : '撓度';
+
+    return {
+      w, L, M, V, fb, fv, delta, deltaAllow, rb, rv, rd,
+      ratio: Math.max(rb, rv, rd), ok: rb <= 1 && rv <= 1 && rd <= 1,
+      Lmax, Lctrl: ctrl,
+    };
+  }
+
+  /**
+   * 模板系統設計
+   * @param {object} p
+   * @param {number} p.pressure 設計側壓力 (kPa)
+   * @param {object} p.plywood  合板斷面
+   * @param {object} p.secondary 次墊條斷面
+   * @param {object} p.primary   主墊條斷面
+   * @param {number} p.s1 次墊條間距（合板跨距）mm
+   * @param {number} p.s2 主墊條間距（次墊條跨距）mm
+   * @param {number} p.s3 繫桿間距（主墊條跨距）mm
+   * @param {string} p.support 'continuous' | 'simple'
+   * @param {object} p.defl { ratio, abs }
+   * @param {number} [p.tieCapacity] 繫桿容許拉力 (kN)，0 或未填 = 不檢核
+   * @param {string} [p.primarySupport] 主墊條支承條件（柱箍為單跨，應取 'simple'），預設同 support
+   * @param {number} [p.tieShare=1] 繫桿負擔比例：牆（格狀對拉）= 1；柱箍兩端各一支 = 0.5
+   */
+  function designFormwork(p) {
+    const errors = [];
+    if (!(p.pressure > 0)) errors.push('設計側壓力須大於 0');
+    ['s1', 's2', 's3'].forEach((k) => { if (!(p[k] > 0)) errors.push(`間距 ${k} 須大於 0`); });
+    if (!(p.defl && p.defl.ratio > 0)) errors.push('撓度限制 L/n 之 n 須大於 0');
+    const coef = SUPPORT[p.support];
+    if (!coef) errors.push('支承條件無效');
+    if (errors.length) return { ok: false, errors };
+
+    const q = p.pressure / 1000; // kPa → N/mm²
+    const members = [];
+
+    const coefPrimary = SUPPORT[p.primarySupport] || coef;
+    const add = (key, label, sec, w, L, tribLabel, c = coef) => {
+      if (sec.missing) {
+        members.push({ key, label, sec, missing: true });
+        return;
+      }
+      members.push({ key, label, sec, tribLabel, supportLabel: c.label, ...checkBeam(w, L, sec, c, p.defl) });
+    };
+
+    // 合板：取 1 m 寬板帶，跨距 = 次墊條間距
+    add('plywood', '合板', p.plywood, q * p.plywood.b, p.s1, '1 m 寬板帶');
+    // 次墊條：負擔寬度 s1，跨距 = 主墊條間距
+    add('secondary', '次墊條', p.secondary, q * p.s1, p.s2, `負擔寬度 ${p.s1} mm`);
+    // 主墊條：負擔寬度 s2（次墊條反力以均布載重近似），跨距 = 繫桿間距
+    add('primary', '主墊條', p.primary, q * p.s2, p.s3, `負擔寬度 ${p.s2} mm`, coefPrimary);
+
+    // 繫桿拉力（負擔面積法）
+    const share = p.tieShare > 0 ? p.tieShare : 1;
+    const tieForce = (share * q * p.s2 * p.s3) / 1000; // kN
+    const tie = {
+      force: tieForce, share,
+      capacity: p.tieCapacity > 0 ? p.tieCapacity : null,
+    };
+    tie.ratio = tie.capacity ? tieForce / tie.capacity : null;
+    tie.ok = tie.capacity ? tie.ratio <= 1 : null;
+
+    const checked = members.filter((m) => !m.missing);
+    const allOk = checked.every((m) => m.ok) && tie.ok !== false && checked.length === members.length;
+    return { ok: true, coef, members, tie, allOk, incomplete: checked.length !== members.length };
+  }
+
+  /** 合板片數估算：每一面取較省之擺放方向 */
+  function plywoodSheets(faces, height, size) {
+    let total = 0;
+    const detail = faces.map((fw) => {
+      const a = Math.ceil(fw / size.w) * Math.ceil(height / size.l);
+      const b = Math.ceil(fw / size.l) * Math.ceil(height / size.w);
+      const n = Math.min(a, b);
+      total += n;
+      return { width: fw, sheets: n, vertical: a <= b };
+    });
+    const area = faces.reduce((s, fw) => s + fw * height, 0) / 1e6;
+    const sheetArea = (size.w * size.l) / 1e6;
+    return { detail, total, area, usage: area / (total * sheetArea) };
+  }
+
+  const api = { SUPPORT, checkBeam, designFormwork, plywoodSheets };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.FormworkDesign = api;
+})(typeof self !== 'undefined' ? self : this);

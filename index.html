@@ -74,6 +74,85 @@
       <svg id="chart" viewBox="0 0 360 420" role="img" aria-label="側壓力分佈圖"></svg>
     </section>
 
+
+    <section class="card wide" id="design">
+      <h2>模板設計檢核 <span id="designBadge" class="badge"></span></h2>
+      <p class="hint">設計側壓力取上方計算之 P<sub>max</sub>（已含載重係數），沿全高以均布載重保守檢核。傳力路徑：合板 → 次墊條 → 主墊條 → 繫桿。</p>
+      <div class="design-grid">
+        <div>
+          <fieldset>
+            <legend>一般設定</legend>
+            <label>支承條件<select id="support">
+              <option value="continuous">連續梁（三跨以上）M = wL²/10</option>
+              <option value="simple">簡支梁 M = wL²/8</option>
+            </select></label>
+            <label>撓度限制 L /<input type="number" id="deflRatio" value="360" step="10" min="1" /></label>
+            <label>撓度上限 (mm，0 = 不限)<input type="number" id="deflAbs" value="3" step="0.5" min="0" /></label>
+            <label>鋼材 F<sub>y</sub> (MPa)<input type="number" id="steelFy" value="245" step="5" min="0" /></label>
+            <label>鋼材 E (MPa)<input type="number" id="steelE" value="200000" step="1000" min="0" /></label>
+          </fieldset>
+
+          <fieldset>
+            <legend>合板（面板）</legend>
+            <label>尺寸 (mm)<select id="plySize"></select></label>
+            <label>厚度 t (mm)<select id="plyThk"></select></label>
+            <label>容許彎曲應力 F<sub>b</sub> (MPa)<input type="number" id="plyFb" step="0.5" min="0" /></label>
+            <label>容許剪應力 F<sub>v</sub> (MPa)<input type="number" id="plyFv" step="0.1" min="0" /></label>
+            <label>彈性模數 E (MPa)<input type="number" id="plyE" step="100" min="0" /></label>
+          </fieldset>
+
+          <fieldset>
+            <legend>次墊條</legend>
+            <label>斷面<select id="secType"></select></label>
+            <label id="secThkRow">管厚 t (mm)<select id="secThk"></select></label>
+            <div id="secCustom" class="custom" hidden></div>
+            <label>次墊條間距 s<sub>1</sub> (mm)<input type="number" id="s1" value="244" step="10" min="0" /></label>
+          </fieldset>
+
+          <fieldset>
+            <legend>主墊條</legend>
+            <label>斷面<select id="priType"></select></label>
+            <div id="priCustom" class="custom" hidden></div>
+            <label>主墊條間距 s<sub>2</sub> (mm)<input type="number" id="s2" value="600" step="10" min="0" /></label>
+          </fieldset>
+
+          <fieldset>
+            <legend>繫桿</legend>
+            <label>繫桿間距 s<sub>3</sub>（主墊條跨距）(mm)<input type="number" id="s3" value="900" step="10" min="0" /></label>
+            <div id="s3Hint" class="hint"></div>
+            <label>繫桿容許拉力 (kN，空白 = 不檢核)<input type="number" id="tieCap" step="1" min="0" placeholder="依廠商資料" /></label>
+          </fieldset>
+        </div>
+
+        <div>
+          <div id="designErrors" class="errors" hidden></div>
+          <div class="table-wrap">
+            <table class="dtable">
+              <thead><tr>
+                <th>構件</th><th>斷面</th><th>跨距 L<br>(mm)</th><th>w<br>(kN/m)</th>
+                <th>f<sub>b</sub> / F<sub>b</sub><br>(MPa)</th><th>f<sub>v</sub> / F<sub>v</sub><br>(MPa)</th>
+                <th>δ / δ<sub>a</sub><br>(mm)</th><th>最大跨距<br>(mm)</th><th>判定</th>
+              </tr></thead>
+              <tbody id="designRows"></tbody>
+            </table>
+          </div>
+          <ul id="designNotes" class="notes"></ul>
+
+          <h3>斷面性質</h3>
+          <div class="table-wrap">
+            <table class="dtable">
+              <thead><tr><th>構件</th><th>斷面</th><th>I (cm⁴)</th><th>Z (cm³)</th><th>A<sub>w</sub> (cm²)</th><th>E (MPa)</th><th>單位重 (kg/m)</th></tr></thead>
+              <tbody id="sectionRows"></tbody>
+            </table>
+          </div>
+
+          <h3>合板數量估算</h3>
+          <div id="sheets"></div>
+        </div>
+      </div>
+      <p class="disclaimer">合板容許應力及彈性模數預設值僅為假設，請依合板廠商資料或規範修正。鋼材容許應力取 F<sub>b</sub> = 0.6F<sub>y</sub>、F<sub>v</sub> = 0.4F<sub>y</sub>，未考慮側向扭轉挫屈及局部挫屈。TopBeam、BaseBeam 請輸入廠商提供之斷面性質。</p>
+    </section>
+
     <section class="card" id="formula">
       <h2>計算依據</h2>
       <table class="ftable">
@@ -98,6 +177,9 @@
   </main>
 
   <script src="calc.js"></script>
+  <script src="materials.js"></script>
+  <script src="design.js"></script>
+  <script src="design-ui.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -1,3 +1,4 @@
+[hidden] { display: none !important; }
 :root {
   --bg: #f4f6f8; --card: #fff; --fg: #1f2933; --muted: #616e7c;
   --accent: #2563eb; --accent-soft: #dbeafe; --border: #d9e2ec; --err: #b91c1c;
@@ -16,7 +17,7 @@ main { display: grid; gap: 1rem; padding: 1rem; max-width: 1100px; margin: 0 aut
   grid-template-columns: 1fr; }
 @media (min-width: 820px) {
   main { grid-template-columns: 1fr 1fr; }
-  #formula { grid-column: 1 / -1; }
+  #formula, .wide { grid-column: 1 / -1; }
 }
 .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1rem 1.2rem; }
 h2 { margin: 0 0 .8rem; font-size: 1.15rem; }
@@ -61,3 +62,28 @@ code { font-size: .9em; }
 .ftable tr.active td { background: var(--accent-soft); }
 .hint { color: var(--muted); font-size: .85rem; margin: .3rem 0 .8rem; }
 .formula-used { font-size: .85rem; color: var(--muted); margin-top: .4rem; }
+
+.design-grid { display: grid; gap: 1rem; grid-template-columns: 1fr; }
+@media (min-width: 1000px) { .design-grid { grid-template-columns: minmax(340px, 2fr) 3fr; } }
+.table-wrap { overflow-x: auto; }
+.dtable { font-size: .85rem; margin-top: 0; }
+.dtable th { text-align: center; font-weight: 600; padding: .3rem .25rem; border-bottom: 2px solid var(--border); white-space: nowrap; }
+.dtable td { text-align: center; white-space: nowrap; }
+.dtable td:first-child, .dtable td:nth-child(2) { text-align: left; }
+.dtable td:last-child { text-align: center; }
+.ok { color: #15803d; font-weight: 700; }
+.ng { color: var(--err); font-weight: 700; }
+.warn { color: #b45309; font-weight: 700; }
+.badge.ok { border-color: #15803d; }
+.badge.ng { border-color: var(--err); }
+.badge.warn { border-color: #b45309; }
+.custom { border-left: 3px solid var(--accent); padding-left: .6rem; margin: .4rem 0; }
+.custom label { font-size: .9rem; }
+.small-btn { font-size: .85rem; padding: .25rem .6rem; border: 1px solid var(--accent); color: var(--accent);
+  background: transparent; border-radius: 6px; cursor: pointer; }
+.sub-cell { color: var(--muted); font-size: .8rem; }
+.wide .wide-scroll { overflow-x: auto; }
+@media (min-width: 820px) { main { max-width: 1280px; } }
+#design label > span { flex: 1; }
+#design input[type=number] { width: 8.5rem; }
+#design select { width: 62%; }

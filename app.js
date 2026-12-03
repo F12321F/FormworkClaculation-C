@@ -58,6 +58,7 @@
       $('pmax').textContent = '—'; $('pmaxTf').textContent = '—';
       $('governs').textContent = ''; $('formulaUsed').textContent = ''; $('detail').innerHTML = ''; $('notes').innerHTML = '';
       $('chart').innerHTML = '';
+      window.FormworkDesignUI.update({ result: r });
       return;
     }
     errBox.hidden = true;
@@ -99,6 +100,7 @@
     $('notes').innerHTML = notes.map((n) => `<li>${n}</li>`).join('');
 
     drawChart(r, h, factor);
+    window.FormworkDesignUI.update({ result: r, factor, B, D, h, isWall });
   }
 
   function drawChart(r, h, factor) {
@@ -156,7 +158,7 @@
     });
   });
 
-  document.querySelectorAll('input, select').forEach((el) => {
+  document.querySelectorAll('#inputs input, #inputs select').forEach((el) => {
     el.addEventListener('input', update);
     el.addEventListener('change', update);
   });
