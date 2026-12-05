@@ -176,17 +176,24 @@ const lay = LY.computeLayout({
 near(lay.tieSpan, 1300 + 2 * (18 + 135 + 50));
 assert.deepStrictEqual(lay.pri.pieces, [2100]);
 assert.strictEqual(lay.splices, 0);
-assert.deepStrictEqual(lay.sec.pieces, [4800, 3900]);
-assert.strictEqual(lay.sec.laps.length, 1);
-assert.ok(lay.sec.laps[0].len >= 260);
-// 搭接段須含主墊條（蜂巢鋼整寬落在搭接段內）
-lay.sec.laps.forEach((lp) => assert.ok(lay.priZ.some((z) => z - 80 >= lp.z0 && z + 80 <= lp.z1)));
+assert.ok(lay.sec.laps.length >= 1);
+// 上頂樑並排搭接：每個搭接段內須有 2 排主墊條整寬壓住（柱：X、Y 向斷面帶 z-80 ～ z+240）
+lay.sec.laps.forEach((lp) => {
+  const inLap = lay.priZ.filter((z) => z - 80 >= lp.z0 && z + 240 <= lp.z1);
+  assert.ok(inLap.length >= 2, `搭接段 ${lp.z0}～${lp.z1} 內主墊條不足 2 排`);
+});
+assert.ok(lay.sec.starts[0] === 0 && lay.sec.total >= 8300);
 {
-  const l3 = LY.lapLengths(12000, M.TOPBEAM_LENGTHS, 260);
-  assert.deepStrictEqual(l3.pieces, [4800, 4800, 3000]);
-  assert.ok(l3.laps.every((lp) => lp.len >= 260));
+  // 預設主墊條 1500：搭接段 2 排壓住
+  const l8 = LY.computeLayout({ element: 'column', B: 1300, D: 1300, H: 8300, sheet: M.PLYWOOD_SIZES[0], orient: 'vertical',
+    tPly: 18, dSec: 135, dPri: 200, wPri: 160, s1max: 306, s2max: 1500, secLengths: M.TOPBEAM_LENGTHS, priLengths: M.BASEBEAM_LENGTHS });
+  assert.strictEqual(l8.sec.laps.length, 1);
+  assert.ok(l8.priZ.filter((z) => z - 80 >= l8.sec.laps[0].z0 && z + 240 <= l8.sec.laps[0].z1).length >= 2);
+  assert.ok(l8.s2act <= 1500 + 1e-6 && l8.bottomGap <= 500 && l8.topGap <= 500);
+  const lw2 = LY.computeLayout({ element: 'wall', B: 6000, D: 300, H: 12000, sheet: M.PLYWOOD_SIZES[0], orient: 'vertical',
+    tPly: 18, dSec: 135, dPri: 200, wPri: 160, s1max: 306, s2max: 1500, s3max: 1200, secLengths: M.TOPBEAM_LENGTHS, priLengths: M.BASEBEAM_LENGTHS });
+  lw2.sec.laps.forEach((lp) => assert.ok(lw2.priZ.filter((z) => z - 80 >= lp.z0 && z + 80 <= lp.z1).length >= 2));
 }
-assert.ok(lay.priZ.some((z) => Math.abs(z - 4600) < 1e-6)); // 上頂樑接頭處設主墊條
 assert.ok(lay.s2act <= 600 && lay.s1act <= 250);
 // 接縫處必有次墊條
 lay.faces.forEach((f) => f.grid.jointX.forEach((x) => assert.ok(f.secX.some((s) => Math.abs(s - x) < 30))));

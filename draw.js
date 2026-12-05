@@ -139,12 +139,26 @@
 
     // 次墊條（上頂樑）
     const secTop = L.sec.total;
-    f.secX.forEach((x) => { s += R(x - 25, Y(secTop), 50, secTop, 'sec'); });
-    // 搭接段：兩支上頂樑並排（以雙寬表示）
-    (L.sec.laps || []).forEach((lp) => {
-      f.secX.forEach((x) => { s += R(x - 50, Y(lp.z1), 100, lp.len, 'sec lap'); s += Ln(x, Y(lp.z1), x, Y(lp.z0), 'lapline'); });
-      s += Ln(0, Y(lp.z0), W, Y(lp.z0), 'secjoint') + Ln(0, Y(lp.z1), W, Y(lp.z1), 'secjoint');
+    const starts = L.sec.starts || [0];
+    const jointX = f.grid.jointX;
+    const timber = []; // 角木補強 [x, z0, z1]
+    f.secX.forEach((x) => {
+      const dir = x < W / 2 ? 1 : -1; // 並排搭接之上段往面板中央側錯開 50
+      L.sec.pieces.forEach((len, i) => {
+        const off = (i % 2) * 50 * dir;
+        s += R(x + off - 25, Y(starts[i] + len), 50, len, i % 2 ? 'sec alt' : 'sec');
+      });
+      // 夾板垂直接縫上之錯開段：接縫未落在上頂樑上，以角木補強（by site）
+      if (jointX.some((j) => Math.abs(j - x) < 30)) {
+        L.sec.pieces.forEach((len, i) => {
+          if (i % 2 === 0) return;
+          const z0 = i > 0 ? starts[i - 1] + L.sec.pieces[i - 1] : starts[i];
+          const z1 = i + 1 < L.sec.pieces.length ? starts[i + 1] : Math.min(starts[i] + len, H);
+          if (z1 > z0) { timber.push([x, z0, z1]); s += R(x - 20, Y(z1), 40, z1 - z0, 'timber'); }
+        });
+      }
     });
+    (L.sec.laps || []).forEach((lp) => { s += Ln(0, Y(lp.z0), W, Y(lp.z0), 'secjoint') + Ln(0, Y(lp.z1), W, Y(lp.z1), 'secjoint'); });
 
     // 主墊條（蜂巢鋼）
     const tiesX = c.isWall ? L.tieX : [W / 2 - L.tieSpan / 2, W / 2 + L.tieSpan / 2];
@@ -169,6 +183,8 @@
     const xd1 = right + fs * 2.2;
     const zs = [0, ...L.priZ, H];
     for (let i = 1; i < zs.length; i++) s += dimV(xd1, Y(zs[i - 1]), Y(zs[i]), Math.round(zs[i] - zs[i - 1]), fs * 0.85, { ext: i === 1 ? W : undefined });
+    // 搭接長度
+    (L.sec.laps || []).forEach((lp) => { s += dimV(-fs * 1.2, Y(lp.z0), Y(lp.z1), `搭接 ${Math.round(lp.len)}`, fs * 0.75); });
     // 總高
     const xd2 = xd1 + fs * 2.4;
     s += dimV(xd2, Y(0), Y(H), `淨高 ${H}`, fs, { ext: W });
@@ -209,7 +225,11 @@
     ];
     if (L.sec.laps && L.sec.laps.length) {
       const lp = L.sec.laps[0];
-      items.push({ x: f.secX[0] - 50, y: Y(lp.z1 - lp.len * 0.15), lines: [`上頂樑搭接 ${Math.round(lp.len)}`, '（蜂巢鋼壓住搭接段）'], size: fs * 0.85 });
+      items.push({ x: f.secX[0] + 25, y: Y(lp.z0 + lp.len * 0.5), lines: [`上頂樑並排搭接 ${Math.round(lp.len)}`, '（2 排蜂巢鋼壓住搭接段）'], size: fs * 0.85 });
+    }
+    if (timber.length) {
+      const [tx, t0, t1] = timber[0];
+      items.push({ x: tx, y: Y((t0 + t1) / 2), lines: ['角木補強（by site）', '夾板接縫處'], size: fs * 0.85 });
     }
     s += labelColumn(items, lx, fs);
 

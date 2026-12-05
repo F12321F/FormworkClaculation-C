@@ -41,17 +41,30 @@
   function priLevels(H, joints, s, edge, edgeMax) {
     const lo = edge, hi = H - edge;
     const js = joints.filter((z) => z >= lo && z <= hi).sort((a, b) => a - b);
+    // 端段：固定步距 s（必要時端部加一層）或等分（≤ s），取層數少者，同層數取固定步距
+    const endSeg = (from, to, dir) => {
+      // from：接頭位置；to：端部（0 或 H）；回傳由近而遠之位置
+      const fixed = [];
+      for (let z = from + dir * s; dir < 0 ? z >= 0.5 * edge - 1e-6 : z <= H - 0.5 * edge + 1e-6; z += dir * s) fixed.push(z);
+      const last = fixed.length ? fixed[fixed.length - 1] : from;
+      if (Math.abs(to - last) > edgeMax) fixed.push(dir < 0 ? lo : hi);
+      const endPos = dir < 0 ? lo : hi;
+      const len = Math.abs(endPos - from);
+      const n = Math.ceil(len / s - 1e-9);
+      const even = [];
+      for (let k = 1; k <= n; k++) even.push(Math.round(from + (dir * len * k) / n));
+      return even.length < fixed.length ? even : fixed;
+    };
     let pos;
     if (js.length) {
       pos = js.length > 1 ? distribute(js, s, 1).positions : [js[0]];
-      for (let z = js[0] - s; z >= Math.min(lo, edgeMax) - 1e-6 && z >= 0.5 * edge; z -= s) pos.unshift(z);
-      for (let z = js[js.length - 1] + s; z <= H - 0.5 * edge + 1e-6; z += s) pos.push(z);
+      endSeg(js[0], 0, -1).forEach((z) => pos.unshift(z));
+      endSeg(js[js.length - 1], H, 1).forEach((z) => pos.push(z));
     } else {
       pos = [];
       for (let z = lo; z <= H - 0.5 * edge + 1e-6; z += s) pos.push(z);
+      if (H - pos[pos.length - 1] > edgeMax) pos.push(hi);
     }
-    if (pos[0] > edgeMax) pos.unshift(lo);
-    if (H - pos[pos.length - 1] > edgeMax) pos.push(hi);
     let maxGap = 0;
     for (let i = 1; i < pos.length; i++) maxGap = Math.max(maxGap, pos[i] - pos[i - 1]);
     return { positions: pos, maxGap, bottomGap: pos[0], topGap: H - pos[pos.length - 1] };
@@ -92,6 +105,90 @@
       return { pieces, total: need, laps };
     }
     return { pieces: [need], total: need, laps: [] };
+  }
+
+  /**
+   * 次墊條分段與主墊條位置之最佳化
+   * - 上頂樑並排搭接：第 i 支（由下往上）起點 start[i]，搭接段 = 上下兩支重疊範圍
+   * - 每個搭接段內須有 2 排主墊條，主墊條斷面帶（柱：X、Y 向上下錯開，帶寬 2w；牆：w）
+   *   完全落在搭接段內並留 margin，兩排間淨距 ≥ clear
+   * - 以主墊條層數最少為優先，其次上頂樑總長最短、最大間距最小
+   * - 最上一支可伸出模板頂 ≤ topMax
+   */
+  function planSecondary(H, std, o) {
+    const s = o.s, w = o.wPri, margin = 50, clear = 50, topMax = 300;
+    const bandLo = w / 2, bandHi = o.isCol ? 1.5 * w : w / 2, band = bandLo + bandHi;
+    const lapMin = 2 * band + clear + 2 * margin;
+    const lv = (js) => priLevels(H, js, s, o.edge, o.edgeMax);
+    if (!std) {
+      return { sec: { pieces: [H], starts: [0], total: H, laps: [], lapMin }, joints: [], levels: lv([]) };
+    }
+    const max = std[std.length - 1];
+    let best = null;
+    const consider = (pieces, starts) => {
+      const n = pieces.length;
+      const top = starts[n - 1] + pieces[n - 1];
+      const laps = [];
+      for (let i = 1; i < n; i++) laps.push({ z0: starts[i], z1: starts[i - 1] + pieces[i - 1] });
+      if (laps.some((l) => l.z1 - l.z0 < lapMin - 1e-6)) return;
+      // 每個搭接段 2 排主墊條：下排 a、上排 b，於可行範圍內以 50 mm 步距嘗試
+      const opts = laps.map((l) => {
+        const aMin = l.z0 + margin + bandLo, bMax = l.z1 - margin - bandHi;
+        const list = [];
+        const lim = bMax - band - clear;
+        for (let a = aMin; a <= lim + 1e-6 && list.length < 30; a += 50) list.push([Math.round(a), Math.round(bMax)]);
+        for (let b = bMax - 50; b >= aMin + band + clear - 1e-6 && list.length < 60; b -= 50) list.push([Math.round(aMin), Math.round(b)]);
+        return list;
+      });
+      const tbLen = pieces.reduce((x, y) => x + y, 0);
+      const walk = (i, js) => {
+        if (i === opts.length) {
+          const r = lv(js);
+          const key = [r.positions.length, tbLen, Math.round(r.maxGap), top - H];
+          const better = !best || key.some((v, k) => key.slice(0, k).every((u, j) => u === best.key[j]) && v < best.key[k]);
+          if (better) best = { key, r, js: [...js], sec: { pieces, starts, total: top, laps: laps.map((l) => ({ ...l, len: l.z1 - l.z0 })), lapMin } };
+          return;
+        }
+        opts[i].forEach((ab) => walk(i + 1, [...js, ...ab]));
+      };
+      walk(0, []);
+    };
+    // 單支
+    const one = std.find((l) => l >= H - 1e-9);
+    if (one !== undefined) consider([one], [0]);
+    // 兩支
+    if (!best) {
+      std.forEach((p1) => std.forEach((p2) => {
+        for (let t = 0; t <= topMax; t += 100) {
+          const st = H + t - p2;
+          if (st > 0 && p1 - st >= lapMin) consider([p1, p2], [0, st]);
+        }
+      }));
+    }
+    // 三支以上：前段取最長，最後一支變化
+    for (let n = 3; !best && n <= 6; n++) {
+      std.forEach((pl) => {
+        for (let t = 0; t <= topMax; t += 100) {
+          const pieces = [...Array(n - 1).fill(max), pl];
+          const total = pieces.reduce((x, y) => x + y, 0);
+          const extra = total - (H + t) - (n - 1) * lapMin;
+          if (extra < 0) continue;
+          // 多出長度依 100 mm 分配給第一個搭接段，其餘均分
+          for (let e = 0; e <= extra + 1e-6; e += 100) {
+            const laps = Array(n - 1).fill(lapMin);
+            laps[0] += e;
+            const restE = extra - e;
+            for (let i = 1; i < n - 1; i++) laps[i] += restE / (n - 2);
+            if (n === 2) laps[0] = lapMin + extra;
+            const starts = [0];
+            for (let i = 1; i < n; i++) starts.push(starts[i - 1] + pieces[i - 1] - laps[i - 1]);
+            if (n - 2 === 0 || Math.abs(starts[n - 1] + pl - (H + t)) < 1e-6) consider(pieces, starts.map(Math.round));
+          }
+        }
+      });
+    }
+    if (!best) return { sec: { pieces: [H], starts: [0], total: H, laps: [], lapMin }, joints: [], levels: lv([]) };
+    return { sec: best.sec, joints: best.js, levels: best.r };
   }
 
   /**
@@ -188,26 +285,13 @@
       }
     });
 
-    // 次墊條長度分段（自底部起）：以搭接方式接長，搭接段中心配置主墊條
-    const lapMin = p.secLapMin ?? ((p.wPri || 160) + 100);
-    const sec = p.secLengths ? lapLengths(p.H, p.secLengths, lapMin) : { pieces: [p.H], total: p.H, laps: [] };
-    sec.lapMin = lapMin;
-    // 主墊條高度位置：搭接段內之主墊條可在「整寬落在搭接段內」範圍內移動，取層數最少者
-    const halfW = (p.wPri || 160) / 2;
-    const centers = sec.laps.map((l) => (l.z0 + l.z1) / 2);
-    let dLo = 0, dHi = 0;
-    sec.laps.forEach((l, i) => { dLo = Math.max(dLo === 0 && i === 0 ? -Infinity : dLo, l.z0 + halfW - centers[i]); dHi = Math.min(i === 0 ? Infinity : dHi, l.z1 - halfW - centers[i]); });
-    let best = null;
-    const cands = [0];
-    if (sec.laps.length && dHi > dLo) for (let d = Math.ceil(dLo / 10) * 10; d <= dHi + 1e-9; d += 10) cands.push(d);
-    cands.forEach((d) => {
-      const js = centers.map((c) => Math.round(c + d));
-      const r = priLevels(p.H, js, p.s2max, edge, p.edgeMax ?? 500);
-      const key = [r.positions.length, Math.round(r.maxGap), Math.abs(d)];
-      if (!best || key[0] < best.key[0] || (key[0] === best.key[0] && (key[1] < best.key[1] || (key[1] === best.key[1] && key[2] < best.key[2])))) best = { key, r, js };
+    // 次墊條（上頂樑）分段與主墊條高度：上頂樑不可對接，以並排搭接接長，搭接段內須有 2 排主墊條整寬壓住
+    const plan = planSecondary(p.H, p.secLengths, {
+      s: p.s2max, edge, edgeMax: p.edgeMax ?? 500, wPri: p.wPri || 160, isCol,
     });
-    const secJointZ = best.js;
-    const pz = best.r;
+    const sec = plan.sec;
+    const secJointZ = plan.joints;
+    const pz = plan.levels;
     const priZ = pz.positions;
     const s2act = pz.maxGap;
 
@@ -261,7 +345,7 @@
     };
   }
 
-  const api = { distribute, priLevels, combineLengths, lapLengths, plywoodGrid, sheetsForPieces, computeLayout };
+  const api = { distribute, priLevels, combineLengths, lapLengths, planSecondary, plywoodGrid, sheetsForPieces, computeLayout };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FormworkLayout = api;
 })(typeof self !== 'undefined' ? self : this);
