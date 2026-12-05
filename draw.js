@@ -161,7 +161,8 @@
     (L.sec.laps || []).forEach((lp) => { s += Ln(0, Y(lp.z0), W, Y(lp.z0), 'secjoint') + Ln(0, Y(lp.z1), W, Y(lp.z1), 'secjoint'); });
 
     // 主墊條（蜂巢鋼）
-    const tiesX = c.isWall ? L.tieX : [W / 2 - L.tieSpan / 2, W / 2 + L.tieSpan / 2];
+    const inside = L.tieMode === 'inside';
+    const tiesX = c.isWall ? L.tieX : inside ? L.tieX.map((x) => x + c.tPly) : [W / 2 - L.tieSpan / 2, W / 2 + L.tieSpan / 2];
     L.priZ.forEach((z) => {
       s += R(bx0, Y(z + c.wPri / 2), priLen, c.wPri, 'pri');
       let xx = bx0;
@@ -176,8 +177,23 @@
       }
     });
 
+    // 柱角斜撐（Y 向面之斜撐，於 X 向立面呈斜線；繪於右側）
+    let braceR = 0;
+    if (c.brace) {
+      const bxA = W + c.dSec + c.dPri; // 上端：Y 向主墊條外側
+      const zA = c.brace.z + c.wPri;
+      const xB = bxA + c.brace.d, yB = Y(-c.prePour + 100);
+      s += Ln(bxA, Y(zA), xB, yB, 'brace');
+      s += R(bxA - 30, Y(zA) - 40, 80, 80, 'braceseat');
+      s += R(xB - 100, Y(-c.prePour) - 30, 200, 30, 'bracebase');
+      const mx = (bxA + xB) / 2, my = (Y(zA) + yB) / 2;
+      s += T(mx + fs * 0.6, my - fs * 0.6, `可調斜撐桿 ${c.brace.model.tube}  L≈${(c.brace.len / 1000).toFixed(2)} m`, { size: fs * 0.8, rot: c.brace.ang, cls: 'bracet' });
+      s += dimH(bxA, xB, Y(-c.prePour) + fs * 1.2, `水平距 ${Math.round(c.brace.d)}`, fs * 0.75);
+      braceR = xB + 150;
+    }
+
     // ---- 尺寸 ----
-    const right = Math.max(bx0 + priLen, W);
+    const right = Math.max(bx0 + priLen, W, braceR);
     const left = Math.min(bx0, 0);
     // 主墊條間距
     const xd1 = right + fs * 2.2;
@@ -204,8 +220,8 @@
     // 主墊條長度、繫桿間距（底部）
     const yb = Y(-c.prePour) + fs * 2.2;
     s += dimH(bx0, bx0 + priLen, yb, `蜂巢鋼長 ${L.pri.pieces.map((l) => 'BB' + l).join('+')} = ${priLen}`, fs * 0.9);
-    if (c.isWall) {
-      const tx = [bx0, ...L.tieX, bx0 + priLen];
+    if (c.isWall || inside) {
+      const tx = [bx0, ...tiesX, bx0 + priLen];
       for (let i = 1; i < tx.length; i++) s += dimH(tx[i - 1], tx[i], yb + fs * 2.2, Math.round(tx[i] - tx[i - 1]), fs * 0.8);
     } else {
       s += dimH(tiesX[0], tiesX[1], yb + fs * 2.2, `繫桿間距 ${Math.round(L.tieSpan)}`, fs * 0.9);
@@ -245,6 +261,7 @@
   // ---------------------------------------------------------------- 平面圖
   function plan(L, c) {
     let s = hatchDefs;
+    const inside = L.tieMode === 'inside';
     const t = c.tPly, ds = c.dSec, dp = c.dPri;
     const fs = (c.isWall ? Math.min(c.B, 4000) + 2000 : Math.max(c.B, c.D) + 2 * (t + ds + dp) + 1500) / 45;
     const priLen = L.pri.total;
@@ -284,18 +301,39 @@
       // 繫桿
       const ts = L.tieSpan / 2;
       const rodY = oy + dp + 120, rodX = ox + dp + 120;
-      [-1, 1].forEach((g) => {
-        s += Ln(g * ts, -rodY, g * ts, rodY, 'rod');
-        s += Ln(-rodX, g * ts, rodX, g * ts, 'rod other');
-        [-1, 1].forEach((k) => {
-          s += R(g * ts - 45, k * (oy + dp) + (k < 0 ? -30 : 0), 90, 30, 'nut');
-        });
+      const xs = inside ? L.tieX.map((x) => -B / 2 + x) : [-ts, ts];
+      const ys = inside ? L.tieY.map((y) => -D / 2 + y) : [-ts, ts];
+      xs.forEach((x) => {
+        s += Ln(x, -rodY, x, rodY, 'rod');
+        [-1, 1].forEach((k) => { s += R(x - 45, k * (oy + dp) + (k < 0 ? -30 : 0), 90, 30, 'nut'); });
       });
+      ys.forEach((y) => { s += Ln(-rodX, y, rodX, y, 'rod other'); });
+      if (inside) {
+        // PVC 套管（穿柱段）
+        xs.forEach((x) => { s += R(x - 20, -D / 2, 40, D, 'sleeve'); });
+        ys.forEach((y) => { s += R(-B / 2, y - 20, B, 40, 'sleeve'); });
+      }
+
+      // 柱角斜撐（每面中央一支，示意：實際水平距見標註）
+      if (c.brace) {
+        const ext = 650;
+        const dirs = [[0, -1], [1, 0], [0, 1], [-1, 0]].slice(0, Math.min(4, c.brace.n));
+        dirs.forEach(([dx, dy]) => {
+          const x0 = dx * (ox + dp), y0 = dy * (oy + dp);
+          const x1 = x0 + dx * ext + (dy ? 260 : 0), y1 = y0 + dy * ext + (dx ? 260 : 0);
+          s += Ln(x0 + (dy ? 260 : 0), y0 + (dx ? 260 : 0), x1, y1, 'brace', 'stroke-dasharray="12 6"');
+          s += R(x1 - 50, y1 - 50, 100, 100, 'bracebase');
+        });
+        s += T(ox + dp + ext * 0.5, 260 + fs * 1.2, `斜撐 ×${c.brace.n}（水平距 ${Math.round(c.brace.d)}）`, { size: fs * 0.75, cls: 'bracet' });
+      }
 
       // 尺寸
       const top = -(oy + dp + 120);
       s += dimH(-B / 2, B / 2, top - fs * 1.5, `柱寬 ${B}`, fs, { ext: -D / 2 });
-      s += dimH(-ts, ts, top - fs * 3.5, `繫桿間距 ${Math.round(L.tieSpan)}`, fs);
+      if (inside) {
+        const tx = [-B / 2, ...xs, B / 2];
+        for (let i = 1; i < tx.length; i++) s += dimH(tx[i - 1], tx[i], top - fs * 3.5, Math.round(tx[i] - tx[i - 1]), fs * 0.85);
+      } else s += dimH(-ts, ts, top - fs * 3.5, `繫桿間距 ${Math.round(L.tieSpan)}`, fs);
       s += dimH(-priLen / 2, priLen / 2, top - fs * 5.5, `蜂巢鋼 ${L.pri.pieces.map((l) => 'BB' + l).join('+')} = ${priLen}`, fs);
       const rgt = ox + dp + 120;
       s += dimV(rgt + fs * 1.8, -D / 2, D / 2, `柱深 ${D}`, fs, { ext: B / 2 });
@@ -308,7 +346,7 @@
       // 標註
       const lx = -(rodX) - fs * 1.5;
       s += labelColumn([
-        { x: -ts, y: -oy - dp - 60, lines: c.names.tie, size: fs * 0.9 },
+        { x: xs[0], y: -oy - dp - 60, lines: c.names.tie, size: fs * 0.9 },
         { x: -priLen / 2 + fs, y: -oy - dp / 2, lines: c.names.pri },
         { x: -B / 2 - t + fX.secX[1], y: -D / 2 - t - ds / 2, lines: c.names.sec },
         { x: -B / 4, y: -D / 2 - t / 2, lines: c.names.ply },
@@ -317,8 +355,9 @@
       s += T(0, 0, `柱 ${B}×${D}`, { size: fs * 1.2, cls: 'title' });
       s += T(0, rgt + fs * 6.5, c.title, { size: fs * 1.3, cls: 'title' });
 
-      const minX = lx - fs * 22, maxX = rgt + fs * 3;
-      const minY = top - fs * 7.5, maxY = rgt + fs * 8;
+      const bx = c.brace ? 800 : 0;
+      const minX = lx - fs * 22, maxX = rgt + fs * 3 + bx;
+      const minY = top - fs * 7.5, maxY = rgt + fs * 8 + bx * 0.5;
       return { svg: s, vb: [minX, minY, maxX - minX, maxY - minY] };
     }
 

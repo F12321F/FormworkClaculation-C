@@ -98,19 +98,26 @@
 
     // 合板：取 1 m 寬板帶，跨距 = 次墊條間距
     add('plywood', '合板', p.plywood, q * p.plywood.b, p.s1, '1 m 寬板帶');
+    // 依實際側壓分佈檢核時，各構件取控制位置之局部壓力（p.cases）
+    const cs = p.cases || {};
+    const qq = (cse) => (cse && cse.q > 0 ? cse.q / 1000 : q);
+    const at = (cse) => (cse && cse.label ? `，${cse.label}` : '');
     // 次墊條：負擔寬度 s1，跨距 = 主墊條間距
-    add('secondary', '次墊條', p.secondary, q * p.s1, p.s2, `負擔寬度 ${Math.round(p.s1)} mm`);
+    add('secondary', '次墊條', p.secondary, qq(cs.secondary) * p.s1, cs.secondary ? cs.secondary.L : p.s2, `負擔寬度 ${Math.round(p.s1)} mm${at(cs.secondary)}`);
     // 次墊條端部懸臂（模板上下端最外一層主墊條以外）
-    if (p.cantilever > 0) add('cantilever', '次墊條端部懸臂', p.secondary, q * p.s1, p.cantilever, `負擔寬度 ${Math.round(p.s1)} mm`, SUPPORT.cantilever, cantDefl(deflSteel));
-    // 主墊條：負擔寬度 s2（次墊條反力以均布載重近似），跨距 = 繫桿間距
-    const t2 = p.trib2 > 0 ? p.trib2 : p.s2; // 主墊條負擔寬度（預設 = 間距）
-    add('primary', '主墊條', p.primary, q * t2, p.s3, `負擔寬度 ${Math.round(t2)} mm`, coefPrimary);
+    const aC = cs.cantilever ? cs.cantilever.L : p.cantilever;
+    if (aC > 0) add('cantilever', '次墊條端部懸臂', p.secondary, qq(cs.cantilever) * p.s1, aC, `負擔寬度 ${Math.round(p.s1)} mm${at(cs.cantilever)}`, SUPPORT.cantilever, cantDefl(deflSteel));
+    // 主墊條：負擔寬度（次墊條反力以均布載重近似），跨距 = 繫桿間距
+    const t2 = cs.primary ? cs.primary.trib : p.trib2 > 0 ? p.trib2 : p.s2;
+    add('primary', '主墊條', p.primary, qq(cs.primary) * t2, p.s3, `負擔寬度 ${Math.round(t2)} mm${at(cs.primary)}`, coefPrimary);
 
-    // 繫桿拉力（負擔面積法）
+    // 繫桿拉力（負擔面積法）：T = share·p·負擔高度·負擔寬度
     const share = p.tieShare > 0 ? p.tieShare : 1;
-    const tieForce = (share * q * t2 * p.s3) / 1000; // kN
+    const tt = cs.tie ? cs.tie.trib : t2;
+    const tieW = p.tieWidth > 0 ? p.tieWidth : p.s3;
+    const tieForce = (share * qq(cs.tie) * tt * tieW) / 1000; // kN
     const tie = {
-      force: tieForce, share,
+      force: tieForce, share, width: tieW, trib: tt, q: qq(cs.tie) * 1000, label: cs.tie ? cs.tie.label : '',
       capacity: p.tieCapacity > 0 ? p.tieCapacity : null,
     };
     tie.ratio = tie.capacity ? tieForce / tie.capacity : null;

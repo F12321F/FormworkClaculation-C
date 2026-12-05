@@ -263,3 +263,25 @@ console.log('Layout tests passed');
   assert.strictEqual(pk.sheets, 1);
   console.log('Packing tests passed');
 }
+
+// 依實際側壓分佈：上段間距可放大
+{
+  const H = 8300, pmax = 43.88, g = 23.54;
+  const sFn = (z) => Math.min(2000, 1500 * pmax / Math.max(Math.min(g * (H - z) / 1000, pmax), 0.5));
+  const pv = LY.priLevels(H, [], sFn, 600, 130, 130, 400, { aTop: 900 });
+  const pu = LY.priLevels(H, [], 1500, 600, 130, 130, 400);
+  assert.ok(pv.positions.length <= pu.positions.length);
+  assert.ok(pv.bottomGap <= 400);
+  for (let i = 1; i < pv.positions.length; i++) assert.ok(pv.positions[i] - pv.positions[i - 1] <= sFn(pv.positions[i - 1]) + 10);
+}
+// 柱內繫：螺桿穿柱，避開上頂樑
+{
+  const li = LY.computeLayout({ element: 'column', tieMode: 'inside', B: 1300, D: 1300, H: 8300, sheet: M.PLYWOOD_SIZES[0], orient: 'vertical',
+    tPly: 18, dSec: 135, dPri: 200, wPri: 160, s1max: 306, s2max: 1500, s3max: 1200, aMax: 600, secLengths: M.TOPBEAM_LENGTHS, priLengths: M.BASEBEAM_LENGTHS });
+  assert.strictEqual(li.tieMode, 'inside');
+  assert.ok(li.tieX.length >= 2 && li.s3act <= 1200);
+  li.tieX.forEach((x) => assert.ok(li.faces[0].secX.every((sx) => Math.abs(sx - (x + 18)) >= 60)));
+  assert.ok(li.pri.total < 2100);
+  assert.strictEqual(M.BRACES.find((b) => 3270 >= b.min && 3270 <= b.max).tube, 'Ø76×4.5t');
+  console.log('Inside-tie & pressure-profile tests passed');
+}

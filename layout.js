@@ -36,40 +36,66 @@
 
   /**
    * 主墊條高度位置（距模板底 z）
-   * - 必要位置（上頂樑搭接段內之主墊條）必設；其間以不超過 s 等分
-   * - 端段：取最少層數使間距 ≤ s 且端部懸臂 ≤ aMax，並使跨距與懸臂之使用比例一致（λ = 實際/容許）
-   * - 位置取 10 mm 整數
+   * - 必要位置（上頂樑搭接段內之主墊條）必設
+   * - 容許間距可隨高度變化：sFn(z) = 下緣在 z 之間距上限（依實際側壓分佈，上段壓力小、間距可放大）
+   * - 端段取最少層數，並以同一比例 λ 縮小間距及端部懸臂（使用率一致）；位置取 10 mm 整數
    * @param {number} H 模板高度
    * @param {number[]} joints 必要位置
-   * @param {number} s 主墊條最大間距（次墊條容許跨距）
-   * @param {number} aMax 次墊條端部容許懸臂長
-   * @param {number} [minBot=130] 最下層距底最小值；@param {number} [minTop=130] 最上層距頂最小值
+   * @param {number|function} s 間距上限（定值或 z => 值）
+   * @param {number} aMax 端部容許懸臂（底、頂共用；可另以 o.aTop 指定頂部）
+   * @param {number} [minBot=130] 最下層距底最小值
+   * @param {number} [minTop=130] 最上層距頂最小值
+   * @param {number} [botMax=∞] 最下層距底上限（防漏漿）
+   * @param {object} [o] { aTop }
    */
-  function priLevels(H, joints, s, aMax, minBot = 130, minTop = 130, botMax = Infinity) {
+  function priLevels(H, joints, s, aMax, minBot = 130, minTop = 130, botMax = Infinity, o = {}) {
     const r10 = (x) => Math.round(x / 10) * 10;
-    const S = Math.max(s - 10, 50), A = Math.max(aMax - 10, 0); // 預留取整誤差
-    const Ab = Math.max(Math.min(A, botMax - 5), minBot); // 最底層距底上限（防漏漿）
+    const sFn = typeof s === 'function' ? (z) => Math.max(s(z) - 10, 50) : () => Math.max(s - 10, 50);
+    const Ab = Math.max(Math.min(aMax - 10, botMax - 5), minBot);
+    const At = Math.max((o.aTop ?? aMax) - 10, 0);
     const js = joints.filter((z) => z >= minBot && z <= H - minTop).sort((a, b) => a - b);
-    // 由 from 往端部（距離 len）配置，回傳距 from 之偏移（由近而遠）
-    const endSeg = (len, minEnd, Ae) => {
-      if (len <= Ae) return [];
-      const k = Math.ceil((len - Ae) / S - 1e-9);
-      const lam = len / (k * S + Ae);
-      let d = lam * S;
-      if (len - k * d < minEnd) d = (len - minEnd) / k;
-      return Array.from({ length: k }, (_, i) => (i + 1) * d);
+    const upSteps = (from, k, lam) => { const r = []; let z = from; for (let i = 0; i < k; i++) { z += lam * sFn(z); r.push(z); } return r; };
+    const downStep = (z, lam) => { let g = lam * sFn(z); for (let i = 0; i < 6; i++) g = lam * sFn(z - g); return z - g; };
+    const downSteps = (from, k, lam) => { const r = []; let z = from; for (let i = 0; i < k; i++) { z = downStep(z, lam); r.push(z); } return r; };
+    const bisect = (f) => { let lo = 0.05, hi = 1; for (let i = 0; i < 24; i++) { const m = (lo + hi) / 2; if (f(m) > 0) lo = m; else hi = m; } return hi; };
+    // 往上至模板頂：剩餘懸臂 ≤ λ·At
+    const topSeg = (from) => {
+      if (H - from <= At) return [];
+      let k = 1;
+      while (k < 60 && H - upSteps(from, k, 1)[k - 1] > At) k++;
+      const lam = bisect((l) => (H - upSteps(from, k, l)[k - 1]) - l * At);
+      return upSteps(from, k, lam).map((z) => Math.min(z, H - minTop));
+    };
+    // 往下至模板底：最下層距底 ≤ λ·Ab
+    const botSeg = (from) => {
+      if (from <= Ab) return [];
+      let k = 1;
+      while (k < 60 && downSteps(from, k, 1)[k - 1] > Ab) k++;
+      const lam = bisect((l) => downSteps(from, k, l)[k - 1] - l * Ab);
+      return downSteps(from, k, lam).map((z) => Math.max(z, minBot));
+    };
+    // 兩必要點之間：等比例步距剛好到達上點
+    const midSeg = (a, b) => {
+      if (b - a <= sFn(a)) return [];
+      let k = 1;
+      while (k < 60 && upSteps(a, k, 1)[k - 1] < b) k++;
+      // k 步可到達 b；取 k-1 個中間點，λ 使第 k 步恰落在 b
+      const lam = bisect((l) => b - upSteps(a, k, l)[k - 1]);
+      return upSteps(a, k - 1, lam);
     };
     let pos;
     if (js.length) {
-      pos = js.length > 1 ? distribute(js, S, 1).positions : [js[0]];
-      endSeg(js[0], minBot, Ab).forEach((o) => pos.unshift(js[0] - o));
-      const jt = js[js.length - 1];
-      endSeg(H - jt, minTop, A).forEach((o) => pos.push(jt + o));
+      pos = [js[0]];
+      for (let i = 1; i < js.length; i++) { pos.push(...midSeg(js[i - 1], js[i]), js[i]); }
+      botSeg(js[0]).forEach((z) => pos.unshift(z));
+      pos.push(...topSeg(js[js.length - 1]));
     } else {
-      const k = Math.max(0, Math.ceil((H - Ab - A) / S - 1e-9));
-      const lam = H / (k * S + Ab + A);
-      const zb = Math.max(minBot, lam * Ab), zt = Math.min(H - minTop, H - lam * A);
-      pos = k === 0 ? [Math.min(H / 2, Ab)] : Array.from({ length: k + 1 }, (_, i) => zb + ((zt - zb) * i) / k);
+      // 無必要點：最下層 λ·Ab，往上 k 步，頂部懸臂 ≤ λ·At
+      const run = (k, l) => { const z0 = Math.max(minBot, l * Ab); return [z0, ...upSteps(z0, k, l)]; };
+      let k = 0;
+      while (k < 60 && H - run(k, 1)[k] > At) k++;
+      const lam = bisect((l) => (H - run(k, l)[k]) - l * At);
+      pos = run(k, lam).map((z) => Math.min(z, H - minTop));
     }
     pos = pos.map(r10);
     let maxGap = 0;
@@ -126,7 +152,9 @@
     const s = o.s, w = o.wPri, margin = 50, clear = 50, topMax = 300;
     const bandLo = w / 2, bandHi = o.isCol ? 1.5 * w : w / 2, band = bandLo + bandHi;
     const lapMin = 2 * band + clear + 2 * margin;
-    const lv = (js) => priLevels(H, js, s, o.aMax, Math.max(w / 2 + 50, o.botMin || 0), bandHi + 50, o.botMax ?? Infinity);
+    const memo = new Map();
+    const lv = (js) => { const k = js.join(','); if (!memo.has(k)) memo.set(k, lv0(js)); return memo.get(k); };
+    const lv0 = (js) => priLevels(H, js, o.sFn || s, o.aMax, Math.max(w / 2 + 50, o.botMin || 0), bandHi + 50, o.botMax ?? Infinity, { aTop: o.aTop });
     if (!std) {
       return { sec: { pieces: [H], starts: [0], total: H, laps: [], lapMin }, joints: [], levels: lv([]) };
     }
@@ -143,8 +171,8 @@
         const aMin = l.z0 + margin + bandLo, bMax = l.z1 - margin - bandHi;
         const list = [];
         const lim = bMax - band - clear;
-        for (let a = aMin; a <= lim + 1e-6 && list.length < 30; a += 50) list.push([Math.round(a), Math.round(bMax)]);
-        for (let b = bMax - 50; b >= aMin + band + clear - 1e-6 && list.length < 60; b -= 50) list.push([Math.round(aMin), Math.round(b)]);
+        for (let a = aMin; a <= lim + 1e-6 && list.length < 16; a += 50) list.push([Math.round(a), Math.round(bMax)]);
+        for (let b = bMax - 50; b >= aMin + band + clear - 1e-6 && list.length < 32; b -= 50) list.push([Math.round(aMin), Math.round(b)]);
         return list;
       });
       const tbLen = pieces.reduce((x, y) => x + y, 0);
@@ -181,7 +209,7 @@
           const extra = total - (H + t) - (n - 1) * lapMin;
           if (extra < 0) continue;
           // 多出長度依 100 mm 分配給第一個搭接段，其餘均分
-          for (let e = 0; e <= extra + 1e-6; e += 100) {
+          for (let e = 0; e <= extra + 1e-6; e += 200) {
             const laps = Array(n - 1).fill(lapMin);
             laps[0] += e;
             const restE = extra - e;
@@ -352,7 +380,7 @@
 
     // 次墊條（上頂樑）分段與主墊條高度：上頂樑不可對接，以並排搭接接長，搭接段內須有 2 排主墊條整寬壓住
     const plan = planSecondary(p.H, p.secLengths, {
-      s: p.s2max, aMax: p.aMax ?? 500, botMin: p.botMin, botMax: p.botMax, wPri: p.wPri || 160, isCol,
+      s: p.s2max, sFn: p.s2fn, aMax: p.aMax ?? 500, aTop: p.aTop, botMin: p.botMin, botMax: p.botMax, wPri: p.wPri || 160, isCol,
     });
     const sec = plan.sec;
     const secJointZ = plan.joints;
@@ -366,7 +394,26 @@
     // 主墊條跨距 / 長度
     let tieSpan, priNeed, tiesPerLevel, tieX = null, s3act;
     const assembly = p.tPly + p.dSec; // 合板 + 次墊條
-    if (isCol) {
+    let tieY = null, tieWidth = null;
+    const inside = isCol && p.tieMode === 'inside';
+    if (inside) {
+      // 柱內繫：螺桿穿過柱身（PVC 套管），距柱角 tieEdge 起，間距 ≤ s3max
+      const e = Math.min(p.tieEdge ?? 150, p.B / 2, p.D / 2);
+      const dB = distribute([e, p.B - e], p.s3max, 1), dD = distribute([e, p.D - e], p.s3max, 1);
+      // 螺桿需避開上頂樑（面座標 = 柱座標 + 板厚），距上頂樑中心 ≥ 25 + 35 mm
+      const avoid = (xs, face) => xs.map((x) => {
+        const clash = (v) => face.secX.some((sx) => Math.abs(sx - (v + p.tPly)) < 60);
+        for (let d = 0; d < 300; d += 5) { if (!clash(x + d)) return x + d; if (!clash(x - d)) return x - d; }
+        return x;
+      });
+      tieX = avoid(dB.positions, faces[0]); tieY = avoid(dD.positions, faces[1]);
+      const mg = (a) => a.slice(1).reduce((m, v, i) => Math.max(m, v - a[i]), 0);
+      s3act = Math.max(mg(tieX), mg(tieY)) || Math.max(p.B, p.D);
+      tieSpan = s3act;
+      priNeed = Math.max(p.B, p.D) + p.tPly + 2 * over;
+      tiesPerLevel = tieX.length + tieY.length;
+      tieWidth = Math.max((p.B + p.tPly) / tieX.length, (p.D + p.tPly) / tieY.length);
+    } else if (isCol) {
       tieSpan = Math.max(p.B, p.D) + 2 * (assembly + tieClear);
       priNeed = tieSpan + 2 * over;
       tiesPerLevel = 4; // X、Y 各 2 支
@@ -400,6 +447,7 @@
 
     return {
       faces, pw, ph, H: p.H, edge,
+      tieMode: inside ? 'inside' : isCol ? 'outside' : 'wall', tieY, tieWidth,
       s1act, s2act, s3act, trib, tribMax, bottomGap: pz.bottomGap, topGap: pz.topGap, tieSpan, tieX, tiesPerLevel, tieLen,
       sec, secJointZ, secLines, priZ, levels,
       pri, priNeed, splicesPerBeam, beamsPerLevel,

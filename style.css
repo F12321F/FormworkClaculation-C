@@ -88,6 +88,11 @@ table { width: 100%; border-collapse: collapse; }
   padding: .1rem .45rem; border-radius: 4px; opacity: .85; pointer-events: none; }
 .zactive .zhint { color: var(--accent); }
 .drawing .sec.alt { fill: #60a5fa; stroke: #2563eb; }
+.drawing .brace { stroke: #ea580c; stroke-width: 4; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.drawing .braceseat { fill: #1e3a8a; }
+.drawing .bracebase { fill: #9ca3af; stroke: #4b5563; vector-effect: non-scaling-stroke; }
+.drawing .bracet { fill: #c2410c; }
+.drawing .sleeve { fill: #e5e7eb; fill-opacity: .7; stroke: #6b7280; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
 .drawing .pjoint { stroke: #c1121f; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .drawing .timber { fill: #a16207; fill-opacity: .8; stroke: #713f12; stroke-dasharray: 4 2; vector-effect: non-scaling-stroke; }
 .ztools { display: flex; gap: .3rem; }

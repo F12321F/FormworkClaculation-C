@@ -97,12 +97,29 @@
             <option value="250">250</option><option value="500">500</option>
           </select></label>
           <label>最大間距 s<sub>2</sub> (mm)<input type="number" id="s2" value="1500" step="50" min="100" /></label>
+          <label class="inline check"><input type="checkbox" id="pDist" checked /> 依實際側壓分佈配置（上段壓力小，間距放大）</label>
+          <label>間距絕對上限 (mm)<input type="number" id="s2cap" value="2000" step="100" min="300" /></label>
           <label><span>最底層距模板底 (mm)</span><span class="pair"><input type="number" id="botMin" value="300" step="10" min="100" /> ～ <input type="number" id="botMax" value="400" step="10" min="100" /></span></label>
           <div id="priHint" class="hint"></div>
         </fieldset>
 
+        <fieldset id="braceSet">
+          <legend>柱角斜撐</legend>
+          <label>斜撐<select id="braceType">
+            <option value="none">不設</option>
+            <option value="adj" selected>可調斜撐桿</option>
+          </select></label>
+          <label>每柱支數<input type="number" id="braceN" value="4" step="1" min="2" max="8" /></label>
+          <label>斜撐與地面夾角 (°)<input type="number" id="braceAng" value="60" step="5" min="40" max="70" /></label>
+          <div id="braceInfo" class="hint"></div>
+        </fieldset>
+
         <fieldset>
           <legend>繫桿與檢核設定</legend>
+          <label id="tieModeRow">柱箍繫桿位置<select id="tieMode">
+            <option value="outside">柱外（螺桿走柱外）</option>
+            <option value="inside">柱內（螺桿穿柱，加 PVC 套管）</option>
+          </select></label>
           <label id="s3Row" hidden>繫桿最大水平間距 s<sub>3</sub> (mm)<input type="number" id="s3" value="1200" step="50" min="100" /></label>
           <label>繫桿（實固螺桿）<select id="tieType"></select></label>
           <label id="tieCapRow" hidden>自訂容許拉力 (kN)<input type="number" id="tieCap" step="1" min="0" placeholder="空白 = 不檢核" /></label>

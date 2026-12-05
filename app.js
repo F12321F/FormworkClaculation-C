@@ -7,9 +7,22 @@
   const DR = window.FormworkDraw;
   const WM = window.FormworkWatermark;
   WM.overlay();
+  /**
+   * 報告編號：SC-日期-雜湊（由全部輸入值與日期計算）。同仁可用相同輸入重算比對，
+   * 確認客戶手上的圖面數字未被改動。
+   */
+  const reportId = () => {
+    const d = new Date();
+    const ds = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    const vals = [...document.querySelectorAll('#inputs input, #inputs select')]
+      .map((el) => `${el.id || el.name}=${el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value}`).join('|');
+    let h = 0x811c9dc5;
+    for (const ch of vals + ds) { h ^= ch.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
+    return `SC-${ds}-${h.toString(36).toUpperCase().padStart(7, '0')}`;
+  };
   const wmText = () => {
     const n = (document.getElementById('projName') || {}).value || '';
-    return `SUCOOT 實固股份有限公司${n ? ' · ' + n : ''} · ${new Date().toLocaleDateString('zh-TW')}`;
+    return `SUCOOT 實固股份有限公司${n ? ' · ' + n : ''} · ${reportId()}`;
   };
   const Z = window.FormworkZoom;
 
@@ -86,7 +99,7 @@
   // PDF
   $('btnPdf').addEventListener('click', () => window.print());
   window.addEventListener('beforeprint', () => {
-    $('printDate').textContent = `列印日期：${new Date().toLocaleDateString('zh-TW')}`;
+    $('printDate').textContent = `列印日期：${new Date().toLocaleDateString('zh-TW')}　報告編號：${reportId()}`;
     const info = [['工程', 'projName'], ['客戶', 'projClient'], ['構件', 'projItem'], ['', 'projCompany']]
       .map(([k, id]) => ($(id).value.trim() ? (k ? `${k}：${$(id).value.trim()}` : $(id).value.trim()) : '')).filter(Boolean);
     $('printInfo').textContent = info.join('　');
@@ -106,7 +119,9 @@
     const isWall = element === 'wall';
     $('widthLabel').textContent = isWall ? '牆長 L (m)' : '柱寬 B (m)';
     $('depthLabel').textContent = isWall ? '牆厚 t (m)' : '柱深 D (m)';
-    $('s3Row').hidden = !isWall;
+    $('tieModeRow').hidden = isWall;
+    $('braceSet').hidden = isWall;
+    $('s3Row').hidden = !(isWall || $('tieMode').value === 'inside');
     const mode = document.querySelector('input[name=rateMode]:checked').value;
     $('rateDirect').hidden = mode !== 'direct';
     $('rateTime').hidden = mode !== 'time';
@@ -169,7 +184,8 @@
   function renderDesign(r, c) {
     const q = (r.pmax * c.factor) / 1000; // N/mm²
     const coef = D.SUPPORT[$('support').value];
-    const coefPri = c.isWall ? coef : D.SUPPORT.simple;
+    const inside = !c.isWall && $('tieMode').value === 'inside';
+    let coefPri = c.isWall ? coef : D.SUPPORT.simple;
     const deflPly = { ratio: num('plyDeflRatio') || 0, abs: num('plyDeflAbs') || 0 };
     const deflSteel = { ratio: num('stDeflRatio') || 0, abs: num('stDeflAbs') || 0 };
     const target = Math.min(1, Math.max(0.5, (num('warnPct') || 90) / 100)); // 自動間距目標使用率 = 警示門檻
@@ -181,7 +197,7 @@
     $('tieInfo').innerHTML = tieOpt
       ? `安全荷重 ${tieOpt.safeKgf.toLocaleString()} kgf = ${fmt(tieOpt.safeKN, 1)} kN${tieOpt.byNut ? `（受 WN-95 螺帽控制，螺桿 ${tieOpt.rod.toLocaleString()} kgf）` : ''}`
       : '';
-    const tieShare = c.isWall ? 1 : 0.5;
+    const tieShare = c.isWall || inside ? 1 : 0.5;
 
     // 合板
     const t = parseFloat($('plyThk').value);
@@ -204,48 +220,82 @@
     s1max = Math.max(50, s1max || 0);
     if ($('s1auto').checked) $('s1').value = s1max;
 
-    // 次墊條端部容許懸臂（以警示門檻控制）
-    const aMax = Math.max(100, floor10(D.maxSpan(secondary, (q * s1max) / target, D.SUPPORT.cantilever, D.cantDefl(deflSteel))));
-    const base = {
-      element: c.element, B: c.B * 1000, D: c.D * 1000, H: Math.round(c.h * 1000),
-      sheet: size, orient, tPly: t, dSec: secondary.depth, dPri: primary.depth, wPri: primary.width,
-      s1max, s3max: num('s3') || 1200, aMax, botMin: num('botMin') || 0, botMax: num('botMax') || Infinity,
-      secLengths: secondary.lengths || null, priLengths: primary.lengths || null,
-    };
-    // 第一次配置：取得實際次墊條間距、主墊條跨距與續接
-    const L1 = LY.computeLayout({ ...base, s2max: num('s2') || 600 });
-    if (L1.splicesPerBeam > 0 && primary.maker) primary = M.steelSection(priOpt, { steel, joint: true });
+    // 實際側壓分佈 p(z)（kPa，z 距模板底 mm）：自頂部依液壓增加至 Pmax
+    const Hmm = Math.round(c.h * 1000);
+    const pDist = $('pDist').checked;
+    const pz = (z) => (pDist ? Math.min(r.gamma * Math.max(0, Hmm - z) / 1000, r.pmax) : r.pmax) * c.factor;
+    const s2cap = num('s2cap') || 2000;
+    const aCant = (pk, s1) => D.maxSpan(secondary, (pk / 1000 * s1) / target, D.SUPPORT.cantilever, D.cantDefl(deflSteel));
 
-    // 主墊條最大間距
+    const base = {
+      element: c.element, B: c.B * 1000, D: c.D * 1000, H: Hmm,
+      sheet: size, orient, tPly: t, dSec: secondary.depth, dPri: primary.depth, wPri: primary.width,
+      s1max, s3max: num('s3') || 1200, botMin: num('botMin') || 0, botMax: num('botMax') || Infinity,
+      secLengths: secondary.lengths || null, priLengths: primary.lengths || null, tieMode: inside ? 'inside' : 'outside',
+    };
+    // 第一次配置：取得實際次墊條間距、主墊條跨距（繫桿間距）與續接
+    const L1 = LY.computeLayout({ ...base, s2max: num('s2') || 600, aMax: 500 });
+    if (L1.splicesPerBeam > 0 && primary.maker) primary = M.steelSection(priOpt, { steel, joint: true });
+    if (inside) coefPri = (L1.tieX.length > 2 || L1.tieY.length > 2) ? coef : D.SUPPORT.simple;
+    const s3 = L1.s3act, tieW = inside ? L1.tieWidth : L1.s3act;
+    const s1a = L1.s1act;
+
+    // 各準則之容許間距（mm），pk = 局部側壓 kPa
+    const limAt = (pk) => {
+      const w = pk / 1000;
+      const l = [['次墊條', D.maxSpan(secondary, (w * s1a) / target, coef, deflSteel)],
+        ['主墊條', (D.maxLoad(primary, s3, coefPri, deflSteel) * target) / w]];
+      if (tieCap > 0) l.push(['繫桿', (target * tieCap * 1000) / (tieShare * w * tieW)]);
+      return l;
+    };
+    const lim = limAt(r.pmax * c.factor);
     let s2max;
-    const lim = [];
+    const unit = parseFloat($('s2round').value) || 100;
     if ($('s2auto').checked) {
-      const a = D.maxSpan(secondary, (q * L1.s1act) / target, coef, deflSteel);
-      const b = (D.maxLoad(primary, L1.s3act, coefPri, deflSteel) * target) / q;
-      lim.push(['次墊條', a], ['主墊條', b]);
-      if (tieCap > 0) lim.push(['繫桿', (target * tieCap * 1000) / (tieShare * q * L1.s3act)]);
-      const unit = parseFloat($('s2round').value) || 100;
       s2max = Math.floor(Math.min(...lim.map((x) => x[1])) / unit) * unit;
       $('s2').value = s2max;
     } else s2max = num('s2');
-    s2max = Math.max(100, s2max || 0);
-    $('priHint').innerHTML = (lim.length
-      ? `自動間距由${lim.reduce((m, x) => (x[1] < m[1] ? x : m))[0]}控制（${lim.map((x) => `${x[0]} ${Math.floor(x[1])}`).join('、')} mm）。`
-      : '') + `間距上限 ${s2max} mm，實際依配置等分；次墊條端部容許懸臂 ${aMax} mm（檢核反算）。`;
+    s2max = Math.max(100, Math.min(s2max || 0, s2cap));
 
-    // 端層主墊條負擔寬度 = 懸臂 + 半跨，不得超過主墊條／繫桿可負擔寬度
-    const triCap = Math.min((D.maxLoad(primary, L1.s3act, coefPri, deflSteel) * target) / q,
-      tieCap > 0 ? (target * tieCap * 1000) / (tieShare * q * L1.s3act) : Infinity);
-    base.aMax = Math.max(100, Math.min(aMax, floor10(triCap - s2max / 2)));
-    const L = LY.computeLayout({ ...base, s2max });
-    if (base.aMax < aMax) $('priHint').innerHTML += `端部懸臂另受端層主墊條負擔寬度限制，取 ${base.aMax} mm。`;
+    // 間距函數：下緣在 z 之容許間距（自動 + 實際分佈時隨高度放大，否則定值）
+    const variable = $('s2auto').checked && pDist;
+    let shrink = 1, L, cases, aBot, aTop;
+    for (let iter = 0; iter < 10; iter++) {
+      const sFn = variable ? (z) => shrink * Math.min(s2cap, ...limAt(Math.max(pz(z), 0.5)).map((x) => x[1])) : () => shrink * s2max;
+      // 端部懸臂：底部（Pmax）＝ 懸臂檢核、端層負擔寬度（懸臂 + 半跨）取小；頂部依頂部實際壓力反算
+      const triCap = (pk) => Math.min(...limAt(pk).slice(1).map((x) => x[1]));
+      aBot = Math.max(100, floor10(shrink * Math.min(aCant(pz(0), s1a), triCap(pz(0)) - sFn(0) / 2)));
+      aTop = aBot;
+      if (variable) {
+        let a = aBot;
+        for (let k = 0; k < 6; k++) {
+          const pk = Math.max(pz(Hmm - a), 0.5);
+          a = Math.min(s2cap / 2, aCant(pk, s1a), Math.max(100, triCap(pk) - sFn(Hmm - a) / 2));
+        }
+        aTop = Math.max(100, floor10(shrink * a));
+      }
+      L = LY.computeLayout({ ...base, s2max, s2fn: sFn, aMax: aBot, aTop });
+      cases = governing(L, pz, s1a);
+      const rs = [
+        D.checkBeam(cases.secondary.q / 1000 * L.s1act, cases.secondary.L, secondary, coef, deflSteel).ratio,
+        D.checkBeam(cases.cantilever.q / 1000 * L.s1act, cases.cantilever.L, secondary, D.SUPPORT.cantilever, D.cantDefl(deflSteel)).ratio,
+        D.checkBeam(cases.primary.q / 1000 * cases.primary.trib, L.s3act, primary, coefPri, deflSteel).ratio,
+        tieCap > 0 ? (tieShare * cases.tie.q / 1000 * cases.tie.trib * tieW / 1000) / tieCap : 0,
+      ];
+      if (!$('s2auto').checked || Math.max(...rs) <= target + 0.005) break;
+      shrink *= 0.96;
+    }
+    $('priHint').innerHTML = `底部（P<sub>max</sub>）容許間距由${lim.reduce((m, x) => (x[1] < m[1] ? x : m))[0]}控制（${lim.map((x) => `${x[0]} ${Math.floor(x[1])}`).join('、')} mm）。`
+      + (variable ? `上段依實際側壓放大間距（上限 ${s2cap} mm）。` : `間距上限 ${s2max} mm，實際依配置等分。`)
+      + `端部容許懸臂：底部 ${aBot} mm、頂部 ${aTop} mm（懸臂檢核反算）。`;
 
     const res = D.designFormwork({
       pressure: r.pmax * c.factor, plywood, secondary, primary,
       s1: L.s1act, s2: L.s2act, s3: L.s3act, cantilever: Math.max(L.bottomGap, L.topGap), trib2: L.tribMax,
+      cases, tieWidth: tieW,
       support: $('support').value, deflPly, deflSteel,
       tieCapacity: tieCap > 0 ? tieCap : 0,
-      primarySupport: c.isWall ? undefined : 'simple', tieShare,
+      primarySupport: c.isWall ? undefined : coefPri === coef ? $('support').value : 'simple', tieShare,
     });
     if (!res.ok) {
       $('designErrors').hidden = false; $('designErrors').innerHTML = res.errors.map((e) => `• ${e}`).join('<br>');
@@ -255,6 +305,32 @@
     const chk = renderChecks(res, { plywood, secondary, primary, L, c, size, pd: r.pmax * c.factor, q, tieOpt, warn: target, deflSteelRatio: deflSteel.ratio });
     const bom = renderLayout(L, { plywood, secondary, primary, c, size, t, orient, tieOpt });
     renderSummary(chk, bom, L);
+  }
+
+  /** 依實際側壓分佈找出各構件控制位置 */
+  function governing(L, pz, s1) {
+    const Z = L.priZ, H = L.H;
+    const tag = (a, b, pk) => `距底 ${Math.round(a)}～${Math.round(b)}，p = ${fmt(pk, 1)} kPa`;
+    // 次墊條跨距：取 p·L² 最大之跨（下緣壓力）
+    let sec = null;
+    for (let i = 1; i < Z.length; i++) {
+      const g = Z[i] - Z[i - 1], pk = pz(Z[i - 1]);
+      if (!sec || pk * g * g > sec.q * sec.L * sec.L) sec = { q: pk, L: g, label: tag(Z[i - 1], Z[i], pk) };
+    }
+    if (!sec) sec = { q: pz(0), L: Math.max(Z[0], 100), label: '' };
+    // 端部懸臂：底部（壓力 p(0)）、頂部（壓力 p(z_top)）取 p·a² 大者
+    const cb = { q: pz(0), L: Z[0], label: `底部懸臂 ${Math.round(Z[0])} mm，p = ${fmt(pz(0), 1)} kPa` };
+    const zt = Z[Z.length - 1];
+    const ct = { q: pz(zt), L: H - zt, label: `頂部懸臂 ${Math.round(H - zt)} mm，p = ${fmt(pz(zt), 1)} kPa` };
+    const cant = cb.q * cb.L * cb.L >= ct.q * ct.L * ct.L ? cb : ct;
+    // 主墊條／繫桿：各層負擔寬度 × 負擔範圍下緣壓力，取最大
+    let pri = null;
+    Z.forEach((z, i) => {
+      const lo = i === 0 ? 0 : (z + Z[i - 1]) / 2, hi = i === Z.length - 1 ? H : (z + Z[i + 1]) / 2;
+      const pk = pz(lo), trib = hi - lo;
+      if (!pri || pk * trib > pri.q * pri.trib) pri = { q: pk, trib, label: `第 ${i + 1} 層（距底 ${Math.round(z)}），p = ${fmt(pk, 1)} kPa` };
+    });
+    return { secondary: sec, cantilever: cant, primary: pri, tie: pri };
   }
 
   function renderChecks(res, o) {
@@ -273,7 +349,7 @@
     res.members.forEach((m) => items.push({ label: m.label, ratio: m.ratio, status: st(m.ratio),
       ctrl: [['彎矩', m.rb], ['剪力', m.rv], ['撓度', m.rd]].reduce((a, b) => (b[1] > a[1] ? b : a))[0] }));
     const t = res.tie;
-    html += `<tr><td>繫桿</td><td>拉力 T = ${t.share === 1 ? '' : '½·'}P·s<sub>2</sub>·s<sub>3</sub></td>
+    html += `<tr><td>繫桿${t.label ? `<br><span class="sub-cell">${t.label}</span>` : ''}</td><td>拉力 T = ${t.share === 1 ? '' : '½·'}p·h·b<br><span class="sub-cell">h = ${fmt(t.trib, 0)}、b = ${fmt(t.width, 0)} mm</span></td>
       <td colspan="5">T = ${fmt(t.force, 2)} kN${t.capacity ? ` / 容許 ${fmt(t.capacity, 1)} kN　${pct(t.ratio)}` : '（未輸入容許拉力）'}</td>
       <td>—</td><td>${t.capacity ? TAG[st(t.ratio)] : '<span class="sub-cell">未檢核</span>'}</td></tr>`;
     if (t.capacity) items.push({ label: '繫桿', ratio: t.ratio, status: st(t.ratio), ctrl: '拉力' });
@@ -321,6 +397,23 @@
       isWall: c.isWall, B: c.B * 1000, D: c.D * 1000, prePour: Math.round(c.pre * 1000), Htotal: c.Htot * 1000,
       tPly: t, dSec: secondary.depth, dPri: primary.depth, wPri: primary.width, names,
     };
+    // 柱角斜撐：取斜撐長度 ≤ 4.5 m 之最高一層主墊條為上端支點
+    let brace = null;
+    if (!c.isWall && $('braceType').value !== 'none') {
+      const ang = Math.min(70, Math.max(40, num('braceAng') || 60)) * Math.PI / 180;
+      const nB = Math.max(2, Math.round(num('braceN') || 4));
+      const maxL = M.BRACES[M.BRACES.length - 1].max, minL = M.BRACES[0].min;
+      const base = 100; // 斜撐底座插銷高
+      const cand = L.priZ.map((z) => ({ z, h: dc.prePour + z - base })).filter((x) => x.h / Math.sin(ang) <= maxL && x.h / Math.sin(ang) >= minL);
+      if (cand.length) {
+        const top = cand[cand.length - 1];
+        const len = top.h / Math.sin(ang), d = top.h / Math.tan(ang);
+        const model = M.BRACES.find((b) => len >= b.min && len <= b.max);
+        brace = { z: top.z, h: top.h, len, d, ang: Math.round(ang * 180 / Math.PI), n: nB, model };
+        $('braceInfo').innerHTML = `上端接第 ${L.priZ.indexOf(top.z) + 1} 層主墊條（距底 ${Math.round(top.z)}），斜撐長 ${fmt(len / 1000, 2)} m、水平距 ${fmt(d / 1000, 2)} m → 可調斜撐桿 ${model.tube}（${model.min / 1000}～${model.max / 1000} m）。`;
+      } else $('braceInfo').innerHTML = '無適用長度之主墊條層（可調斜撐桿適用 1.0～4.5 m），請調整夾角。';
+    } else $('braceInfo').innerHTML = '';
+    dc.brace = brace;
     const ev = DR.elevation(L, { ...dc, title: c.isWall ? '牆模立面配置圖' : `柱模立面配置圖（X 向面，面寬 ${Math.round(L.faces[0].width)}）` });
     $('elev').innerHTML = WM.wrap(ev.svg, ev.vb, wmText()); zElev.setBase(...ev.vb);
     const pv = DR.plan(L, { ...dc, title: c.isWall ? '牆模平面配置圖' : '柱模平面配置圖' });
@@ -352,6 +445,16 @@
       items.push({ key: 'timber', name: '角木補強', spec: '夾板接縫處', qty: 'by site', unit: '', note: '上頂樑錯開段之夾板接縫補強，現場自備' });
     }
     const tieLenR = Math.ceil(L.tieLen / 50) * 50;
+    if (brace) {
+      const P = M.BRACE_PARTS, n = brace.n;
+      items.push({ key: 'brace', name: '可調斜撐桿', spec: `${brace.model.tube}，適用 ${brace.model.min / 1000}～${brace.model.max / 1000} m`, qty: n, unit: '支', note: `長約 ${fmt(brace.len / 1000, 2)} m、夾角 ${brace.ang}°，上端接第 ${L.priZ.indexOf(brace.z) + 1} 層主墊條` });
+      items.push({ key: 'braceSeat', name: P.topSeat, spec: '扁方管 80×40 + 二片鐵間距 50', qty: n, unit: '組', note: '斜撐上端' });
+      items.push({ key: 'braceBase', name: '斜撐底座', spec: '200×161×10t 熱浸鍍鋅', qty: n, unit: '組', note: '斜撐下端，膨脹螺絲（Ø18 孔）by site' });
+      items.push({ key: 'bracePin', name: P.pin, spec: '六角插銷', qty: n * (P.topPins + P.basePins), unit: '組', note: `上端 ${P.topPins}＋下端 ${P.basePins}／支` });
+    }
+    if (L.tieMode === 'inside') {
+      items.push({ key: 'pvc', name: 'PVC 套管（螺桿穿柱）', spec: `長 ${Math.round(c.B * 1000)}／${Math.round(c.D * 1000)} mm`, qty: L.quantities.ties, unit: '支', note: '含錐形止水塞，by site 亦可' });
+    }
     items.push({ key: `tie-${$('tieType').value}`, name: o.tieOpt ? `螺桿${o.tieOpt.code} Ø${o.tieOpt.dia}` : '繫桿（含螺帽、墊板）', spec: `長約 ${tieLenR} mm`, qty: L.quantities.ties, unit: '支', note: `${L.levels} 層 × ${L.tiesPerLevel} 支` });
 
     $('bom').innerHTML = `<thead><tr><th>材料</th><th>規格</th><th>每座數量</th><th>總數量<br>（× ${nQty} 座）</th>
@@ -367,6 +470,7 @@
       L.sec.laps.length ? `次墊條長 ${secPieces}（由下而上）。上頂樑不可對接，採並排搭接（上段往面板中央側錯開 50 mm，不在同一垂直線）：搭接段 ${L.sec.laps.map((l) => `${Math.round(l.z0)}～${Math.round(l.z1)}（${Math.round(l.len)} mm）`).join('、')}，每段內有 2 排蜂巢鋼整寬壓住（距底 ${L.secJointZ.map(Math.round).join('、')} mm）。` : '',
       L.sec.laps.length ? '夾板垂直接縫處之上頂樑錯開段，接縫未落在上頂樑上，以角木補強（by site，不計入數量）。' : '',
       c.isWall ? '' : '柱模合板採風車式包角：每面合板包覆相鄰面一端（面寬 = 柱邊 + 板厚），四面合板、上頂樑配置相同。',
+      L.tieMode === 'inside' ? `柱內繫：螺桿穿柱（PVC 套管），每層 X 向 ${L.tieX.length} 支、Y 向 ${L.tieY.length} 支，蜂巢鋼以螺桿為支點（跨距 ${Math.round(L.s3act)} mm）。` : '',
       c.isWall ? '' : `柱箍：X、Y 向主墊條上下錯開 ${primary.width} mm 配置，繫桿於鄰面次墊條外側通過。`,
       L.splices > 0 ? `主墊條長 ${priPieces}，每支續接 ${L.splicesPerBeam} 處，以 ${M.BASEBEAM_SPLICE.bolts} 組 ${M.BASEBEAM_SPLICE.spec} 螺栓鎖固端板。` : '',
       `主墊條共 ${L.levels} 層（距底 ${L.priZ.map(Math.round).join('、')} mm）。`,
@@ -390,7 +494,8 @@
         <div><b>${q('pri')}</b> 支<small>主墊條</small></div>
         <div><b>${q('tie')}</b> 支<small>繫桿</small></div>
       </div>
-      <div class="sum-spacing">次墊條 ≤ ${Math.round(L.s1act)} mm・主墊條 ≤ ${Math.round(L.s2act)} mm（${L.levels} 層）・繫桿間距 ${Math.round(L.s3act)} mm${bom.nQty > 1 ? `・共 ${bom.nQty} 座` : ''}</div>`;
+      <div class="sum-spacing">次墊條 ≤ ${Math.round(L.s1act)} mm・主墊條 ≤ ${Math.round(L.s2act)} mm（${L.levels} 層）・繫桿間距 ${Math.round(L.s3act)} mm${bom.nQty > 1 ? `・共 ${bom.nQty} 座` : ''}</div>
+      <div class="sum-spacing">報告編號 ${reportId()}</div>`;
   }
 
 

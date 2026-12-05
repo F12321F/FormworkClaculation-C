@@ -141,6 +141,17 @@
     return { ...t, safeKgf: kgf, safeKN: kgf * 0.00980665, byNut: !!(t.nut && t.nut < t.rod) };
   });
 
+  // 實固可調斜撐桿（模板系統型錄 2022 p.8）：外管、牙管、適用長度 (mm)
+  const BRACES = [
+    { key: 'AB1', tube: 'Ø60×4.0t', screw: 'Ø1.9"×5.0t', min: 1000, max: 1700 },
+    { key: 'AB2', tube: 'Ø60×4.0t', screw: 'Ø1.9"×5.0t', min: 1700, max: 2500 },
+    { key: 'AB3', tube: 'Ø76×4.5t', screw: 'Ø1.9"×5.0t', min: 2500, max: 3200 },
+    { key: 'AB4', tube: 'Ø76×4.5t', screw: 'Ø1.9"×5.0t', min: 3200, max: 3900 },
+    { key: 'AB5', tube: 'Ø76×4.5t', screw: 'Ø1.9"×5.0t', min: 3900, max: 4500 },
+  ];
+  // 斜撐上端：90° 蜂巢鋼斜撐座＋六角插銷 ×2；下端：斜撐底座（200×161×10t 熱浸鍍鋅，膨脹螺絲孔 Ø18）＋六角插銷 ×1
+  const BRACE_PARTS = { topSeat: '90°蜂巢鋼斜撐座', topPins: 2, base: '斜撐底座 200×161×10t（熱浸鍍鋅）', basePins: 1, pin: '六角頭插銷組' };
+
   const BASEBEAM_SPLICE = { bolts: 4, spec: '5/8" × 1-3/4" A325（五分）' };
 
   // ---------- 構件選項 ----------
@@ -200,7 +211,7 @@
 
   const api = {
     PLYWOOD_SIZES, PLYWOOD_THICKNESS, PLYWOOD_CODE, KGF, plywoodAllowable, plywoodSection,
-    SUCOOT, TIE_RODS, TOPBEAM_LENGTHS, BASEBEAM_LENGTHS, BASEBEAM_SPLICE,
+    SUCOOT, TIE_RODS, BRACES, BRACE_PARTS, TOPBEAM_LENGTHS, BASEBEAM_LENGTHS, BASEBEAM_SPLICE,
     TUBE_THICKNESS, squareTubeProps, CHANNELS,
     SECONDARY_OPTIONS, PRIMARY_OPTIONS, steelSection,
   };
