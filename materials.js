@@ -138,7 +138,7 @@
     { key: 'TR17', code: 'TR-81', label: '鋼筋牙 Ø17（TR-81，AISI 1045）', dia: 17, rod: 7200 },
   ].map((t) => {
     const kgf = t.nut ? Math.min(t.rod, t.nut) : t.rod;
-    return { ...t, safeKgf: kgf, safeKN: kgf * 0.00980665, byNut: !!(t.nut && t.nut < t.rod) };
+    return { ...t, thread: t.code === 'TR-81' ? '鋼筋牙' : '珠牙', safeKgf: kgf, safeKN: kgf * 0.00980665, byNut: !!(t.nut && t.nut < t.rod) };
   });
 
   // 實固可調斜撐桿（模板系統型錄 2022 p.8）：外管、牙管、適用長度 (mm)
@@ -162,7 +162,11 @@
     150: [], 300: [], 450: [], 600: [], 900: [450], 1200: [600], 1500: [450, 1050], 1800: [600, 1200],
     2100: [600, 1050, 1500], 2400: [600, 1200, 1800], 2700: [600, 1050, 1650, 2100], 3000: [600, 1200, 1800, 2400],
   };
-  const BASEBEAM_SLOT = { width: 50, endPlate: 10, clear: 40, pinPitch: 150 }; // 螺桿中心距加勁板／封板中心 ≥ 40
+  // 螺桿淨距：螺桿中心距加勁板／封板中心 ≥ 板厚/2 + 螺桿半徑 + 10 mm 施工餘裕
+  // 加勁板厚暫取 8 mm（待查證）；封板 10 mm
+  const BASEBEAM_SLOT = { width: 50, endPlate: 10, stiffT: 8, stiffNote: '加勁板厚 8 mm 暫定，待查證', margin: 10, pinPitch: 150 };
+  // 盤帽（墊板＋螺帽）：預設 WN-92P，有珠牙、鋼筋牙兩種，須與螺桿牙型一致
+  const PLATE_NUTS = [{ key: 'WN92P', code: 'WN-92P', name: '盤帽 WN-92P' }];
   const BRACE_PARTS = { topSeat: '90°蜂巢鋼斜撐座', topPins: 2, base: '斜撐底座 200×161×10t（熱浸鍍鋅）', basePins: 1, pin: '六角頭插銷組' };
 
   const BASEBEAM_SPLICE = { bolts: 4, spec: '5/8" × 1-3/4" A325（五分）' };
@@ -224,7 +228,7 @@
 
   const api = {
     PLYWOOD_SIZES, PLYWOOD_THICKNESS, PLYWOOD_CODE, KGF, plywoodAllowable, plywoodSection,
-    SUCOOT, TIE_RODS, BRACES, BRACE_PARTS, BB_ADJUSTER, BASEBEAM_STIFFENERS, BASEBEAM_SLOT, TOPBEAM_LENGTHS, BASEBEAM_LENGTHS, BASEBEAM_SPLICE,
+    SUCOOT, TIE_RODS, BRACES, BRACE_PARTS, BB_ADJUSTER, BASEBEAM_STIFFENERS, BASEBEAM_SLOT, PLATE_NUTS, TOPBEAM_LENGTHS, BASEBEAM_LENGTHS, BASEBEAM_SPLICE,
     TUBE_THICKNESS, squareTubeProps, CHANNELS,
     SECONDARY_OPTIONS, PRIMARY_OPTIONS, steelSection,
   };

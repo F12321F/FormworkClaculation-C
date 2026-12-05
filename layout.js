@@ -426,13 +426,14 @@
     const pinZ = [];
     let zb = 50;
     pri0.pieces.forEach((l) => {
-      obst.push(zb + 5, zb + l - 5);
-      ((p.stiffeners && p.stiffeners[l]) || []).forEach((d) => obst.push(zb + d));
+      obst.push({ z: zb + 5, t: 10 }, { z: zb + l - 5, t: 10 });
+      ((p.stiffeners && p.stiffeners[l]) || []).forEach((d) => obst.push({ z: zb + d, t: p.stiffT ?? 8 }));
       for (let d = 150; d < l; d += 150) pinZ.push(zb + d);
       zb += l;
     });
-    const oc = p.slotClear ?? 40;
-    const clash = (z) => secZ.some((sz) => Math.abs(sz - z) < 60) || obst.some((o) => Math.abs(o - z) < oc);
+    // 淨距 = 板厚/2 + 螺桿半徑 + 餘裕
+    const rr = (p.tieDia ?? 17) / 2 + (p.slotMargin ?? 10);
+    const clash = (z) => secZ.some((sz) => Math.abs(sz - z) < 60) || obst.some((o) => Math.abs(o.z - z) < o.t / 2 + rr);
     const tieZ = lv.positions.map((z) => { for (let d = 0; d < 300; d += 5) { if (!clash(z + d) && z + d < H - 60) return z + d; if (!clash(z - d) && z - d > 60) return z - d; } return z; });
     const gaps = tieZ.slice(1).map((z, i) => z - tieZ[i]);
     const s3act = gaps.length ? Math.max(...gaps) : H;
@@ -452,7 +453,7 @@
       wall: true, faces: [face], pw, ph, H, B, edge: 0, tieMode: 'wall',
       secZ, s1act, sec, secJointX: plan.joints, priX, s2act, trib, tribMax,
       bottomGap: pzl.bottomGap, topGap: pzl.topGap, // 上頂樑左、右端懸臂
-      tieZ, tieTrib, s3act, priObst: obst, pinZ: pinZ.filter((z) => obst.every((o) => Math.abs(o - z) >= 30)), tieSpan: s3act, tieGapBot: tieZ[0], tieGapTop: H - tieZ[tieZ.length - 1],
+      tieZ, tieTrib, s3act, priObst: obst, tieClear: rr, pinZ: pinZ.filter((z) => obst.every((o) => Math.abs(o.z - z) >= o.t / 2 + 10.5 + 10)), tieSpan: s3act, tieGapBot: tieZ[0], tieGapTop: H - tieZ[tieZ.length - 1],
       tieX: priX, tieY: null, tieWidth: tribMax, tiesPerLevel: priX.length, tieLen,
       priZ: [], levels: tieZ.length, secLines: rows,
       pri, priNeed, splicesPerBeam, beamsPerLevel: 2, splices: splicesPerBeam * priX.length * 2,

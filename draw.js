@@ -151,7 +151,7 @@
       s += R(x - c.wPri / 2, Y(pz0 + L.pri.total), c.wPri, L.pri.total, 'pri');
       let zz = pz0;
       L.pri.pieces.slice(0, -1).forEach((l) => { zz += l; s += Ln(x - c.wPri / 2, Y(zz), x + c.wPri / 2, Y(zz), 'splice'); });
-      (L.priObst || []).forEach((o) => { s += Ln(x - c.wPri / 2, Y(o), x + c.wPri / 2, Y(o), 'splice', 'stroke-width="6"'); });
+      (L.priObst || []).forEach((o) => { s += Ln(x - c.wPri / 2, Y(o.z), x + c.wPri / 2, Y(o.z), 'splice', `stroke-width="${o.t}"`); });
       L.tieZ.forEach((z) => { s += `<circle cx="${r1(x)}" cy="${r1(Y(z))}" r="${r1(Math.max(28, fs * 0.25))}" class="tie"/>`; });
     });
     if (c.brace && c.brace.wall) {

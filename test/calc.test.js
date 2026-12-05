@@ -308,7 +308,7 @@ console.log('Layout tests passed');
   const L = LY2.computeLayout({ element: 'wall', B: 6000, D: 250, H: 8300, sheet: { w: 1220, l: 2440 }, orient: 'vertical', tPly: 18, dSec: 135, dPri: 200, wPri: 160,
     s1max: 271, s2max: 1050, aMax: 580, botMin: 300, botMax: 400, secLengths: M2.TOPBEAM_LENGTHS, priLengths: M2.BASEBEAM_LENGTHS, stiffeners: M2.BASEBEAM_STIFFENERS });
   assert.ok(L.priObst.length > 6);
-  L.tieZ.forEach((z) => L.priObst.forEach((o) => assert.ok(Math.abs(o - z) >= 40)));
-  L.pinZ.forEach((z) => L.priObst.forEach((o) => assert.ok(Math.abs(o - z) >= 30)));
+  L.tieZ.forEach((z) => L.priObst.forEach((o) => assert.ok(Math.abs(o.z - z) >= o.t / 2 + L.tieClear - 1e-6)));
+  L.pinZ.forEach((z) => L.priObst.forEach((o) => assert.ok(Math.abs(o.z - z) >= 20)));
   console.log('BaseBeam stiffener tests passed');
 }
