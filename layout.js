@@ -45,15 +45,16 @@
    * @param {number} aMax 次墊條端部容許懸臂長
    * @param {number} [minBot=130] 最下層距底最小值；@param {number} [minTop=130] 最上層距頂最小值
    */
-  function priLevels(H, joints, s, aMax, minBot = 130, minTop = 130) {
+  function priLevels(H, joints, s, aMax, minBot = 130, minTop = 130, botMax = Infinity) {
     const r10 = (x) => Math.round(x / 10) * 10;
     const S = Math.max(s - 10, 50), A = Math.max(aMax - 10, 0); // 預留取整誤差
+    const Ab = Math.max(Math.min(A, botMax - 5), minBot); // 最底層距底上限（防漏漿）
     const js = joints.filter((z) => z >= minBot && z <= H - minTop).sort((a, b) => a - b);
     // 由 from 往端部（距離 len）配置，回傳距 from 之偏移（由近而遠）
-    const endSeg = (len, minEnd) => {
-      if (len <= A) return [];
-      const k = Math.ceil((len - A) / S - 1e-9);
-      const lam = len / (k * S + A);
+    const endSeg = (len, minEnd, Ae) => {
+      if (len <= Ae) return [];
+      const k = Math.ceil((len - Ae) / S - 1e-9);
+      const lam = len / (k * S + Ae);
       let d = lam * S;
       if (len - k * d < minEnd) d = (len - minEnd) / k;
       return Array.from({ length: k }, (_, i) => (i + 1) * d);
@@ -61,14 +62,14 @@
     let pos;
     if (js.length) {
       pos = js.length > 1 ? distribute(js, S, 1).positions : [js[0]];
-      endSeg(js[0], minBot).forEach((o) => pos.unshift(js[0] - o));
+      endSeg(js[0], minBot, Ab).forEach((o) => pos.unshift(js[0] - o));
       const jt = js[js.length - 1];
-      endSeg(H - jt, minTop).forEach((o) => pos.push(jt + o));
+      endSeg(H - jt, minTop, A).forEach((o) => pos.push(jt + o));
     } else {
-      const k = Math.max(0, Math.ceil((H - 2 * A) / S - 1e-9));
-      const lam = H / (k * S + 2 * A);
-      const zb = Math.max(minBot, lam * A), zt = Math.min(H - minTop, H - lam * A);
-      pos = k === 0 ? [H / 2] : Array.from({ length: k + 1 }, (_, i) => zb + ((zt - zb) * i) / k);
+      const k = Math.max(0, Math.ceil((H - Ab - A) / S - 1e-9));
+      const lam = H / (k * S + Ab + A);
+      const zb = Math.max(minBot, lam * Ab), zt = Math.min(H - minTop, H - lam * A);
+      pos = k === 0 ? [Math.min(H / 2, Ab)] : Array.from({ length: k + 1 }, (_, i) => zb + ((zt - zb) * i) / k);
     }
     pos = pos.map(r10);
     let maxGap = 0;
@@ -125,7 +126,7 @@
     const s = o.s, w = o.wPri, margin = 50, clear = 50, topMax = 300;
     const bandLo = w / 2, bandHi = o.isCol ? 1.5 * w : w / 2, band = bandLo + bandHi;
     const lapMin = 2 * band + clear + 2 * margin;
-    const lv = (js) => priLevels(H, js, s, o.aMax, w / 2 + 50, bandHi + 50);
+    const lv = (js) => priLevels(H, js, s, o.aMax, Math.max(w / 2 + 50, o.botMin || 0), bandHi + 50, o.botMax ?? Infinity);
     if (!std) {
       return { sec: { pieces: [H], starts: [0], total: H, laps: [], lapMin }, joints: [], levels: lv([]) };
     }
@@ -351,7 +352,7 @@
 
     // 次墊條（上頂樑）分段與主墊條高度：上頂樑不可對接，以並排搭接接長，搭接段內須有 2 排主墊條整寬壓住
     const plan = planSecondary(p.H, p.secLengths, {
-      s: p.s2max, aMax: p.aMax ?? 500, wPri: p.wPri || 160, isCol,
+      s: p.s2max, aMax: p.aMax ?? 500, botMin: p.botMin, botMax: p.botMax, wPri: p.wPri || 160, isCol,
     });
     const sec = plan.sec;
     const secJointZ = plan.joints;

@@ -97,6 +97,7 @@
             <option value="250">250</option><option value="500">500</option>
           </select></label>
           <label>最大間距 s<sub>2</sub> (mm)<input type="number" id="s2" value="1500" step="50" min="100" /></label>
+          <label><span>最底層距模板底 (mm)</span><span class="pair"><input type="number" id="botMin" value="300" step="10" min="100" /> ～ <input type="number" id="botMax" value="400" step="10" min="100" /></span></label>
           <div id="priHint" class="hint"></div>
         </fieldset>
 
@@ -146,7 +147,7 @@
     <!-- ======================= 配置圖 ======================= -->
     <section class="card wide" id="layoutCard">
       <h2>模板配置圖</h2>
-      <p class="hint">滑鼠滾輪縮放、拖曳平移、雙擊重設；右上角按鈕可放大、縮小、重設或全螢幕檢視。</p>
+      <p class="hint">點兩下圖面（手機連點兩下）啟用縮放：滾輪或兩指縮放、拖曳移動；再點兩下或點圖外結束。右上角按鈕可放大、縮小、重設或全螢幕檢視。</p>
       <div class="draw-grid">
         <div class="drawbox">
           <div class="card-head"><h3>立面圖</h3><div class="ztools" id="elevTools"></div></div>
@@ -224,6 +225,7 @@
   <script src="layout.js"></script>
   <script src="draw.js"></script>
   <script src="zoom.js"></script>
+  <script src="watermark.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

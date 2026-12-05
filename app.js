@@ -5,6 +5,12 @@
   const D = window.FormworkDesign;
   const LY = window.FormworkLayout;
   const DR = window.FormworkDraw;
+  const WM = window.FormworkWatermark;
+  WM.overlay();
+  const wmText = () => {
+    const n = (document.getElementById('projName') || {}).value || '';
+    return `SUCOOT 實固股份有限公司${n ? ' · ' + n : ''} · ${new Date().toLocaleDateString('zh-TW')}`;
+  };
   const Z = window.FormworkZoom;
 
   const $ = (id) => document.getElementById(id);
@@ -155,7 +161,7 @@
     $('notes').innerHTML = notes.map((n) => `<li>${n}</li>`).join('');
 
     const ch = DR.pressureChart(r, c.h, c.factor);
-    $('chart').innerHTML = ch.svg;
+    $('chart').innerHTML = WM.wrap(ch.svg, ch.vb);
     zChart.setBase(...ch.vb);
   }
 
@@ -203,7 +209,7 @@
     const base = {
       element: c.element, B: c.B * 1000, D: c.D * 1000, H: Math.round(c.h * 1000),
       sheet: size, orient, tPly: t, dSec: secondary.depth, dPri: primary.depth, wPri: primary.width,
-      s1max, s3max: num('s3') || 1200, aMax,
+      s1max, s3max: num('s3') || 1200, aMax, botMin: num('botMin') || 0, botMax: num('botMax') || Infinity,
       secLengths: secondary.lengths || null, priLengths: primary.lengths || null,
     };
     // 第一次配置：取得實際次墊條間距、主墊條跨距與續接
@@ -316,9 +322,9 @@
       tPly: t, dSec: secondary.depth, dPri: primary.depth, wPri: primary.width, names,
     };
     const ev = DR.elevation(L, { ...dc, title: c.isWall ? '牆模立面配置圖' : `柱模立面配置圖（X 向面，面寬 ${Math.round(L.faces[0].width)}）` });
-    $('elev').innerHTML = ev.svg; zElev.setBase(...ev.vb);
+    $('elev').innerHTML = WM.wrap(ev.svg, ev.vb, wmText()); zElev.setBase(...ev.vb);
     const pv = DR.plan(L, { ...dc, title: c.isWall ? '牆模平面配置圖' : '柱模平面配置圖' });
-    $('plan').innerHTML = pv.svg; zPlan.setBase(...pv.vb);
+    $('plan').innerHTML = WM.wrap(pv.svg, pv.vb, wmText()); zPlan.setBase(...pv.vb);
 
     // 材料數量表
     const nQty = Math.max(1, Math.round(num('projQty') || 1));

@@ -206,7 +206,14 @@ code { font-size: .9em; }
   #inputs, .wide { grid-column: 1 / -1; }
   .card { border: 1px solid #bbb; border-radius: 3px; padding: 2.5mm 3mm; break-inside: avoid; }
   #layoutCard, #design, #formula { break-inside: auto; }
-  #layoutCard { break-before: page; }
+  /* 行動版 PDF：只輸出側壓力、側壓力圖、立面圖、平面圖（一頁） */
+  #inputs, #inputSummary, #design, #formula, #summary, #detail, #notes, #bom, #layoutCard h3:not(.keep), #layoutNotes, #layoutCard > .hint,
+  .table-wrap { display: none !important; }
+  #results, #chartCard { min-height: 0; }
+  #layoutCard { break-before: avoid; break-inside: avoid; }
+  #layoutCard h2 { margin: 0 0 1mm; }
+  .legend { margin-top: 1mm; }
+  .drawbox .card-head h3 { display: block !important; }
   .big { padding: 2mm; }
   .big .value { font-size: 18pt; }
   .kv { font-size: 8pt; }
@@ -214,10 +221,17 @@ code { font-size: .9em; }
   .notes { font-size: 8pt; }
   .zoombox { border: 0; }
   .zhint { display: none; }
-  #chartCard .zoombox { height: 100mm; }
+  #chartCard .zoombox { height: 62mm; }
   .draw-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
-  .zoombox.tall { height: 165mm; }
+  .zoombox.tall { height: 150mm; }
   .drawbox { break-inside: avoid; }
   .dtable { font-size: 7.5pt; }
   .ftable td, .ftable th { font-size: 8pt; }
 }
+.pair { display: inline-flex; align-items: center; gap: .25rem; }
+.pair input { width: 4.5rem; }
+
+/* SUCOOT 浮水印（全頁） */
+.wm-page { position: fixed; inset: 0; z-index: 50; pointer-events: none; opacity: .06; background-repeat: repeat; background-size: 420px 300px; }
+@media (prefers-color-scheme: dark) { .wm-page { opacity: .09; filter: invert(1) hue-rotate(180deg); } }
+@media print { .wm-page { opacity: .07; filter: none; background-size: 105mm 75mm; } }
