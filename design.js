@@ -154,8 +154,8 @@
       parts.push({ name: `外管 ${m.tube}（KL = ${Math.round(o.L)}）`, KLr: k1, Fa: FaASD(o.Fy, E, k1), A: tb.A });
       parts.push({ name: `牙管 Ø48.3×5.0t（外露 ${Math.round(e)}，K = 2）`, KLr: k2, Fa: FaASD(o.Fy, E, k2), A: sc.A });
     } else {
-      const bb = o.bb, r = Math.sqrt(bb.Iy / bb.Ag), k1 = o.L / r;
-      parts.push({ name: `蜂巢鋼（淨斷面 ${bb.A} mm²，弱軸 r = ${r.toFixed(1)}）`, KLr: k1, Fa: FaASD(bb.Fy, E, k1), A: bb.A });
+      const bb = o.bb, r = bb.ry || Math.sqrt(bb.Iy / bb.A), k1 = o.L / r;
+      parts.push({ name: `蜂巢鋼（淨斷面 ${bb.A} mm²，弱軸 r<sub>yy</sub> = ${r.toFixed(1)}）`, KLr: k1, Fa: FaASD(bb.Fy, E, k1), A: bb.A });
       const ad = o.adj, A = (Math.PI / 4) * ad.rootDia ** 2, r2 = ad.rootDia / 4, k2 = (2 * o.adjLen) / r2;
       parts.push({ name: `調整器 Ø${ad.dia}（根徑 ${ad.rootDia}，外露 ${Math.round(o.adjLen)}，K = 2）`, KLr: k2, Fa: FaASD(o.Fy, E, k2), A });
     }

@@ -301,3 +301,14 @@ console.log('Layout tests passed');
   assert.ok(Math.abs(D2.FaASD(250, 200000, 0) - 150) < 0.1, 'Fa at KL/r=0 = 0.6Fy');
   console.log('Brace axial tests passed');
 }
+
+// 牆：螺桿閃過蜂巢鋼加勁板／封板，斜撐插銷孔不落在加勁板
+{
+  const LY2 = require('../layout.js'), M2 = require('../materials.js');
+  const L = LY2.computeLayout({ element: 'wall', B: 6000, D: 250, H: 8300, sheet: { w: 1220, l: 2440 }, orient: 'vertical', tPly: 18, dSec: 135, dPri: 200, wPri: 160,
+    s1max: 271, s2max: 1050, aMax: 580, botMin: 300, botMax: 400, secLengths: M2.TOPBEAM_LENGTHS, priLengths: M2.BASEBEAM_LENGTHS, stiffeners: M2.BASEBEAM_STIFFENERS });
+  assert.ok(L.priObst.length > 6);
+  L.tieZ.forEach((z) => L.priObst.forEach((o) => assert.ok(Math.abs(o - z) >= 40)));
+  L.pinZ.forEach((z) => L.priObst.forEach((o) => assert.ok(Math.abs(o - z) >= 30)));
+  console.log('BaseBeam stiffener tests passed');
+}

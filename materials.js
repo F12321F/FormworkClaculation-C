@@ -154,8 +154,15 @@
   BRACES.forEach((b) => { const m = b.tube.match(/Ø(\d+)×([\d.]+)t/); b.D = +m[1]; b.t = +m[2]; b.screwD = 48.3; b.screwT = 5.0; });
   // 蜂巢鋼調整器（型錄 p.7）：Ø45×300 實心牙條，可調長度 285～450 mm；與蜂巢鋼封板以 4 組 5/8" A325 螺栓鎖固
   const BB_ADJUSTER = { name: '蜂巢鋼調整器', dia: 45, rootDia: 40, min: 285, max: 450, bolts: 4, boltSpec: '5/8" A325 螺栓螺帽組' };
-  // 蜂巢鋼弱軸慣性矩（160×200×3.2 毛斷面，160 方向）
-  SUCOOT.BaseBeam.Iy = (200 * 160 ** 3 - 193.6 * 153.6 ** 3) / 12;
+  // 蜂巢鋼弱軸（型錄 p.3）：Iyy = 440×10⁴ mm⁴、ryy = 51.6 mm
+  SUCOOT.BaseBeam.Iy = 440e4;
+  SUCOOT.BaseBeam.ry = 51.6;
+  // 蜂巢鋼內部焊接加勁板位置（距端 mm，型錄 p.4）；兩端另有 10 mm 封板（續接鎖螺栓處）。Ø21 插銷孔距端 150 起每 150
+  const BASEBEAM_STIFFENERS = {
+    150: [], 300: [], 450: [], 600: [], 900: [450], 1200: [600], 1500: [450, 1050], 1800: [600, 1200],
+    2100: [600, 1050, 1500], 2400: [600, 1200, 1800], 2700: [600, 1050, 1650, 2100], 3000: [600, 1200, 1800, 2400],
+  };
+  const BASEBEAM_SLOT = { width: 50, endPlate: 10, clear: 40, pinPitch: 150 }; // 螺桿中心距加勁板／封板中心 ≥ 40
   const BRACE_PARTS = { topSeat: '90°蜂巢鋼斜撐座', topPins: 2, base: '斜撐底座 200×161×10t（熱浸鍍鋅）', basePins: 1, pin: '六角頭插銷組' };
 
   const BASEBEAM_SPLICE = { bolts: 4, spec: '5/8" × 1-3/4" A325（五分）' };
@@ -217,7 +224,7 @@
 
   const api = {
     PLYWOOD_SIZES, PLYWOOD_THICKNESS, PLYWOOD_CODE, KGF, plywoodAllowable, plywoodSection,
-    SUCOOT, TIE_RODS, BRACES, BRACE_PARTS, BB_ADJUSTER, TOPBEAM_LENGTHS, BASEBEAM_LENGTHS, BASEBEAM_SPLICE,
+    SUCOOT, TIE_RODS, BRACES, BRACE_PARTS, BB_ADJUSTER, BASEBEAM_STIFFENERS, BASEBEAM_SLOT, TOPBEAM_LENGTHS, BASEBEAM_LENGTHS, BASEBEAM_SPLICE,
     TUBE_THICKNESS, squareTubeProps, CHANNELS,
     SECONDARY_OPTIONS, PRIMARY_OPTIONS, steelSection,
   };

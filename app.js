@@ -234,6 +234,7 @@
       sheet: size, orient, tPly: t, dSec: secondary.depth, dPri: primary.depth, wPri: primary.width,
       s1max, s3max: num('s3') || 1200, botMin: num('botMin') || 0, botMax: num('botMax') || Infinity,
       secLengths: secondary.lengths || null, priLengths: primary.lengths || null, tieMode: inside ? 'inside' : 'outside',
+      stiffeners: primary.lengths ? M.BASEBEAM_STIFFENERS : null,
     };
     // 牆模：上頂樑橫放、蜂巢鋼直立、螺桿沿蜂巢鋼上下排列
     const s3in = num('s3') || 1200;
@@ -465,7 +466,7 @@
       tPly: t, dSec: secondary.depth, dPri: primary.depth, wPri: primary.width, names,
     };
     // 斜撐：上端接「距底 ≥ 模板高 × 比例」之最低一層主墊條；撐不到則取可達之最高層並提示
-    // 柱：接各層水平主墊條（經 90° 斜撐座）；牆：主墊條為直立蜂巢鋼，斜撐（調整器）以插銷直接接蜂巢鋼，上端高度不受層位限制（以 100 mm 計）
+    // 柱：接各層水平主墊條（經 90° 斜撐座）；牆：主墊條為直立蜂巢鋼，斜撐（調整器）以插銷直接接蜂巢鋼，上端高度取蜂巢鋼 Ø21 插銷孔（每 150 mm，避開加勁板／封板）
     let brace = null;
     let bType = $('braceType').value;
     if (bType !== 'none') {
@@ -487,7 +488,7 @@
       const zTarget = ratio * L.H;
       const pick = (ty) => {
         const [lo, hi] = range(ty);
-        const zs = c.isWall ? Array.from({ length: Math.floor((L.H - 150) / 100) - 2 }, (_, i) => (i + 3) * 100) : L.priZ;
+        const zs = c.isWall ? (L.pinZ.length ? L.pinZ.filter((z) => z >= 300 && z <= L.H - 150) : Array.from({ length: Math.floor((L.H - 150) / 100) - 2 }, (_, i) => (i + 3) * 100)) : L.priZ;
         const cand = zs.map((z) => ({ z, h: dc.prePour + z - base })).map((x) => ({ ...x, ...geo(x.h) })).filter((x) => x.len <= hi && x.len >= lo && angOk(x.ang));
         if (!cand.length) return null;
         const ok = cand.find((x) => x.z >= zTarget - 1);
@@ -497,7 +498,7 @@
       if (bType === 'auto') { sel = pick('adj'); bType = sel && sel.reach ? 'adj' : 'bb'; if (bType === 'bb') sel = pick('bb'); } else sel = pick(bType);
       const [minL, maxL] = range(bType);
       const lvl = (z) => L.priZ.indexOf(z) + 1;
-      const where0 = (z) => (c.isWall ? `上端接直立蜂巢鋼主墊條距底 ${Math.round(z)}` : `上端接第 ${lvl(z)} 層主墊條（距底 ${Math.round(z)}`);
+      const where0 = (z) => (c.isWall ? `上端以插銷接直立蜂巢鋼 Ø21 孔，距底 ${Math.round(z)}` : `上端接第 ${lvl(z)} 層主墊條（距底 ${Math.round(z)}`);
       const typeName = bType === 'bb' ? '蜂巢鋼斜撐' : '可調斜撐桿';
       if (sel) {
         const top = sel.top;
@@ -609,7 +610,7 @@
       L.sec.laps.length ? `上頂樑長 ${secPieces}（由左至右）。上頂樑不可對接，採並排搭接（錯開 50 mm，不在同一水平線）：搭接段距牆端 ${L.sec.laps.map((l) => `${Math.round(l.z0)}～${Math.round(l.z1)}（${Math.round(l.len)} mm）`).join('、')}，每段內有 2 支直立蜂巢鋼整寬壓住（${L.secJointX.map(Math.round).join('、')} mm）。` : '',
       L.sec.laps.length && f0.grid.jointZ.length ? '夾板水平接縫處之上頂樑錯開段，接縫未落在上頂樑上，以角木補強（by site，不計入數量）。' : '',
       `直立蜂巢鋼每面 ${L.priX.length} 支（距牆端 ${L.priX.map(Math.round).join('、')} mm，間距 ≤ ${Math.round(L.s2act)}），長 ${priPieces}${L.splices > 0 ? `，每支續接 ${L.splicesPerBeam} 處（${M.BASEBEAM_SPLICE.bolts} 組 ${M.BASEBEAM_SPLICE.spec}）` : ''}。`,
-      `螺桿沿每支蜂巢鋼 ${L.levels} 支（距底 ${L.tieZ.map(Math.round).join('、')} mm，最大間距 ${Math.round(L.s3act)}），避開上頂樑列，穿過蜂巢鋼中央 50 mm 縫（縫為連續，螺桿高度不受孔位限制），兩端以盤帽鎖固。`,
+      `螺桿沿每支蜂巢鋼 ${L.levels} 支（距底 ${L.tieZ.map(Math.round).join('、')} mm，最大間距 ${Math.round(L.s3act)}），避開上頂樑列，穿過蜂巢鋼中央 50 mm 縫，並閃過縫內焊接加勁板及續接封板（10 mm，中心距 ≥ 40 mm），兩端以盤帽鎖固。`,
       '數量為估算值，未計損耗、轉用及牆端模。',
     ] : [
       `合板${orientName}，每面 ${f0.grid.cols.length} 欄 × ${f0.grid.rows.length} 列；垂直接縫（${f0.grid.jointX.map(Math.round).join('、') || '無'} mm）處皆配置次墊條。`,

@@ -419,15 +419,26 @@
     const s3fn = p.s3fnFor ? p.s3fnFor(tribMax) : () => p.s3max || 1200;
     const aPri = p.aPriFor ? p.aPriFor(tribMax) : { bot: 400, top: 400 };
     const lv = priLevels(H, [], s3fn, aPri.bot, Math.max(150, p.botMin || 0), 150, p.botMax ?? Infinity, { aTop: aPri.top });
-    const clash = (z) => secZ.some((sz) => Math.abs(sz - z) < 60);
-    const tieZ = lv.positions.map((z) => { for (let d = 0; d < 200; d += 5) { if (!clash(z + d) && z + d < H - 60) return z + d; if (!clash(z - d) && z - d > 60) return z - d; } return z; });
+    // 直立蜂巢鋼（底端距模板底 50）：螺桿穿中央 50 mm 縫，須避開內部加勁板及兩端 10 mm 封板
+    const priNeed0 = H - 100;
+    const pri0 = p.priLengths ? combineLengths(priNeed0, p.priLengths) : { pieces: [priNeed0], total: priNeed0 };
+    const obst = [];
+    const pinZ = [];
+    let zb = 50;
+    pri0.pieces.forEach((l) => {
+      obst.push(zb + 5, zb + l - 5);
+      ((p.stiffeners && p.stiffeners[l]) || []).forEach((d) => obst.push(zb + d));
+      for (let d = 150; d < l; d += 150) pinZ.push(zb + d);
+      zb += l;
+    });
+    const oc = p.slotClear ?? 40;
+    const clash = (z) => secZ.some((sz) => Math.abs(sz - z) < 60) || obst.some((o) => Math.abs(o - z) < oc);
+    const tieZ = lv.positions.map((z) => { for (let d = 0; d < 300; d += 5) { if (!clash(z + d) && z + d < H - 60) return z + d; if (!clash(z - d) && z - d > 60) return z - d; } return z; });
     const gaps = tieZ.slice(1).map((z, i) => z - tieZ[i]);
     const s3act = gaps.length ? Math.max(...gaps) : H;
     const tieTrib = tieZ.map((z, i) => (i === 0 ? z : (z - tieZ[i - 1]) / 2) + (i === tieZ.length - 1 ? H - z : (tieZ[i + 1] - z) / 2));
 
-    // 直立蜂巢鋼長度（上下各內縮 50）與續接
-    const priNeed = H - 100;
-    const pri = p.priLengths ? combineLengths(priNeed, p.priLengths) : { pieces: [priNeed], total: priNeed };
+    const priNeed = priNeed0, pri = pri0;
     const splicesPerBeam = pri.pieces.length - 1;
     const assembly = p.tPly + p.dSec;
     const tieLen = p.D + 2 * (assembly + p.dPri) + 2 * 150;
@@ -441,7 +452,7 @@
       wall: true, faces: [face], pw, ph, H, B, edge: 0, tieMode: 'wall',
       secZ, s1act, sec, secJointX: plan.joints, priX, s2act, trib, tribMax,
       bottomGap: pzl.bottomGap, topGap: pzl.topGap, // 上頂樑左、右端懸臂
-      tieZ, tieTrib, s3act, tieSpan: s3act, tieGapBot: tieZ[0], tieGapTop: H - tieZ[tieZ.length - 1],
+      tieZ, tieTrib, s3act, priObst: obst, pinZ: pinZ.filter((z) => obst.every((o) => Math.abs(o - z) >= 30)), tieSpan: s3act, tieGapBot: tieZ[0], tieGapTop: H - tieZ[tieZ.length - 1],
       tieX: priX, tieY: null, tieWidth: tribMax, tiesPerLevel: priX.length, tieLen,
       priZ: [], levels: tieZ.length, secLines: rows,
       pri, priNeed, splicesPerBeam, beamsPerLevel: 2, splices: splicesPerBeam * priX.length * 2,
