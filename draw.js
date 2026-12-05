@@ -1,0 +1,322 @@
+/**
+ * 繪圖：側壓力分佈圖、模板立面配置圖、平面配置圖（SVG 字串，單位 mm）
+ */
+(function (root) {
+  'use strict';
+
+  const r1 = (v) => Math.round(v * 10) / 10;
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+  function T(x, y, s, o = {}) {
+    const a = o.anchor || 'middle';
+    const tr = o.rot ? ` transform="rotate(${o.rot} ${r1(x)} ${r1(y)})"` : '';
+    return `<text x="${r1(x)}" y="${r1(y)}" font-size="${r1(o.size)}" text-anchor="${a}" dominant-baseline="${o.base || 'middle'}" class="${o.cls || ''}"${tr}>${esc(s)}</text>`;
+  }
+  const R = (x, y, w, h, cls, extra = '') => `<rect x="${r1(x)}" y="${r1(y)}" width="${r1(w)}" height="${r1(h)}" class="${cls}" ${extra}/>`;
+  const Ln = (x1, y1, x2, y2, cls, extra = '') => `<line x1="${r1(x1)}" y1="${r1(y1)}" x2="${r1(x2)}" y2="${r1(y2)}" class="${cls}" ${extra}/>`;
+
+  /** 水平尺寸線 */
+  function dimH(x1, x2, y, label, fs, o = {}) {
+    const t = fs * 0.4;
+    let s = Ln(x1, y, x2, y, 'dim') + Ln(x1, y - t, x1, y + t, 'dim') + Ln(x2, y - t, x2, y + t, 'dim');
+    if (o.ext !== undefined) s += Ln(x1, o.ext, x1, y, 'ext') + Ln(x2, o.ext, x2, y, 'ext');
+    const fits = Math.abs(x2 - x1) > String(label).length * fs * 0.55;
+    s += T((x1 + x2) / 2, y - fs * 0.55, label, { size: fs * (fits ? 1 : 0.75), cls: 'dimt' });
+    return s;
+  }
+  /** 垂直尺寸線（y 為 SVG 座標） */
+  function dimV(x, y1, y2, label, fs, o = {}) {
+    const t = fs * 0.4;
+    let s = Ln(x, y1, x, y2, 'dim') + Ln(x - t, y1, x + t, y1, 'dim') + Ln(x - t, y2, x + t, y2, 'dim');
+    if (o.ext !== undefined) s += Ln(o.ext, y1, x, y1, 'ext') + Ln(o.ext, y2, x, y2, 'ext');
+    const len = Math.abs(y2 - y1);
+    const fits = len > String(label).length * fs * 0.55;
+    s += T(x - fs * 0.55, (y1 + y2) / 2, label, { size: fs * (fits ? 1 : 0.7), rot: -90, cls: 'dimt' });
+    return s;
+  }
+  /** 引出線標註 */
+  function leader(x1, y1, x2, y2, lines, fs, anchor = 'end') {
+    let s = Ln(x1, y1, x2, y2, 'leader') + `<circle cx="${r1(x1)}" cy="${r1(y1)}" r="${r1(fs * 0.18)}" class="leaderdot"/>`;
+    const dx = anchor === 'end' ? -fs * 0.3 : fs * 0.3;
+    lines.forEach((l, i) => {
+      s += T(x2 + dx, y2 + (i - (lines.length - 1) / 2) * fs * 1.2, l, { size: fs, anchor, cls: i ? 'lbl2' : 'lbl' });
+    });
+    return s;
+  }
+
+  /**
+   * 左側標註欄：依目標點高度排序，確保相鄰標註間距 ≥ gap，再畫引出線
+   * items: [{ x, y, lines, size }]
+   */
+  function labelColumn(items, lx, fs) {
+    const list = items.map((it) => ({ ...it, ty: it.ty ?? it.y })).sort((a, b) => a.ty - b.ty);
+    for (let i = 1; i < list.length; i++) {
+      const prev = list[i - 1];
+      const gap = (prev.lines.length + list[i].lines.length) * 0.6 * fs + fs * 0.9;
+      if (list[i].ty - prev.ty < gap) list[i].ty = prev.ty + gap;
+    }
+    return list.map((it) => leader(it.x, it.y, lx, it.ty, it.lines, it.size || fs, 'end')).join('');
+  }
+
+  const hatchDefs = `<defs>
+    <pattern id="hatch" width="60" height="60" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <line x1="0" y1="0" x2="0" y2="60" class="hatchline"/></pattern>
+  </defs>`;
+
+  // ---------------------------------------------------------------- 側壓力圖
+  function pressureChart(r, h, factor) {
+    const W = 380, H = 440, L = 54, Rm = 24, Tm = 34, Bm = 46;
+    const pw = W - L - Rm, ph = H - Tm - Bm;
+    const hydroMax = r.hydro * factor;
+    const raw = Math.max(hydroMax, r.pmax * factor) || 1;
+    const mag = Math.pow(10, Math.floor(Math.log10(raw / 4)));
+    const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((v) => v * 4 >= raw);
+    const pScale = step * 4;
+    const x = (p) => L + (p / pScale) * pw;
+    const y = (z) => Tm + (z / h) * ph;
+    const pd = r.pmax * factor;
+    let s = '';
+    for (let i = 0; i <= 4; i++) {
+      const p = step * i;
+      s += `<line class="grid" x1="${x(p)}" y1="${Tm}" x2="${x(p)}" y2="${Tm + ph}"/>`;
+      s += `<text x="${x(p)}" y="${Tm - 9}" text-anchor="middle" font-size="12">${+p.toFixed(1)}</text>`;
+    }
+    for (let i = 0; i <= 4; i++) {
+      const z = (h / 4) * i;
+      s += `<line class="grid" x1="${L}" y1="${y(z)}" x2="${L + pw}" y2="${y(z)}"/>`;
+      s += `<text x="${L - 6}" y="${y(z) + 4}" text-anchor="end" font-size="12">${z.toFixed(2)}</text>`;
+    }
+    s += `<line class="hydro" x1="${x(0)}" y1="${y(0)}" x2="${x(hydroMax)}" y2="${y(h)}"/>`;
+    s += `<polygon class="area" points="${x(0)},${y(0)} ${x(pd)},${y(r.hc)} ${x(pd)},${y(h)} ${x(0)},${y(h)}"/>`;
+    s += `<line class="axis" x1="${L}" y1="${Tm}" x2="${L}" y2="${Tm + ph}"/>`;
+    s += `<line class="axis" x1="${L}" y1="${Tm}" x2="${L + pw}" y2="${Tm}"/>`;
+    s += `<text x="${L + pw / 2}" y="${H - 14}" text-anchor="middle" font-size="12">側壓力 (kPa)　虛線：全液壓</text>`;
+    s += `<text x="14" y="${Tm + ph / 2}" text-anchor="middle" font-size="12" transform="rotate(-90 14 ${Tm + ph / 2})">自澆置頂面深度 (m)</text>`;
+    const right = x(pd) <= W - 110;
+    const lx = right ? x(pd) + 6 : x(pd) - 6;
+    const an = right ? 'start' : 'end';
+    s += `<text x="${lx}" y="${y(r.hc) - 4}" text-anchor="${an}" font-size="12" font-weight="700">Pmax = ${pd.toFixed(1)} kPa</text>`;
+    if (r.hc < h) s += `<text x="${lx}" y="${y(r.hc) + 14}" text-anchor="${an}" font-size="12">hc = ${r.hc.toFixed(2)} m</text>`;
+    return { svg: s, vb: [0, 0, W, H] };
+  }
+
+  // ---------------------------------------------------------------- 立面圖
+  /**
+   * @param {object} L  computeLayout 結果
+   * @param {object} c  { isWall, B, D, prePour, Htotal, tPly, dSec, dPri, wPri, names:{ply, sec, pri, tie}, faceIndex }
+   */
+  function elevation(L, c) {
+    const f = L.faces[0];
+    const W = f.width, H = L.H;
+    const priLen = L.pri.total;
+    const fs = Math.max(W + 2000, c.Htotal) / 52;
+    // 主墊條水平範圍
+    const bx0 = c.isWall ? -(priLen - W) / 2 : W / 2 - priLen / 2;
+    const Y = (z) => -z; // SVG y
+    let s = hatchDefs;
+
+    // 預澆置混凝土
+    const kickL = Math.min(bx0, 0) - fs * 2, kickR = Math.max(bx0 + priLen, W) + fs * 2;
+    s += R(0, Y(0), W, c.prePour, 'concrete');
+    s += R(0, Y(0), W, c.prePour, 'hatch');
+    s += Ln(kickL, Y(-c.prePour), kickR, Y(-c.prePour), 'ground');
+
+    // 合板
+    let z0 = 0;
+    f.grid.rows.forEach((h) => {
+      let x0 = 0;
+      f.grid.cols.forEach((w) => {
+        s += R(x0, Y(z0 + h), w, h, 'ply');
+        if (w > fs * 4 && h > fs * 3) {
+          s += T(x0 + w / 2, Y(z0 + h / 2) - fs * 0.7, `${Math.round(w)}×${Math.round(h)}`, { size: fs * 0.8, cls: 'plyt' });
+        } else if (w > fs * 0.9) {
+          s += T(x0 + w / 2, Y(z0 + h / 2), `${Math.round(w)}×${Math.round(h)}`, { size: Math.min(fs * 0.8, w * 0.8), rot: -90, cls: 'plyt' });
+        }
+        x0 += w;
+      });
+      z0 += h;
+    });
+
+    // 次墊條（上頂樑）
+    const secTop = L.sec.total;
+    f.secX.forEach((x) => { s += R(x - 25, Y(secTop), 50, secTop, 'sec'); });
+    L.secJointZ.forEach((z) => { s += Ln(0, Y(z), W, Y(z), 'secjoint'); });
+
+    // 主墊條（蜂巢鋼）
+    const tiesX = c.isWall ? L.tieX : [W / 2 - L.tieSpan / 2, W / 2 + L.tieSpan / 2];
+    L.priZ.forEach((z) => {
+      s += R(bx0, Y(z + c.wPri / 2), priLen, c.wPri, 'pri');
+      let xx = bx0;
+      L.pri.pieces.slice(0, -1).forEach((l) => { xx += l; s += Ln(xx, Y(z + c.wPri / 2), xx, Y(z - c.wPri / 2), 'splice'); });
+      tiesX.forEach((tx) => { s += `<circle cx="${r1(tx)}" cy="${r1(Y(z))}" r="${r1(Math.max(28, fs * 0.25))}" class="tie"/>`; });
+      if (!c.isWall) {
+        // Y 向蜂巢鋼端面（上下錯開一個斷面寬度）
+        [-1, 1].forEach((sgn) => {
+          const xs = W / 2 + sgn * (c.B / 2 + c.tPly + c.dSec) + (sgn < 0 ? -c.dPri : 0);
+          s += R(xs, Y(z + c.wPri * 1.5), c.dPri, c.wPri, 'priend');
+        });
+      }
+    });
+
+    // ---- 尺寸 ----
+    const right = Math.max(bx0 + priLen, W);
+    const left = Math.min(bx0, 0);
+    // 主墊條間距
+    const xd1 = right + fs * 2.2;
+    const zs = [0, ...L.priZ, H];
+    for (let i = 1; i < zs.length; i++) s += dimV(xd1, Y(zs[i - 1]), Y(zs[i]), Math.round(zs[i] - zs[i - 1]), fs * 0.85, { ext: i === 1 ? W : undefined });
+    // 總高
+    const xd2 = xd1 + fs * 2.4;
+    s += dimV(xd2, Y(0), Y(H), `淨高 ${H}`, fs, { ext: W });
+    s += dimV(xd2, Y(-c.prePour), Y(0), c.prePour, fs * 0.8);
+    const xd3 = xd2 + fs * 2.4;
+    s += dimV(xd3, Y(-c.prePour), Y(H), `全高 ${Math.round(c.Htotal)}`, fs, { ext: W });
+
+    // 次墊條間距（頂部）
+    const yt = Y(Math.max(H, secTop)) - fs * 1.8;
+    const xs = [0, ...f.secX, W];
+    for (let i = 1; i < xs.length; i++) {
+      const d = xs[i] - xs[i - 1];
+      if (d > 1) s += dimH(xs[i - 1], xs[i], yt, Math.round(d), fs * 0.75);
+    }
+    s += dimH(0, W, yt - fs * 2, `模板面寬 ${Math.round(W)}`, fs, { ext: Y(H) });
+
+    // 主墊條長度、繫桿間距（底部）
+    const yb = Y(-c.prePour) + fs * 2.2;
+    s += dimH(bx0, bx0 + priLen, yb, `蜂巢鋼長 ${L.pri.pieces.map((l) => 'BB' + l).join('+')} = ${priLen}`, fs * 0.9);
+    if (c.isWall) {
+      const tx = [bx0, ...L.tieX, bx0 + priLen];
+      for (let i = 1; i < tx.length; i++) s += dimH(tx[i - 1], tx[i], yb + fs * 2.2, Math.round(tx[i] - tx[i - 1]), fs * 0.8);
+    } else {
+      s += dimH(tiesX[0], tiesX[1], yb + fs * 2.2, `繫桿間距 ${Math.round(L.tieSpan)}`, fs * 0.9);
+    }
+
+    // ---- 標註 ----
+    const lx = left - fs * 1.5;
+    const zMid = L.priZ[Math.floor(L.priZ.length / 2)];
+    const secZ = (L.priZ[0] + L.priZ[1]) / 2;
+    const zt = L.priZ[L.priZ.length - 1];
+    const items = [
+      { x: tiesX[0], y: Y(zt), lines: c.names.tie, size: fs * 0.9 },
+      { x: bx0 + fs, y: Y(zMid), lines: c.names.pri },
+      { x: f.secX[0], y: Y(secZ + fs * 3), lines: c.names.sec },
+      { x: f.grid.cols[0] / 2, y: Y(f.grid.rows[0] / 3), lines: c.names.ply },
+      { x: W / 2, y: Y(-c.prePour / 2), lines: ['預澆置混凝土'], size: fs * 0.85 },
+    ];
+    if (L.secJointZ.length) items.push({ x: f.secX[0], y: Y(L.secJointZ[0]), lines: ['上頂樑接頭（蜂巢鋼支承）'], size: fs * 0.85 });
+    s += labelColumn(items, lx, fs);
+
+    s += T((left + right) / 2, Y(-c.prePour) + fs * 7.5, c.title, { size: fs * 1.3, cls: 'title' });
+
+    const minX = lx - fs * 24;
+    const maxX = xd3 + fs * 1.5;
+    const minY = yt - fs * 4;
+    const maxY = Y(-c.prePour) + fs * 9;
+    return { svg: s, vb: [minX, minY, maxX - minX, maxY - minY] };
+  }
+
+  // ---------------------------------------------------------------- 平面圖
+  function plan(L, c) {
+    let s = hatchDefs;
+    const t = c.tPly, ds = c.dSec, dp = c.dPri;
+    const fs = (c.isWall ? Math.min(c.B, 4000) + 2000 : Math.max(c.B, c.D) + 2 * (t + ds + dp) + 1500) / 45;
+    const priLen = L.pri.total;
+
+    if (!c.isWall) {
+      const B = c.B, D = c.D;
+      const fX = L.faces[0], fY = L.faces[1];
+      // 柱
+      s += R(-B / 2, -D / 2, B, D, 'concrete') + R(-B / 2, -D / 2, B, D, 'hatch');
+      // 合板
+      [-1, 1].forEach((g) => {
+        s += R(-B / 2 - t, g < 0 ? -D / 2 - t : D / 2, B + 2 * t, t, 'ply');
+        s += R(g < 0 ? -B / 2 - t : B / 2, -D / 2, t, D, 'ply');
+      });
+      // 上頂樑
+      [-1, 1].forEach((g) => {
+        fX.secX.forEach((x) => { s += R(-fX.width / 2 + x - 25, g < 0 ? -D / 2 - t - ds : D / 2 + t, 50, ds, 'sec'); });
+        fY.secX.forEach((y) => { s += R(g < 0 ? -B / 2 - t - ds : B / 2 + t, -fY.width / 2 + y - 25, ds, 50, 'sec'); });
+      });
+      // 蜂巢鋼：X 向（實線，本層），Y 向（虛線，錯開一個斷面寬度）
+      const oy = D / 2 + t + ds, ox = B / 2 + t + ds;
+      [-1, 1].forEach((g) => {
+        s += R(-priLen / 2, g < 0 ? -oy - dp : oy, priLen, dp, 'pri');
+        s += R(g < 0 ? -ox - dp : ox, -priLen / 2, dp, priLen, 'pri other');
+      });
+      // 繫桿
+      const ts = L.tieSpan / 2;
+      const rodY = oy + dp + 120, rodX = ox + dp + 120;
+      [-1, 1].forEach((g) => {
+        s += Ln(g * ts, -rodY, g * ts, rodY, 'rod');
+        s += Ln(-rodX, g * ts, rodX, g * ts, 'rod other');
+        [-1, 1].forEach((k) => {
+          s += R(g * ts - 45, k * (oy + dp) + (k < 0 ? -30 : 0), 90, 30, 'nut');
+        });
+      });
+
+      // 尺寸
+      const top = -(oy + dp + 120);
+      s += dimH(-B / 2, B / 2, top - fs * 1.5, `柱寬 ${B}`, fs, { ext: -D / 2 });
+      s += dimH(-ts, ts, top - fs * 3.5, `繫桿間距 ${Math.round(L.tieSpan)}`, fs);
+      s += dimH(-priLen / 2, priLen / 2, top - fs * 5.5, `蜂巢鋼 ${L.pri.pieces.map((l) => 'BB' + l).join('+')} = ${priLen}`, fs);
+      const rgt = ox + dp + 120;
+      s += dimV(rgt + fs * 1.8, -D / 2, D / 2, `柱深 ${D}`, fs, { ext: B / 2 });
+      // 構件厚度
+      const yb = oy + dp + 120 + fs * 1.8;
+      s += dimH(B / 2, B / 2 + t, yb, t, fs * 0.6);
+      s += dimH(B / 2 + t, B / 2 + t + ds, yb + fs * 1.4, ds, fs * 0.7);
+      s += dimH(B / 2 + t + ds, B / 2 + t + ds + dp, yb + fs * 2.8, dp, fs * 0.7);
+
+      // 標註
+      const lx = -(rodX) - fs * 1.5;
+      s += labelColumn([
+        { x: -ts, y: -oy - dp - 60, lines: c.names.tie, size: fs * 0.9 },
+        { x: -priLen / 2 + fs, y: -oy - dp / 2, lines: c.names.pri },
+        { x: -fX.width / 2 + fX.secX[1], y: -D / 2 - t - ds / 2, lines: c.names.sec },
+        { x: -B / 4, y: -D / 2 - t / 2, lines: c.names.ply },
+        { x: -ox - dp / 2, y: D / 4, lines: ['Y 向蜂巢鋼（虛線）', `與 X 向上下錯開 ${c.wPri} mm`], size: fs * 0.85 },
+      ].map((it, i) => ({ ...it, ty: top + fs * 1.5 + i * fs * 3 })), lx, fs);
+      s += T(0, 0, `柱 ${B}×${D}`, { size: fs * 1.2, cls: 'title' });
+      s += T(0, rgt + fs * 6.5, c.title, { size: fs * 1.3, cls: 'title' });
+
+      const minX = lx - fs * 22, maxX = rgt + fs * 3;
+      const minY = top - fs * 7.5, maxY = rgt + fs * 8;
+      return { svg: s, vb: [minX, minY, maxX - minX, maxY - minY] };
+    }
+
+    // ---- 牆 ----
+    const Lw = c.B, tw = c.D;
+    const show = Math.min(Lw, 4000); // 只繪一段
+    const f = L.faces[0];
+    const x0 = -show / 2;
+    s += R(x0, -tw / 2, show, tw, 'concrete') + R(x0, -tw / 2, show, tw, 'hatch');
+    [-1, 1].forEach((g) => {
+      const y = g < 0 ? -tw / 2 - t : tw / 2;
+      s += R(x0, y, show, t, 'ply');
+      f.secX.filter((x) => x <= show).forEach((x) => { s += R(x0 + x - 25, g < 0 ? y - ds : y + t, 50, ds, 'sec'); });
+      const yp = g < 0 ? -tw / 2 - t - ds - dp : tw / 2 + t + ds;
+      s += R(x0 - 100, yp, show + 100, dp, 'pri');
+    });
+    L.tieX.filter((x) => x <= show).forEach((x) => {
+      const yy = tw / 2 + t + ds + dp + 120;
+      s += Ln(x0 + x, -yy, x0 + x, yy, 'rod');
+    });
+    s += T(x0 + show + fs, 0, '≈', { size: fs * 2 });
+    const top = -(tw / 2 + t + ds + dp + 120);
+    const tx = [0, ...L.tieX.filter((x) => x <= show)];
+    for (let i = 1; i < tx.length; i++) s += dimH(x0 + tx[i - 1], x0 + tx[i], top - fs * 1.5, Math.round(tx[i] - tx[i - 1]), fs * 0.8);
+    s += dimV(x0 - fs * 3, -tw / 2, tw / 2, `牆厚 ${tw}`, fs);
+    const lx = x0 - fs * 5;
+    s += labelColumn([
+      { x: x0 + 400, y: -tw / 2 - t - ds - dp / 2, lines: c.names.pri },
+      { x: x0 + f.secX[1], y: -tw / 2 - t - ds / 2, lines: c.names.sec },
+      { x: x0 + 200, y: -tw / 2 - t / 2, lines: c.names.ply },
+      { x: x0 + L.tieX[0], y: tw / 2 + t + ds + dp + 60, lines: c.names.tie, size: fs * 0.9 },
+    ].map((it, i) => ({ ...it, ty: top + i * fs * 3 })), lx, fs);
+    s += T(0, -top + fs * 4, c.title + `（顯示 ${show} mm 段）`, { size: fs * 1.2, cls: 'title' });
+    const minX = lx - fs * 25, maxX = x0 + show + fs * 3;
+    return { svg: s, vb: [minX, top - fs * 4, maxX - minX, -2 * top + fs * 10] };
+  }
+
+  root.FormworkDraw = { pressureChart, elevation, plan };
+})(typeof self !== 'undefined' ? self : this);

@@ -3,61 +3,110 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>模板側壓力計算（柱／牆）</title>
+  <title>模板側壓力計算及設計（柱／牆）</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <header>
-    <h1>模板側壓力計算</h1>
-    <p class="sub">依 ACI 347R-14（SI 單位）· 柱：平面尺寸皆 ≤ 2 m；牆：至少一邊 &gt; 2 m</p>
+  <header class="topbar">
+    <div>
+      <h1>模板側壓力計算及設計</h1>
+      <p class="sub">側壓力依 ACI 347R-14 · 合板依木構造規範 §4.6 · 墊條採實固型錄</p>
+    </div>
+    <div class="actions">
+      <span id="printDate" class="print-only"></span>
+      <button type="button" id="btnPdf" class="primary-btn">輸出 PDF</button>
+    </div>
   </header>
 
   <main>
+    <!-- ======================= 輸入 ======================= -->
     <section class="card" id="inputs">
       <h2>輸入條件</h2>
+      <div class="input-grid">
+        <fieldset>
+          <legend>結構</legend>
+          <div class="segmented" role="radiogroup" aria-label="構件類型">
+            <label><input type="radio" name="element" value="column" checked /><span>柱模</span></label>
+            <label><input type="radio" name="element" value="wall" /><span>牆模</span></label>
+          </div>
+          <label><span id="widthLabel">柱寬 B (m)</span><input type="number" id="width" value="1.3" step="0.05" min="0" /></label>
+          <label><span id="depthLabel">柱深 D (m)</span><input type="number" id="depth" value="1.3" step="0.05" min="0" /></label>
+          <label>全高度 (m)<input type="number" id="htotal" value="8.5" step="0.1" min="0" /></label>
+          <label>最底層預澆置高度 (m)<input type="number" id="prepour" value="0.2" step="0.05" min="0" /></label>
+          <div class="derived">淨澆置高度 h = <b id="hnet">—</b> m</div>
+        </fieldset>
 
-      <div class="segmented" role="radiogroup" aria-label="構件類型">
-        <label><input type="radio" name="element" value="column" checked /><span>柱模</span></label>
-        <label><input type="radio" name="element" value="wall" /><span>牆模</span></label>
+        <fieldset>
+          <legend>澆置與混凝土</legend>
+          <div class="radio-row">
+            <label class="inline"><input type="radio" name="rateMode" value="direct" checked /> 輸入速率</label>
+            <label class="inline"><input type="radio" name="rateMode" value="time" /> 由時間推算</label>
+          </div>
+          <label id="rateDirect">澆置速率 R (m/h)<input type="number" id="rate" value="2.0" step="0.1" min="0" /></label>
+          <label id="rateTime" hidden>澆置總時間 (分)<input type="number" id="minutes" value="240" step="1" min="0" /></label>
+          <label>澆置溫度 T (°C)<input type="number" id="temp" value="25" step="1" /></label>
+          <label>混凝土密度 (kg/m³)<input type="number" id="density" value="2400" step="10" min="0" /></label>
+          <label>水泥／摻料<select id="chemistry"></select></label>
+          <label class="inline check"><input type="checkbox" id="hydro" /> 採全液壓（自充填、坍度 &gt; 175 mm 等）</label>
+          <label>載重係數<input type="number" id="factor" value="1.0" step="0.05" min="0" /></label>
+        </fieldset>
+
+        <fieldset>
+          <legend>合板（面板）</legend>
+          <label>尺寸 (mm)<select id="plySize"></select></label>
+          <label>厚度<select id="plyThk"></select></label>
+          <label>擺放方向<select id="plyOrient">
+            <option value="vertical">直放（長邊垂直）</option>
+            <option value="horizontal">橫放（長邊水平）</option>
+          </select></label>
+          <label>等級（CNS 11671 1 級）<select id="plyGrade">
+            <option value="A">A</option><option value="B">B</option><option value="C">C</option>
+          </select></label>
+          <label>容許應力<select id="plyTerm">
+            <option value="short">短期（長期 × 2）</option>
+            <option value="long">長期</option>
+          </select></label>
+          <div id="plyAllow" class="hint"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>次墊條</legend>
+          <label>斷面<select id="secType"></select></label>
+          <label id="secThkRow">管厚 t (mm)<select id="secThk"></select></label>
+          <label class="inline check"><input type="checkbox" id="s1auto" checked /> 依檢核自動決定最大間距</label>
+          <label>最大間距 s<sub>1</sub> (mm)<input type="number" id="s1" value="250" step="10" min="50" /></label>
+          <div class="hint">合板接縫處必配置次墊條，其餘依最大間距等分。</div>
+        </fieldset>
+
+        <fieldset>
+          <legend>主墊條</legend>
+          <label>斷面<select id="priType"></select></label>
+          <label class="inline check"><input type="checkbox" id="s2auto" checked /> 依檢核自動決定最大間距</label>
+          <label>最大間距 s<sub>2</sub> (mm)<input type="number" id="s2" value="600" step="10" min="100" /></label>
+          <div id="priHint" class="hint"></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>繫桿與檢核設定</legend>
+          <label id="s3Row" hidden>繫桿最大水平間距 s<sub>3</sub> (mm)<input type="number" id="s3" value="1200" step="50" min="100" /></label>
+          <label>繫桿容許拉力 (kN)<input type="number" id="tieCap" step="1" min="0" placeholder="空白 = 不檢核" /></label>
+          <label>合板／次墊條支承<select id="support">
+            <option value="continuous">連續梁（三跨以上）</option>
+            <option value="simple">簡支梁</option>
+          </select></label>
+          <label>撓度限制 L /<input type="number" id="deflRatio" value="360" step="10" min="1" /></label>
+          <label>撓度上限 (mm)<input type="number" id="deflAbs" value="3" step="0.5" min="0" /></label>
+          <label>一般鋼材 F<sub>y</sub> (MPa)<input type="number" id="steelFy" value="245" step="5" min="0" /></label>
+          <label>一般鋼材 E (MPa)<input type="number" id="steelE" value="200000" step="1000" min="0" /></label>
+        </fieldset>
       </div>
-
-      <fieldset>
-        <legend id="dimLegend">柱尺寸</legend>
-        <label><span id="widthLabel">柱寬 B (m)</span><input type="number" id="width" value="0.8" step="0.05" min="0" /></label>
-        <label><span id="depthLabel">柱深 D (m)</span><input type="number" id="depth" value="0.8" step="0.05" min="0" /></label>
-        <label>澆置高度 h (m)<input type="number" id="height" value="4.0" step="0.1" min="0" /></label>
-      </fieldset>
-
-      <fieldset>
-        <legend>澆置速率</legend>
-        <div class="radio-row">
-          <label class="inline"><input type="radio" name="rateMode" value="direct" checked /> 直接輸入</label>
-          <label class="inline"><input type="radio" name="rateMode" value="time" /> 由澆置時間推算</label>
-        </div>
-        <label id="rateDirect">澆置速率 R (m/h)<input type="number" id="rate" value="3.0" step="0.1" min="0" /></label>
-        <label id="rateTime" hidden>澆置總時間 (分鐘)<input type="number" id="minutes" value="60" step="1" min="0" /></label>
-      </fieldset>
-
-      <fieldset>
-        <legend>混凝土</legend>
-        <label>混凝土溫度 T (°C)<input type="number" id="temp" value="25" step="1" /></label>
-        <label>混凝土密度 w (kg/m³)<input type="number" id="density" value="2400" step="10" min="0" /></label>
-        <label>水泥 / 摻料 / 緩凝劑
-          <select id="chemistry"></select>
-        </label>
-        <label class="inline check"><input type="checkbox" id="hydro" />
-          採全液壓（自充填混凝土、坍度 &gt; 175 mm、內部振動深度 &gt; 1.2 m、外模振動等情況）</label>
-      </fieldset>
-
-      <fieldset>
-        <legend>安全係數（選用）</legend>
-        <label>載重係數<input type="number" id="factor" value="1.0" step="0.05" min="0" /></label>
-      </fieldset>
+      <div id="inputSummary" class="print-block"></div>
+      <div id="errors" class="errors" hidden></div>
     </section>
 
+    <!-- ======================= 側壓力 ======================= -->
     <section class="card" id="results">
-      <h2>計算結果</h2>
-      <div id="errors" class="errors" hidden></div>
+      <h2>側壓力計算結果</h2>
       <div class="big">
         <div>最大側壓力 P<sub>max</sub></div>
         <div class="value"><span id="pmax">—</span> <small>kPa</small></div>
@@ -65,106 +114,65 @@
         <div id="governs" class="badge"></div>
         <div id="formulaUsed" class="formula-used"></div>
       </div>
-      <table>
-        <tbody id="detail"></tbody>
-      </table>
+      <table class="kv"><tbody id="detail"></tbody></table>
       <ul id="notes" class="notes"></ul>
-
-      <h3>側壓力分佈圖</h3>
-      <svg id="chart" viewBox="0 0 360 420" role="img" aria-label="側壓力分佈圖"></svg>
     </section>
 
+    <section class="card" id="chartCard">
+      <div class="card-head"><h2>側壓力分佈圖</h2><div class="ztools" id="chartTools"></div></div>
+      <div class="zoombox"><svg id="chart" class="zsvg" preserveAspectRatio="xMidYMid meet"></svg></div>
+    </section>
 
-    <section class="card wide" id="design">
-      <h2>模板設計檢核 <span id="designBadge" class="badge"></span></h2>
-      <p class="hint">設計側壓力取上方計算之 P<sub>max</sub>（已含載重係數），沿全高以均布載重保守檢核。傳力路徑：合板 → 次墊條 → 主墊條 → 繫桿。</p>
-      <div class="design-grid">
-        <div>
-          <fieldset>
-            <legend>一般設定</legend>
-            <label>支承條件<select id="support">
-              <option value="continuous">連續梁（三跨以上）M = wL²/10</option>
-              <option value="simple">簡支梁 M = wL²/8</option>
-            </select></label>
-            <label>撓度限制 L /<input type="number" id="deflRatio" value="360" step="10" min="1" /></label>
-            <label>撓度上限 (mm，0 = 不限)<input type="number" id="deflAbs" value="3" step="0.5" min="0" /></label>
-            <label>鋼材 F<sub>y</sub> (MPa)<input type="number" id="steelFy" value="245" step="5" min="0" /></label>
-            <label>鋼材 E (MPa)<input type="number" id="steelE" value="200000" step="1000" min="0" /></label>
-          </fieldset>
-
-          <fieldset>
-            <legend>合板（面板）</legend>
-            <label>尺寸 (mm)<select id="plySize"></select></label>
-            <label>厚度 t (mm)<select id="plyThk"></select></label>
-            <label>等級（CNS 11671 結構用合板 1 級）<select id="plyGrade">
-              <option value="A">A</option><option value="B">B</option><option value="C">C</option>
-            </select></label>
-            <label>面板纖維方向<select id="plyDir">
-              <option value="0">平行跨距（強向，0°）</option>
-              <option value="90">垂直跨距（弱向，90°）</option>
-            </select></label>
-            <label>容許應力<select id="plyTerm">
-              <option value="short">短期（= 長期 × 2）</option>
-              <option value="long">長期</option>
-            </select></label>
-            <div id="plyAllow" class="hint"></div>
-          </fieldset>
-
-          <fieldset>
-            <legend>次墊條</legend>
-            <label>斷面<select id="secType"></select></label>
-            <label id="secThkRow">管厚 t (mm)<select id="secThk"></select></label>
-            <label>次墊條間距 s<sub>1</sub> (mm)<input type="number" id="s1" value="244" step="10" min="0" /></label>
-          </fieldset>
-
-          <fieldset>
-            <legend>主墊條</legend>
-            <label>斷面<select id="priType"></select></label>
-            <label id="priJointRow" class="inline check" hidden><input type="checkbox" id="priJoint" />
-              跨內有續接點（採繫接點容許彎矩 13.0 kN·m）</label>
-            <label>主墊條間距 s<sub>2</sub> (mm)<input type="number" id="s2" value="600" step="10" min="0" /></label>
-          </fieldset>
-
-          <fieldset>
-            <legend>繫桿</legend>
-            <label>繫桿間距 s<sub>3</sub>（主墊條跨距）(mm)<input type="number" id="s3" value="900" step="10" min="0" /></label>
-            <div id="s3Hint" class="hint"></div>
-            <label>繫桿容許拉力 (kN，空白 = 不檢核)<input type="number" id="tieCap" step="1" min="0" placeholder="依廠商資料" /></label>
-          </fieldset>
+    <!-- ======================= 配置圖 ======================= -->
+    <section class="card wide" id="layoutCard">
+      <h2>模板配置圖</h2>
+      <p class="hint">滑鼠滾輪縮放、拖曳平移、雙擊重設；右上角按鈕可放大、縮小、重設或全螢幕檢視。</p>
+      <div class="draw-grid">
+        <div class="drawbox">
+          <div class="card-head"><h3>立面圖</h3><div class="ztools" id="elevTools"></div></div>
+          <div class="zoombox tall"><svg id="elev" class="zsvg drawing" preserveAspectRatio="xMidYMid meet"></svg></div>
         </div>
-
-        <div>
-          <div id="designErrors" class="errors" hidden></div>
-          <div class="table-wrap">
-            <table class="dtable">
-              <thead><tr>
-                <th>構件</th><th>斷面</th><th>跨距 L<br>(mm)</th><th>w<br>(kN/m)</th>
-                <th>彎曲<br>實際 / 容許</th><th>剪力<br>實際 / 容許</th>
-                <th>δ / δ<sub>a</sub><br>(mm)</th><th>最大跨距<br>(mm)</th><th>判定</th>
-              </tr></thead>
-              <tbody id="designRows"></tbody>
-            </table>
-          </div>
-          <ul id="designNotes" class="notes"></ul>
-
-          <h3>斷面性質</h3>
-          <div class="table-wrap">
-            <table class="dtable">
-              <thead><tr><th>構件</th><th>斷面</th><th>I (cm⁴)</th><th>Z (cm³)</th><th>容許值</th><th>E (MPa)</th><th>單位重 (kg/m)</th></tr></thead>
-              <tbody id="sectionRows"></tbody>
-            </table>
-          </div>
-
-          <h3>合板數量估算</h3>
-          <div id="sheets"></div>
+        <div class="drawbox">
+          <div class="card-head"><h3>平面圖（主墊條處）</h3><div class="ztools" id="planTools"></div></div>
+          <div class="zoombox tall"><svg id="plan" class="zsvg drawing" preserveAspectRatio="xMidYMid meet"></svg></div>
         </div>
       </div>
-      <p class="disclaimer">合板：依《木構造建築物設計及施工技術規範》§4.6 表 4.6-1～4.6-3、4.6-6（CNS 11671 結構用合板 1 級，全斷面，含水率 15%），剪力採層內剪斷（rolling shear）容許應力；短期容許應力為長期之 2 倍。
-        一般型鋼：F<sub>b</sub> = 0.6F<sub>y</sub>、F<sub>v</sub> = 0.4F<sub>y</sub>，未考慮側向扭轉挫屈及局部挫屈。
-        實固上頂樑、蜂巢鋼：採實固「系統模板」型錄（2022）公布之斷面性質及容許彎矩、容許剪力。</p>
+      <div class="legend">
+        <span><i class="sw ply"></i>合板</span><span><i class="sw sec"></i>次墊條</span>
+        <span><i class="sw pri"></i>主墊條</span><span><i class="sw tie"></i>繫桿</span>
+        <span><i class="sw conc"></i>混凝土</span>
+      </div>
+      <h3>材料數量表</h3>
+      <div class="table-wrap"><table class="dtable" id="bom"></table></div>
+      <ul id="layoutNotes" class="notes"></ul>
     </section>
 
-    <section class="card" id="formula">
+    <!-- ======================= 檢核 ======================= -->
+    <section class="card wide" id="design">
+      <h2>模板設計檢核 <span id="designBadge" class="badge"></span></h2>
+      <p class="hint">設計側壓力取 P<sub>max</sub>（已含載重係數），沿全高以均布載重保守檢核。傳力路徑：合板 → 次墊條 → 主墊條 → 繫桿；間距採配置圖之實際最大間距。</p>
+      <div id="designErrors" class="errors" hidden></div>
+      <div class="table-wrap">
+        <table class="dtable">
+          <thead><tr>
+            <th>構件</th><th>斷面</th><th>跨距 L<br>(mm)</th><th>w<br>(kN/m)</th>
+            <th>彎曲<br>實際 / 容許</th><th>剪力<br>實際 / 容許</th>
+            <th>δ / δ<sub>a</sub><br>(mm)</th><th>最大跨距<br>(mm)</th><th>判定</th>
+          </tr></thead>
+          <tbody id="designRows"></tbody>
+        </table>
+      </div>
+      <ul id="designNotes" class="notes"></ul>
+      <h3>斷面性質</h3>
+      <div class="table-wrap">
+        <table class="dtable">
+          <thead><tr><th>構件</th><th>斷面</th><th>I (cm⁴)</th><th>Z (cm³)</th><th>容許值</th><th>E (MPa)</th><th>單位重 (kg/m)</th></tr></thead>
+          <tbody id="sectionRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card wide" id="formula">
       <h2>計算依據</h2>
       <table class="ftable">
         <thead><tr><th>構件</th><th>條件</th><th>C<sub>max</sub> (kPa)</th></tr></thead>
@@ -175,13 +183,12 @@
           <tr data-f="wallHydro"><td>牆</td><td>R &gt; 4.5 m/h</td><td>液壓 <code>ρ·g·h</code></td></tr>
         </tbody>
       </table>
-      <p class="hint">目前採用的公式以底色標示。</p>
       <ul>
-        <li>下限：<code>30·C<sub>w</sub></code> kPa；上限：液壓 <code>ρ·g·h</code></li>
-        <li>單位重係數 C<sub>w</sub>：w &lt; 2240 時 <code>0.5(1 + w/2320)</code>（≥ 0.80）；2240–2400 時 1.0；w &gt; 2400 時 <code>w/2320</code></li>
-        <li>化學係數 C<sub>c</sub>：1.0 / 1.2 / 1.4，依水泥種類、摻料及緩凝劑</li>
-        <li>適用：坍度 ≤ 175 mm、一般內部振動且振動深度 ≤ 1.2 m；不符合時應採全液壓</li>
-        <li>側壓分佈：自頂部依液壓線性增加至深度 h<sub>c</sub> = P<sub>max</sub>/γ，以下維持 P<sub>max</sub></li>
+        <li>下限 <code>30·C<sub>w</sub></code> kPa；上限液壓 <code>ρ·g·h</code>；h 為淨澆置高度（全高度扣除預澆置高度）。</li>
+        <li>單位重係數 C<sub>w</sub>：w &lt; 2240 時 <code>0.5(1 + w/2320)</code>（≥ 0.80）；2240–2400 時 1.0；w &gt; 2400 時 <code>w/2320</code>；化學係數 C<sub>c</sub>：1.0／1.2／1.4。</li>
+        <li>合板：《木構造建築物設計及施工技術規範》§4.6 表 4.6-1～4.6-3、4.6-6（CNS 11671 結構用合板 1 級，全斷面，含水率 15%），剪力採層內剪斷容許應力；短期容許應力為長期之 2 倍。直放時跨距與面板纖維垂直（弱向），橫放時平行（強向）。</li>
+        <li>實固上頂樑、蜂巢鋼：採實固「系統模板」型錄（2022）之斷面性質及容許彎矩、容許剪力；蜂巢鋼續接以 4 組 5/8"（五分）A325 螺栓鎖固端板，有續接時採繫接點容許彎矩 13.0 kN·m。</li>
+        <li>一般型鋼：F<sub>b</sub> = 0.6F<sub>y</sub>、F<sub>v</sub> = 0.4F<sub>y</sub>，未考慮側向扭轉挫屈及局部挫屈。柱箍以兩端繫桿支承之簡支梁檢核，每支繫桿負擔一半。</li>
       </ul>
       <p class="disclaimer">本工具僅供初步估算參考，實際模板設計應由專業技師依相關規範及現場條件檢核。</p>
     </section>
@@ -190,7 +197,9 @@
   <script src="calc.js"></script>
   <script src="materials.js"></script>
   <script src="design.js"></script>
-  <script src="design-ui.js"></script>
+  <script src="layout.js"></script>
+  <script src="draw.js"></script>
+  <script src="zoom.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

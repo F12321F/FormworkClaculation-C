@@ -106,14 +106,28 @@
       name: '上頂樑 TopBeam 135×50×2.3', depth: 135, material: 'SGH490',
       Fy: 365, E: 200000, A: 560, I: 175.4e4, Z: 26.0e3, kg: 5.5,
       Mallow: 5.5e6, Vallow: 17e3, // N·mm、N
+      width: 50,
     },
     BaseBeam: {
       name: '蜂巢鋼 BaseBeam 160×200×3.2', depth: 200, material: 'SM490A',
       Fy: 355, E: 200000, A: 1655, Ag: 2300, I: 1260e4, Z: 126e3,
       Mallow: 26.8e6, Vallow: 90.9e3,
       MallowJoint: 13.0e6, VallowJoint: 90e3, // 繫接點（4 顆 A325 5/8" 螺栓）
+      width: 160,
     },
   };
+  // 標準長度 (mm)：上頂樑 型錄 p.11（1.2～4.8 m，每 0.3 m）；蜂巢鋼 型錄 p.5
+  const TOPBEAM_LENGTHS = [1200, 1500, 1800, 2100, 2400, 2700, 3000, 3300, 3600, 3900, 4200, 4500, 4800];
+  const BASEBEAM_LENGTHS = [150, 300, 450, 600, 900, 1200, 1500, 1800, 2100, 2400, 2700, 3000];
+  // 蜂巢鋼續接：端板以 4 組 5/8" A325 螺栓（5/8" × 1-3/4"）鎖固
+  // 單重 (kg)：蜂巢鋼 型錄 p.5
+  const BASEBEAM_WEIGHTS = { 150: 6.7, 300: 8.59, 450: 10.78, 600: 12.97, 900: 17.83, 1200: 22.49, 1500: 27.21,
+    1800: 31.85, 2100: 36.59, 2400: 40.94, 2700: 45.91, 3000: 50.31 };
+  SUCOOT.TopBeam.lengths = TOPBEAM_LENGTHS;
+  SUCOOT.TopBeam.unitWeights = null; // 以 5.5 kg/m 估算（型錄均重）
+  SUCOOT.BaseBeam.lengths = BASEBEAM_LENGTHS;
+  SUCOOT.BaseBeam.unitWeights = BASEBEAM_WEIGHTS;
+  const BASEBEAM_SPLICE = { bolts: 4, spec: '5/8" × 1-3/4" A325（五分）' };
 
   // ---------- 構件選項 ----------
   const SECONDARY_OPTIONS = [
@@ -145,7 +159,7 @@
       const B = opt.tube, t = o.thickness;
       const p = squareTubeProps(B, t);
       return {
-        name: `□${B}×${B}×${t}`, depth: B,
+        name: `□${B}×${B}×${t}`, depth: B, width: B,
         I: p.I, Z: p.Z, A: p.A, Aw: 2 * t * (B - 2 * t), shearFactor: 1,
         kg: p.A * 0.00785, E, Fb, Fv,
       };
@@ -153,7 +167,7 @@
     if (opt.channel) {
       const c = CHANNELS[opt.channel], n = opt.count || 1;
       return {
-        name: (n > 1 ? `2 × ` : '') + c.name, depth: c.h,
+        name: (n > 1 ? `2 × ` : '') + c.name, depth: c.h, width: n * c.b,
         I: n * c.I, Z: n * c.Z, A: n * c.A, Aw: n * c.tw * (c.h - 2 * c.tf), shearFactor: 1,
         kg: n * c.kg, E, Fb, Fv,
       };
@@ -162,7 +176,8 @@
     const d = SUCOOT[opt.sucoot];
     const joint = !!(o.joint && d.MallowJoint);
     return {
-      name: d.name + (joint ? '（含續接點）' : ''), depth: d.depth, maker: true, joint,
+      name: d.name + (joint ? '（含續接點）' : ''), depth: d.depth, width: d.width, maker: true, joint,
+      lengths: d.lengths, unitWeights: d.unitWeights,
       I: d.I, Z: d.Z, A: d.A, kg: d.kg, E: d.E, Fy: d.Fy,
       Mallow: joint ? d.MallowJoint : d.Mallow,
       Vallow: joint ? d.VallowJoint : d.Vallow,
@@ -171,7 +186,7 @@
 
   const api = {
     PLYWOOD_SIZES, PLYWOOD_THICKNESS, PLYWOOD_CODE, KGF, plywoodAllowable, plywoodSection,
-    SUCOOT,
+    SUCOOT, TOPBEAM_LENGTHS, BASEBEAM_LENGTHS, BASEBEAM_SPLICE,
     TUBE_THICKNESS, squareTubeProps, CHANNELS,
     SECONDARY_OPTIONS, PRIMARY_OPTIONS, steelSection,
   };

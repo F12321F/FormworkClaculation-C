@@ -155,3 +155,42 @@ near(resCol.members[1].M, 0.1 * 15 * 600 * 600); // 次墊條仍為連續
 near(resCol.tie.force, 16.2);
 
 console.log('Design tests passed');
+
+// ---- 配置 ----
+const LY = require('../layout.js');
+let dd = LY.distribute([25, 1311, 1220], 250);
+assert.deepStrictEqual(dd.positions.map(Math.round), [25, 264, 503, 742, 981, 1220, 1311]);
+near(dd.maxGap, 239);
+assert.deepStrictEqual(LY.combineLengths(8300, M.TOPBEAM_LENGTHS).pieces, [4800, 3600]);
+assert.deepStrictEqual(LY.combineLengths(1906, M.BASEBEAM_LENGTHS).pieces, [2100]);
+assert.deepStrictEqual(LY.combineLengths(6200, M.BASEBEAM_LENGTHS).pieces, [3000, 3000, 300]);
+const g = LY.plywoodGrid(1336, 8300, 1220, 2440);
+assert.deepStrictEqual(g.cols, [1220, 116]); assert.deepStrictEqual(g.rows.map(Math.round), [2440, 2440, 2440, 980]);
+assert.deepStrictEqual(g.jointX, [1220]); assert.deepStrictEqual(g.jointZ, [2440, 4880, 7320]);
+// 預設柱：1.3 × 1.3 m，淨高 8.3 m
+const lay = LY.computeLayout({
+  element: 'column', B: 1300, D: 1300, H: 8300, sheet: M.PLYWOOD_SIZES[0], orient: 'vertical',
+  tPly: 18, dSec: 135, dPri: 200, wPri: 160, s1max: 250, s2max: 600,
+  secLengths: M.TOPBEAM_LENGTHS, priLengths: M.BASEBEAM_LENGTHS,
+});
+near(lay.tieSpan, 1300 + 2 * (18 + 135 + 50));
+assert.deepStrictEqual(lay.pri.pieces, [2100]);
+assert.strictEqual(lay.splices, 0);
+assert.deepStrictEqual(lay.sec.pieces, [4800, 3600]);
+assert.ok(lay.priZ.some((z) => Math.abs(z - 4800) < 1e-6)); // 上頂樑接頭處設主墊條
+assert.ok(lay.s2act <= 600 && lay.s1act <= 250);
+// 接縫處必有次墊條
+lay.faces.forEach((f) => f.grid.jointX.forEach((x) => assert.ok(f.secX.some((s) => Math.abs(s - x) < 30))));
+// 牆：主墊條須續接
+const lw = LY.computeLayout({
+  element: 'wall', B: 6000, D: 300, H: 3000, sheet: M.PLYWOOD_SIZES[0], orient: 'vertical',
+  tPly: 18, dSec: 135, dPri: 200, wPri: 160, s1max: 250, s2max: 600, s3max: 1200,
+  secLengths: M.TOPBEAM_LENGTHS, priLengths: M.BASEBEAM_LENGTHS,
+});
+assert.deepStrictEqual(lw.pri.pieces, [3000, 3000, 300]);
+assert.strictEqual(lw.splicesPerBeam, 2);
+assert.ok(lw.s3act <= 1200);
+// maxLoad 與 checkBeam 一致
+const wm = D.maxLoad(bb, 1706, D.SUPPORT.simple, { ratio: 360, abs: 3 });
+near(D.checkBeam(wm, 1706, bb, D.SUPPORT.simple, { ratio: 360, abs: 3 }).ratio, 1, 1e-9);
+console.log('Layout tests passed');

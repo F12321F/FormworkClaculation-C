@@ -92,9 +92,9 @@
     // 合板：取 1 m 寬板帶，跨距 = 次墊條間距
     add('plywood', '合板', p.plywood, q * p.plywood.b, p.s1, '1 m 寬板帶');
     // 次墊條：負擔寬度 s1，跨距 = 主墊條間距
-    add('secondary', '次墊條', p.secondary, q * p.s1, p.s2, `負擔寬度 ${p.s1} mm`);
+    add('secondary', '次墊條', p.secondary, q * p.s1, p.s2, `負擔寬度 ${Math.round(p.s1)} mm`);
     // 主墊條：負擔寬度 s2（次墊條反力以均布載重近似），跨距 = 繫桿間距
-    add('primary', '主墊條', p.primary, q * p.s2, p.s3, `負擔寬度 ${p.s2} mm`, coefPrimary);
+    add('primary', '主墊條', p.primary, q * p.s2, p.s3, `負擔寬度 ${Math.round(p.s2)} mm`, coefPrimary);
 
     // 繫桿拉力（負擔面積法）
     const share = p.tieShare > 0 ? p.tieShare : 1;
@@ -125,7 +125,23 @@
     return { detail, total, area, usage: area / (total * sheetArea) };
   }
 
-  const api = { SUPPORT, checkBeam, designFormwork, plywoodSheets };
+  /**
+   * 給定跨距時，構件可承受之最大均布載重 w (N/mm)（彎曲、剪力、撓度取小）
+   */
+  function maxLoad(sec, L, coef, defl) {
+    const wb = sec.Mallow ? sec.Mallow / (coef.m * L * L) : (sec.Fb * sec.Z) / (coef.m * L * L);
+    const wv = sec.Mallow ? sec.Vallow / (coef.v * L) : (sec.Fv * sec.Aw) / (sec.shearFactor * coef.v * L);
+    const wd1 = (sec.E * sec.I) / (coef.d * L ** 3 * defl.ratio);
+    const wd2 = defl.abs > 0 ? (defl.abs * sec.E * sec.I) / (coef.d * L ** 4) : Infinity;
+    return Math.min(wb, wv, wd1, wd2);
+  }
+
+  /** 給定均布載重時之容許最大跨距 (mm) */
+  function maxSpan(sec, w, coef, defl) {
+    return checkBeam(w, 1000, sec, coef, defl).Lmax;
+  }
+
+  const api = { SUPPORT, checkBeam, maxLoad, maxSpan, designFormwork, plywoodSheets };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FormworkDesign = api;
 })(typeof self !== 'undefined' ? self : this);
