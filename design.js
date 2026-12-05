@@ -127,6 +127,41 @@
     return { ok: true, coef, members, tie, allOk };
   }
 
+  /** AISC-ASD89 容許壓應力 Fa (MPa) */
+  function FaASD(Fy, E, KLr) {
+    const Cc = Math.sqrt((2 * Math.PI ** 2 * E) / Fy);
+    if (KLr <= Cc) {
+      const rr = KLr / Cc, FS = 5 / 3 + (3 * rr) / 8 - rr ** 3 / 8;
+      return ((1 - (rr * rr) / 2) * Fy) / FS;
+    }
+    return (12 * Math.PI ** 2 * E) / (23 * KLr * KLr);
+  }
+  const pipe = (D, t) => { const d = D - 2 * t; const A = (Math.PI / 4) * (D * D - d * d); const I = (Math.PI / 64) * (D ** 4 - d ** 4); return { A, I, r: Math.sqrt(I / A) }; };
+
+  /**
+   * 斜撐軸壓容許值 (kN)
+   * - 可調斜撐桿：外管全長 K=1 挫屈；牙管外露段 e = L − Lmin + 300 mm，以懸臂 K=2 檢核
+   * - 蜂巢鋼斜撐：蜂巢鋼淨斷面、弱軸 r，全長 K=1；調整器 Ø45 牙條（根徑 40）外露段 K=2
+   */
+  function braceCapacity(o) {
+    const E = 200000;
+    const parts = [];
+    if (o.type === 'adj') {
+      const m = o.model, tb = pipe(m.D, m.t), sc = pipe(m.screwD, m.screwT);
+      const k1 = o.L / tb.r, e = Math.max(300, o.L - m.min + 300), k2 = (2 * e) / sc.r;
+      parts.push({ name: `外管 ${m.tube}（KL = ${Math.round(o.L)}）`, KLr: k1, Fa: FaASD(o.Fy, E, k1), A: tb.A });
+      parts.push({ name: `牙管 Ø48.3×5.0t（外露 ${Math.round(e)}，K = 2）`, KLr: k2, Fa: FaASD(o.Fy, E, k2), A: sc.A });
+    } else {
+      const bb = o.bb, r = Math.sqrt(bb.Iy / bb.Ag), k1 = o.L / r;
+      parts.push({ name: `蜂巢鋼（淨斷面 ${bb.A} mm²，弱軸 r = ${r.toFixed(1)}）`, KLr: k1, Fa: FaASD(bb.Fy, E, k1), A: bb.A });
+      const ad = o.adj, A = (Math.PI / 4) * ad.rootDia ** 2, r2 = ad.rootDia / 4, k2 = (2 * o.adjLen) / r2;
+      parts.push({ name: `調整器 Ø${ad.dia}（根徑 ${ad.rootDia}，外露 ${Math.round(o.adjLen)}，K = 2）`, KLr: k2, Fa: FaASD(o.Fy, E, k2), A });
+    }
+    parts.forEach((p) => { p.Pa = (p.Fa * p.A) / 1000; });
+    const gov = parts.reduce((a, b) => (b.Pa < a.Pa ? b : a));
+    return { parts, Pa: gov.Pa, gov };
+  }
+
   /** 合板片數估算：每一面取較省之擺放方向 */
   function plywoodSheets(faces, height, size) {
     let total = 0;
@@ -158,7 +193,7 @@
     return checkBeam(w, 1000, sec, coef, defl).Lmax;
   }
 
-  const api = { SUPPORT, cantDefl, checkBeam, maxLoad, maxSpan, designFormwork, plywoodSheets };
+  const api = { SUPPORT, cantDefl, FaASD, braceCapacity, checkBeam, maxLoad, maxSpan, designFormwork, plywoodSheets };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FormworkDesign = api;
 })(typeof self !== 'undefined' ? self : this);

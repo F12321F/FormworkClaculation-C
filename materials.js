@@ -143,6 +143,7 @@
 
   // 實固可調斜撐桿（模板系統型錄 2022 p.8）：外管、牙管、適用長度 (mm)
   const BRACES = [
+    // 外管 D×t、牙管 Ø1.9"（48.3）×5.0t
     { key: 'AB1', tube: 'Ø60×4.0t', screw: 'Ø1.9"×5.0t', min: 1000, max: 1700 },
     { key: 'AB2', tube: 'Ø60×4.0t', screw: 'Ø1.9"×5.0t', min: 1700, max: 2500 },
     { key: 'AB3', tube: 'Ø76×4.5t', screw: 'Ø1.9"×5.0t', min: 2500, max: 3200 },
@@ -150,6 +151,11 @@
     { key: 'AB5', tube: 'Ø76×4.5t', screw: 'Ø1.9"×5.0t', min: 3900, max: 4500 },
   ];
   // 斜撐上端：90° 蜂巢鋼斜撐座＋六角插銷 ×2；下端：斜撐底座（200×161×10t 熱浸鍍鋅，膨脹螺絲孔 Ø18）＋六角插銷 ×1
+  BRACES.forEach((b) => { const m = b.tube.match(/Ø(\d+)×([\d.]+)t/); b.D = +m[1]; b.t = +m[2]; b.screwD = 48.3; b.screwT = 5.0; });
+  // 蜂巢鋼調整器（型錄 p.7）：Ø45×300 實心牙條，可調長度 285～450 mm；與蜂巢鋼封板以 4 組 5/8" A325 螺栓鎖固
+  const BB_ADJUSTER = { name: '蜂巢鋼調整器', dia: 45, rootDia: 40, min: 285, max: 450, bolts: 4, boltSpec: '5/8" A325 螺栓螺帽組' };
+  // 蜂巢鋼弱軸慣性矩（160×200×3.2 毛斷面，160 方向）
+  SUCOOT.BaseBeam.Iy = (200 * 160 ** 3 - 193.6 * 153.6 ** 3) / 12;
   const BRACE_PARTS = { topSeat: '90°蜂巢鋼斜撐座', topPins: 2, base: '斜撐底座 200×161×10t（熱浸鍍鋅）', basePins: 1, pin: '六角頭插銷組' };
 
   const BASEBEAM_SPLICE = { bolts: 4, spec: '5/8" × 1-3/4" A325（五分）' };
@@ -211,7 +217,7 @@
 
   const api = {
     PLYWOOD_SIZES, PLYWOOD_THICKNESS, PLYWOOD_CODE, KGF, plywoodAllowable, plywoodSection,
-    SUCOOT, TIE_RODS, BRACES, BRACE_PARTS, TOPBEAM_LENGTHS, BASEBEAM_LENGTHS, BASEBEAM_SPLICE,
+    SUCOOT, TIE_RODS, BRACES, BRACE_PARTS, BB_ADJUSTER, TOPBEAM_LENGTHS, BASEBEAM_LENGTHS, BASEBEAM_SPLICE,
     TUBE_THICKNESS, squareTubeProps, CHANNELS,
     SECONDARY_OPTIONS, PRIMARY_OPTIONS, steelSection,
   };

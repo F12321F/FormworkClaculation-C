@@ -285,3 +285,14 @@ console.log('Layout tests passed');
   assert.strictEqual(M.BRACES.find((b) => 3270 >= b.min && 3270 <= b.max).tube, 'Ø76×4.5t');
   console.log('Inside-tie & pressure-profile tests passed');
 }
+
+// 斜撐軸壓（AISC-ASD89）
+{
+  const D2 = require('../design.js'), M2 = require('../materials.js');
+  const a = D2.braceCapacity({ type: 'adj', L: 3270, model: M2.BRACES[3], Fy: 235 });
+  assert.ok(a.Pa > 50 && a.Pa < 80, 'adj brace Pa');
+  const b = D2.braceCapacity({ type: 'bb', L: 3270, bb: M2.SUCOOT.BaseBeam, adj: M2.BB_ADJUSTER, adjLen: 400, Fy: 235 });
+  assert.ok(b.Pa > a.Pa, 'bb brace stronger');
+  assert.ok(Math.abs(D2.FaASD(250, 200000, 0) - 150) < 0.1, 'Fa at KL/r=0 = 0.6Fy');
+  console.log('Brace axial tests passed');
+}

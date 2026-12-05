@@ -187,7 +187,7 @@
       s += R(bxA - 30, Y(zA) - 40, 80, 80, 'braceseat');
       s += R(xB - 100, Y(-c.prePour) - 30, 200, 30, 'bracebase');
       const mx = (bxA + xB) / 2, my = (Y(zA) + yB) / 2;
-      s += T(mx + fs * 0.6, my - fs * 0.6, `可調斜撐桿 ${c.brace.model.tube}  L≈${(c.brace.len / 1000).toFixed(2)} m`, { size: fs * 0.8, rot: c.brace.ang, cls: 'bracet' });
+      s += T(mx + fs * 0.6, my - fs * 0.6, `${c.brace.label}  L≈${(c.brace.len / 1000).toFixed(2)} m`, { size: fs * 0.8, rot: c.brace.ang, cls: 'bracet' });
       s += dimH(bxA, xB, Y(-c.prePour) + fs * 1.2, `水平距 ${Math.round(c.brace.d)}`, fs * 0.75);
       braceR = xB + 150;
     }
