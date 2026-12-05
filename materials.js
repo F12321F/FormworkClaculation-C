@@ -130,12 +130,12 @@
   // 實固螺桿（牙條）：官網產品頁「螺桿(牙條)」BS-84 珠牙、TR-81 鋼筋牙之安全荷重 (kgf)
   // Ø10、Ø12 另受 WN-95 螺帽安全荷重限制（Ø10：2,200 kgf；Ø12：3,000 kgf），取小值
   const TIE_RODS = [
-    { key: 'BS10', label: '珠牙 Ø10（BS-84，AISI 1045）', dia: 10, rod: 2400, nut: 2200 },
-    { key: 'BS12', label: '珠牙 Ø12（BS-84，AISI 1045）', dia: 12, rod: 2800, nut: 3000 },
-    { key: 'BS17', label: '珠牙 Ø17（BS-84，AISI 1045）', dia: 17, rod: 7200 },
-    { key: 'BS21', label: '珠牙 Ø21（BS-84，AISI 1045）', dia: 21, rod: 11600 },
-    { key: 'BS26', label: '珠牙 Ø26（BS-84，SCM 440）', dia: 26, rod: 21650 },
-    { key: 'TR17', label: '鋼筋牙 Ø17（TR-81，AISI 1045）', dia: 17, rod: 7200 },
+    { key: 'BS10', code: 'BS-84', label: '珠牙 Ø10（BS-84，AISI 1045）', dia: 10, rod: 2400, nut: 2200 },
+    { key: 'BS12', code: 'BS-84', label: '珠牙 Ø12（BS-84，AISI 1045）', dia: 12, rod: 2800, nut: 3000 },
+    { key: 'BS17', code: 'BS-84', label: '珠牙 Ø17（BS-84，AISI 1045）', dia: 17, rod: 7200 },
+    { key: 'BS21', code: 'BS-84', label: '珠牙 Ø21（BS-84，AISI 1045）', dia: 21, rod: 11600 },
+    { key: 'BS26', code: 'BS-84', label: '珠牙 Ø26（BS-84，SCM 440）', dia: 26, rod: 21650 },
+    { key: 'TR17', code: 'TR-81', label: '鋼筋牙 Ø17（TR-81，AISI 1045）', dia: 17, rod: 7200 },
   ].map((t) => {
     const kgf = t.nut ? Math.min(t.rod, t.nut) : t.rod;
     return { ...t, safeKgf: kgf, safeKN: kgf * 0.00980665, byNut: !!(t.nut && t.nut < t.rod) };

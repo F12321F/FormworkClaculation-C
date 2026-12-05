@@ -37,7 +37,7 @@
   fill($('secType'), M.SECONDARY_OPTIONS.map((o) => [o.key, o.label]));
   fill($('priType'), M.PRIMARY_OPTIONS.map((o) => [o.key, o.label]));
   fill($('tieType'), [...M.TIE_RODS.map((t) => [t.key, `${t.label}　${t.safeKgf.toLocaleString()} kgf`]), ['custom', '自訂容許拉力']]);
-  $('tieType').value = 'BS17';
+  $('tieType').value = 'TR17';
   $('secType').value = 'TopBeam';
   $('priType').value = 'BaseBeam';
 
@@ -308,7 +308,7 @@
       ply: [`${thkName} t=${t}`, `${size.w}×${size.l}（${orientName}）`],
       sec: [`次墊條 ${shortName(secondary)}`, `間距 ≤ ${Math.round(L.s1act)}，長 ${secPieces}`],
       pri: [`主墊條 ${shortName(primary)}`, `間距 ≤ ${Math.round(L.s2act)}，長 ${priPieces}`],
-      tie: [o.tieOpt ? `繫桿 實固${o.tieOpt.label.replace(/（.*）/, '')}` : '繫桿', `每層 ${L.tiesPerLevel} 支，長約 ${Math.ceil(L.tieLen / 50) * 50}`],
+      tie: [o.tieOpt ? `螺桿${o.tieOpt.code} Ø${o.tieOpt.dia}` : '繫桿', `每層 ${L.tiesPerLevel} 支，長約 ${Math.ceil(L.tieLen / 50) * 50}`],
     };
     const dc = {
       isWall: c.isWall, B: c.B * 1000, D: c.D * 1000, prePour: Math.round(c.pre * 1000), Htotal: c.Htot * 1000,
@@ -337,7 +337,7 @@
       items.push({ key: 'bolt-a325-58', name: '蜂巢鋼續接螺栓', spec: M.BASEBEAM_SPLICE.spec, qty: L.splices * M.BASEBEAM_SPLICE.bolts, unit: '組', note: `續接處 ${L.splices} 處 × 4 組` });
     }
     const tieLenR = Math.ceil(L.tieLen / 50) * 50;
-    items.push({ key: `tie-${$('tieType').value}`, name: o.tieOpt ? `繫桿 實固${o.tieOpt.label}` : '繫桿（含螺帽、墊板）', spec: `長約 ${tieLenR} mm`, qty: L.quantities.ties, unit: '支', note: `${L.levels} 層 × ${L.tiesPerLevel} 支` });
+    items.push({ key: `tie-${$('tieType').value}`, name: o.tieOpt ? `螺桿${o.tieOpt.code} Ø${o.tieOpt.dia}` : '繫桿（含螺帽、墊板）', spec: `長約 ${tieLenR} mm`, qty: L.quantities.ties, unit: '支', note: `${L.levels} 層 × ${L.tiesPerLevel} 支` });
 
     $('bom').innerHTML = `<thead><tr><th>材料</th><th>規格</th><th>每座數量</th><th>總數量<br>（× ${nQty} 座）</th>
       <th>備註</th></tr></thead><tbody>${
@@ -349,7 +349,7 @@
     const notes = [
       `合板${orientName}，每面 ${f0.grid.cols.length} 欄 × ${f0.grid.rows.length} 列；垂直接縫（${f0.grid.jointX.map(Math.round).join('、') || '無'} mm）處皆配置次墊條。`,
       f0.grid.jointZ.length ? `水平接縫位於距底 ${f0.grid.jointZ.map(Math.round).join('、')} mm，與次墊條正交，由各支次墊條支承。` : '',
-      L.secJointZ.length ? `次墊條長 ${secPieces}，接頭位於距底 ${L.secJointZ.join('、')} mm，該處配置主墊條支承。` : '',
+      L.sec.laps.length ? `次墊條長 ${secPieces}，上頂樑不可對接，採並排搭接：搭接段 ${L.sec.laps.map((l) => `${Math.round(l.z0)}～${Math.round(l.z1)}（${Math.round(l.len)} mm）`).join('、')}，搭接長度 ≥ ${L.sec.lapMin} mm（蜂巢鋼寬 + 100），搭接段中心配置主墊條壓住兩支上頂樑。` : '',
       c.isWall ? '' : `柱箍：X、Y 向主墊條上下錯開 ${primary.width} mm 配置，繫桿於鄰面次墊條外側通過。`,
       L.splices > 0 ? `主墊條長 ${priPieces}，每支續接 ${L.splicesPerBeam} 處，以 ${M.BASEBEAM_SPLICE.bolts} 組 ${M.BASEBEAM_SPLICE.spec} 螺栓鎖固端板。` : '',
       `主墊條共 ${L.levels} 層（距底 ${L.priZ.map(Math.round).join('、')} mm）。`,

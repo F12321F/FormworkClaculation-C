@@ -81,6 +81,14 @@ table { width: 100%; border-collapse: collapse; }
 .zoombox:fullscreen { height: 100vh; border-radius: 0; }
 .zsvg { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; user-select: none; }
 .zsvg.dragging { cursor: grabbing; }
+.zsvg { touch-action: pan-x pan-y; cursor: default; user-select: none; -webkit-user-select: none; }
+.zactive .zsvg { touch-action: none; cursor: grab; }
+.zoombox.zactive { outline: 2px solid var(--accent); outline-offset: -2px; }
+.zhint { position: absolute; left: .5rem; bottom: .4rem; font-size: .75rem; color: var(--muted); background: var(--card);
+  padding: .1rem .45rem; border-radius: 4px; opacity: .85; pointer-events: none; }
+.zactive .zhint { color: var(--accent); }
+.drawing .sec.lap { fill: #f59e0b; fill-opacity: .55; }
+.drawing .lapline { stroke: #92400e; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .ztools { display: flex; gap: .3rem; }
 .zbtn { width: 2rem; height: 2rem; border: 1px solid var(--border); background: var(--card); color: var(--fg);
   border-radius: 6px; cursor: pointer; font-size: 1rem; line-height: 1; }
@@ -204,6 +212,7 @@ code { font-size: .9em; }
   .kv td { padding: .4mm 0; }
   .notes { font-size: 8pt; }
   .zoombox { border: 0; }
+  .zhint { display: none; }
   #chartCard .zoombox { height: 100mm; }
   .draw-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
   .zoombox.tall { height: 165mm; }

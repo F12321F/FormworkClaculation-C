@@ -68,6 +68,33 @@
   }
 
   /**
+   * 搭接組合（構件不能對接續接時，如上頂樑）：上下兩支重疊 lap 以上，
+   * 搭接段由主墊條壓住。下段取最長標準長度，最上一支取足夠之最短長度，
+   * 多出之長度併入第一個搭接段，使構件上下端與模板齊平。
+   * @returns {{pieces:number[], total:number, laps:{z0:number,z1:number,len:number}[]}}
+   */
+  function lapLengths(need, std, lap) {
+    const max = std[std.length - 1];
+    if (need <= max) { const l = std.find((x) => x >= need - 1e-9); return { pieces: [l], total: l, laps: [] }; }
+    for (let n = 2; n < 50; n++) {
+      const rest = need + (n - 1) * lap - (n - 1) * max;
+      const last = std.find((l) => l >= rest - 1e-9);
+      if (last === undefined || rest > max) continue;
+      const pieces = [...Array(n - 1).fill(max), last];
+      const extra = pieces.reduce((a, b) => a + b, 0) - need - (n - 1) * lap;
+      const laps = [];
+      let top = 0; // 目前已覆蓋之高度
+      pieces.forEach((l, i) => {
+        const start = i === 0 ? 0 : top - (lap + (i === 1 ? extra : 0));
+        if (i > 0) laps.push({ z0: start, z1: top, len: top - start });
+        top = start + l;
+      });
+      return { pieces, total: need, laps };
+    }
+    return { pieces: [need], total: need, laps: [] };
+  }
+
+  /**
    * 合板分割：沿寬度、高度先排整片，餘數為裁切片
    * @param {number} W 面寬
    * @param {number} H 高度
@@ -161,13 +188,26 @@
       }
     });
 
-    // 次墊條長度分段（自底部起）
-    const sec = p.secLengths ? combineLengths(p.H, p.secLengths) : { pieces: [p.H], total: p.H };
-    const secJointZ = [];
-    sec.pieces.slice(0, -1).reduce((z, l) => { secJointZ.push(z + l); return z + l; }, 0);
-
-    // 主墊條高度位置
-    const pz = priLevels(p.H, secJointZ, p.s2max, edge, p.edgeMax ?? 500);
+    // 次墊條長度分段（自底部起）：以搭接方式接長，搭接段中心配置主墊條
+    const lapMin = p.secLapMin ?? ((p.wPri || 160) + 100);
+    const sec = p.secLengths ? lapLengths(p.H, p.secLengths, lapMin) : { pieces: [p.H], total: p.H, laps: [] };
+    sec.lapMin = lapMin;
+    // 主墊條高度位置：搭接段內之主墊條可在「整寬落在搭接段內」範圍內移動，取層數最少者
+    const halfW = (p.wPri || 160) / 2;
+    const centers = sec.laps.map((l) => (l.z0 + l.z1) / 2);
+    let dLo = 0, dHi = 0;
+    sec.laps.forEach((l, i) => { dLo = Math.max(dLo === 0 && i === 0 ? -Infinity : dLo, l.z0 + halfW - centers[i]); dHi = Math.min(i === 0 ? Infinity : dHi, l.z1 - halfW - centers[i]); });
+    let best = null;
+    const cands = [0];
+    if (sec.laps.length && dHi > dLo) for (let d = Math.ceil(dLo / 10) * 10; d <= dHi + 1e-9; d += 10) cands.push(d);
+    cands.forEach((d) => {
+      const js = centers.map((c) => Math.round(c + d));
+      const r = priLevels(p.H, js, p.s2max, edge, p.edgeMax ?? 500);
+      const key = [r.positions.length, Math.round(r.maxGap), Math.abs(d)];
+      if (!best || key[0] < best.key[0] || (key[0] === best.key[0] && (key[1] < best.key[1] || (key[1] === best.key[1] && key[2] < best.key[2])))) best = { key, r, js };
+    });
+    const secJointZ = best.js;
+    const pz = best.r;
     const priZ = pz.positions;
     const s2act = pz.maxGap;
 
@@ -221,7 +261,7 @@
     };
   }
 
-  const api = { distribute, priLevels, combineLengths, plywoodGrid, sheetsForPieces, computeLayout };
+  const api = { distribute, priLevels, combineLengths, lapLengths, plywoodGrid, sheetsForPieces, computeLayout };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FormworkLayout = api;
 })(typeof self !== 'undefined' ? self : this);

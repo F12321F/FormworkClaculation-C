@@ -176,8 +176,17 @@ const lay = LY.computeLayout({
 near(lay.tieSpan, 1300 + 2 * (18 + 135 + 50));
 assert.deepStrictEqual(lay.pri.pieces, [2100]);
 assert.strictEqual(lay.splices, 0);
-assert.deepStrictEqual(lay.sec.pieces, [4800, 3600]);
-assert.ok(lay.priZ.some((z) => Math.abs(z - 4800) < 1e-6)); // 上頂樑接頭處設主墊條
+assert.deepStrictEqual(lay.sec.pieces, [4800, 3900]);
+assert.strictEqual(lay.sec.laps.length, 1);
+assert.ok(lay.sec.laps[0].len >= 260);
+// 搭接段須含主墊條（蜂巢鋼整寬落在搭接段內）
+lay.sec.laps.forEach((lp) => assert.ok(lay.priZ.some((z) => z - 80 >= lp.z0 && z + 80 <= lp.z1)));
+{
+  const l3 = LY.lapLengths(12000, M.TOPBEAM_LENGTHS, 260);
+  assert.deepStrictEqual(l3.pieces, [4800, 4800, 3000]);
+  assert.ok(l3.laps.every((lp) => lp.len >= 260));
+}
+assert.ok(lay.priZ.some((z) => Math.abs(z - 4600) < 1e-6)); // 上頂樑接頭處設主墊條
 assert.ok(lay.s2act <= 600 && lay.s1act <= 250);
 // 接縫處必有次墊條
 lay.faces.forEach((f) => f.grid.jointX.forEach((x) => assert.ok(f.secX.some((s) => Math.abs(s - x) < 30))));

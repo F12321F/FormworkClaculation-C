@@ -140,7 +140,11 @@
     // 次墊條（上頂樑）
     const secTop = L.sec.total;
     f.secX.forEach((x) => { s += R(x - 25, Y(secTop), 50, secTop, 'sec'); });
-    L.secJointZ.forEach((z) => { s += Ln(0, Y(z), W, Y(z), 'secjoint'); });
+    // 搭接段：兩支上頂樑並排（以雙寬表示）
+    (L.sec.laps || []).forEach((lp) => {
+      f.secX.forEach((x) => { s += R(x - 50, Y(lp.z1), 100, lp.len, 'sec lap'); s += Ln(x, Y(lp.z1), x, Y(lp.z0), 'lapline'); });
+      s += Ln(0, Y(lp.z0), W, Y(lp.z0), 'secjoint') + Ln(0, Y(lp.z1), W, Y(lp.z1), 'secjoint');
+    });
 
     // 主墊條（蜂巢鋼）
     const tiesX = c.isWall ? L.tieX : [W / 2 - L.tieSpan / 2, W / 2 + L.tieSpan / 2];
@@ -203,7 +207,10 @@
       { x: f.grid.cols[0] / 2, y: Y(f.grid.rows[0] / 3), lines: c.names.ply },
       { x: W / 2, y: Y(-c.prePour / 2), lines: ['預澆置混凝土'], size: fs * 0.85 },
     ];
-    if (L.secJointZ.length) items.push({ x: f.secX[0], y: Y(L.secJointZ[0]), lines: ['上頂樑接頭（蜂巢鋼支承）'], size: fs * 0.85 });
+    if (L.sec.laps && L.sec.laps.length) {
+      const lp = L.sec.laps[0];
+      items.push({ x: f.secX[0] - 50, y: Y(lp.z1 - lp.len * 0.15), lines: [`上頂樑搭接 ${Math.round(lp.len)}`, '（蜂巢鋼壓住搭接段）'], size: fs * 0.85 });
+    }
     s += labelColumn(items, lx, fs);
 
     s += T((left + right) / 2, Y(-c.prePour) + fs * 7.5, c.title, { size: fs * 1.3, cls: 'title' });
