@@ -593,6 +593,7 @@
       items.push({ key: 'pvc', name: 'PVC 套管（螺桿穿柱）', spec: `長 ${Math.round(c.B * 1000)}／${Math.round(c.D * 1000)} mm`, qty: L.quantities.ties, unit: '支', note: '含錐形止水塞，by site 亦可' });
     }
     items.push({ key: `tie-${$('tieType').value}`, name: o.tieOpt ? `螺桿${o.tieOpt.code} Ø${o.tieOpt.dia}` : '繫桿（含螺帽、墊板）', spec: `長約 ${tieLenR} mm`, qty: L.quantities.ties, unit: '支', note: L.wall ? `直立蜂巢鋼 ${L.tiesPerLevel} 支 × 每支 ${L.levels} 支` : `${L.levels} 層 × ${L.tiesPerLevel} 支` });
+    items.push({ key: 'platenut', name: '盤帽（墊板＋螺帽）', spec: o.tieOpt ? `配螺桿 Ø${o.tieOpt.dia}` : '配繫桿', qty: L.quantities.ties * 2, unit: '個', note: `每支螺桿兩端各 1${L.wall ? '，壓於蜂巢鋼 50 mm 縫外側' : ''}` });
 
     $('bom').innerHTML = `<thead><tr><th>材料</th><th>規格</th><th>每座數量</th><th>總數量<br>（× ${nQty} 座）</th>
       <th>備註</th></tr></thead><tbody>${
@@ -608,7 +609,7 @@
       L.sec.laps.length ? `上頂樑長 ${secPieces}（由左至右）。上頂樑不可對接，採並排搭接（錯開 50 mm，不在同一水平線）：搭接段距牆端 ${L.sec.laps.map((l) => `${Math.round(l.z0)}～${Math.round(l.z1)}（${Math.round(l.len)} mm）`).join('、')}，每段內有 2 支直立蜂巢鋼整寬壓住（${L.secJointX.map(Math.round).join('、')} mm）。` : '',
       L.sec.laps.length && f0.grid.jointZ.length ? '夾板水平接縫處之上頂樑錯開段，接縫未落在上頂樑上，以角木補強（by site，不計入數量）。' : '',
       `直立蜂巢鋼每面 ${L.priX.length} 支（距牆端 ${L.priX.map(Math.round).join('、')} mm，間距 ≤ ${Math.round(L.s2act)}），長 ${priPieces}${L.splices > 0 ? `，每支續接 ${L.splicesPerBeam} 處（${M.BASEBEAM_SPLICE.bolts} 組 ${M.BASEBEAM_SPLICE.spec}）` : ''}。`,
-      `螺桿沿每支蜂巢鋼 ${L.levels} 支（距底 ${L.tieZ.map(Math.round).join('、')} mm，最大間距 ${Math.round(L.s3act)}），避開上頂樑列，自蜂巢鋼中線穿過。`,
+      `螺桿沿每支蜂巢鋼 ${L.levels} 支（距底 ${L.tieZ.map(Math.round).join('、')} mm，最大間距 ${Math.round(L.s3act)}），避開上頂樑列，穿過蜂巢鋼中央 50 mm 縫（縫為連續，螺桿高度不受孔位限制），兩端以盤帽鎖固。`,
       '數量為估算值，未計損耗、轉用及牆端模。',
     ] : [
       `合板${orientName}，每面 ${f0.grid.cols.length} 欄 × ${f0.grid.rows.length} 列；垂直接縫（${f0.grid.jointX.map(Math.round).join('、') || '無'} mm）處皆配置次墊條。`,

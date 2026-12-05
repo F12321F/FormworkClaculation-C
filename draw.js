@@ -459,7 +459,7 @@
       return { svg: s, vb: [minX, minY, maxX - minX, maxY - minY] };
     }
 
-    // ---- 牆（剖於螺桿高度）：合板、橫放上頂樑（連續）、直立蜂巢鋼斷面、螺桿自蜂巢鋼中線穿過 ----
+    // ---- 牆（剖於螺桿高度）：合板、橫放上頂樑（連續）、直立蜂巢鋼斷面、螺桿穿蜂巢鋼中央 50 mm 縫、外側盤帽 ----
     const Lw = c.B, tw = c.D;
     const show = Math.min(Lw, 4000); // 只繪一段
     const x0 = -show / 2;
@@ -471,10 +471,16 @@
       const ys = g < 0 ? y - ds : y + t;
       s += R(x0, ys, show, ds, 'sec');
       const yp = g < 0 ? -tw / 2 - t - ds - dp : tw / 2 + t + ds;
-      px.forEach((x) => { s += R(x0 + x - c.wPri / 2, yp, c.wPri, dp, 'pri'); });
+      // 蜂巢鋼中央 50 mm 縫，螺桿穿縫；外側盤帽（墊板＋螺帽）
+      const half = (c.wPri - 50) / 2;
+      px.forEach((x) => {
+        s += R(x0 + x - c.wPri / 2, yp, half, dp, 'pri') + R(x0 + x + 25, yp, half, dp, 'pri');
+        s += R(x0 + x - 60, g < 0 ? yp - 14 : yp + dp, 120, 14, 'braceseat');
+      });
     });
     const yy = tw / 2 + t + ds + dp + 120;
     px.forEach((x) => { s += Ln(x0 + x, -yy, x0 + x, yy, 'rod'); });
+    if (px.length) s += T(x0 + px[0] + 90, -yy + fs * 0.2, '盤帽＋螺桿穿蜂巢鋼 50 縫', { size: fs * 0.7, cls: 'bracet', anchor: 'start' });
     let bExt = 0;
     if (c.brace) {
       const yA = tw / 2 + t + ds + dp, ext = Math.min(c.brace.d, 2500);
