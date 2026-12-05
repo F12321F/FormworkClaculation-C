@@ -254,15 +254,26 @@
       const fX = L.faces[0], fY = L.faces[1];
       // 柱
       s += R(-B / 2, -D / 2, B, D, 'concrete') + R(-B / 2, -D / 2, B, D, 'hatch');
-      // 合板
-      [-1, 1].forEach((g) => {
-        s += R(-B / 2 - t, g < 0 ? -D / 2 - t : D / 2, B + 2 * t, t, 'ply');
-        s += R(g < 0 ? -B / 2 - t : B / 2, -D / 2, t, D, 'ply');
+      // 合板：風車式包角（每面包覆一個角，順時針）
+      s += R(-B / 2 - t, -D / 2 - t, B + t, t, 'ply'); // 上（X 向面）由左上角起
+      s += R(B / 2, -D / 2 - t, t, D + t, 'ply'); // 右（Y 向面）由右上角起
+      s += R(-B / 2, D / 2, B + t, t, 'ply'); // 下由右下角起
+      s += R(-B / 2 - t, -D / 2, t, D + t, 'ply'); // 左由左下角起
+      // 上頂樑：各面自起始角沿順時針方向量測
+      fX.secX.forEach((x) => {
+        s += R(-B / 2 - t + x - 25, -D / 2 - t - ds, 50, ds, 'sec'); // 上
+        s += R(B / 2 + t - x - 25, D / 2 + t, 50, ds, 'sec'); // 下
       });
-      // 上頂樑
-      [-1, 1].forEach((g) => {
-        fX.secX.forEach((x) => { s += R(-fX.width / 2 + x - 25, g < 0 ? -D / 2 - t - ds : D / 2 + t, 50, ds, 'sec'); });
-        fY.secX.forEach((y) => { s += R(g < 0 ? -B / 2 - t - ds : B / 2 + t, -fY.width / 2 + y - 25, ds, 50, 'sec'); });
+      fY.secX.forEach((y) => {
+        s += R(B / 2 + t, -D / 2 - t + y - 25, ds, 50, 'sec'); // 右
+        s += R(-B / 2 - t - ds, D / 2 + t - y - 25, ds, 50, 'sec'); // 左
+      });
+      // 合板接縫位置（細線）
+      fX.grid.jointX.forEach((x) => {
+        s += Ln(-B / 2 - t + x, -D / 2 - t, -B / 2 - t + x, -D / 2, 'pjoint') + Ln(B / 2 + t - x, D / 2, B / 2 + t - x, D / 2 + t, 'pjoint');
+      });
+      fY.grid.jointX.forEach((y) => {
+        s += Ln(B / 2, -D / 2 - t + y, B / 2 + t, -D / 2 - t + y, 'pjoint') + Ln(-B / 2 - t, D / 2 + t - y, -B / 2, D / 2 + t - y, 'pjoint');
       });
       // 蜂巢鋼：X 向（實線，本層），Y 向（虛線，錯開一個斷面寬度）
       const oy = D / 2 + t + ds, ox = B / 2 + t + ds;
@@ -299,7 +310,7 @@
       s += labelColumn([
         { x: -ts, y: -oy - dp - 60, lines: c.names.tie, size: fs * 0.9 },
         { x: -priLen / 2 + fs, y: -oy - dp / 2, lines: c.names.pri },
-        { x: -fX.width / 2 + fX.secX[1], y: -D / 2 - t - ds / 2, lines: c.names.sec },
+        { x: -B / 2 - t + fX.secX[1], y: -D / 2 - t - ds / 2, lines: c.names.sec },
         { x: -B / 4, y: -D / 2 - t / 2, lines: c.names.ply },
         { x: -ox - dp / 2, y: D / 4, lines: ['Y 向蜂巢鋼（虛線）', `與 X 向上下錯開 ${c.wPri} mm`], size: fs * 0.85 },
       ].map((it, i) => ({ ...it, ty: top + fs * 1.5 + i * fs * 3 })), lx, fs);

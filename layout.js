@@ -12,13 +12,16 @@
    * @param {number} maxSpacing
    * @param {number} [mergeTol=60] 相距小於此值之必要位置合併為一點
    */
-  function distribute(required, maxSpacing, mergeTol = 60) {
+  function distribute(required, maxSpacing, mergeTol = 60, keep = []) {
     const req = [...required].sort((a, b) => a - b);
+    const isKeep = (x) => keep.some((k) => Math.abs(k - x) < 1e-6);
     const merged = [];
     req.forEach((x) => {
       const last = merged[merged.length - 1];
-      if (last !== undefined && x - last < mergeTol) merged[merged.length - 1] = (last + x) / 2;
-      else merged.push(x);
+      if (last !== undefined && x - last < mergeTol) {
+        // 合併過近之點：優先保留必要點（如合板接縫），否則取中點
+        merged[merged.length - 1] = isKeep(last) ? last : isKeep(x) ? x : (last + x) / 2;
+      } else merged.push(x);
     });
     const pos = [merged[0]];
     let maxGap = 0;
@@ -215,6 +218,63 @@
     return { cols, rows, jointX: cum(cols), jointZ: cum(rows) };
   }
 
+  /**
+   * 合板裁切排版（Guillotine 最佳短邊法，可旋轉，不同尺寸可共用同一張）
+   * @param {number[][]} pieces [[w, h], ...]
+   * @param {{w:number, l:number}} sheet
+   * @returns {{sheets:number, full:number, cut:number, list:object[], layouts:object[]}}
+   */
+  function packPlywood(pieces, sheet) {
+    const SW = sheet.w, SL = sheet.l, eps = 0.5;
+    const groups = {};
+    pieces.forEach(([w, h]) => {
+      const k = `${Math.round(w)}×${Math.round(h)}`;
+      (groups[k] = groups[k] || { w, h, n: 0 }).n++;
+    });
+    let full = 0;
+    const rest = [];
+    pieces.forEach(([w, h]) => {
+      if ((Math.abs(w - SW) < eps && Math.abs(h - SL) < eps) || (Math.abs(w - SL) < eps && Math.abs(h - SW) < eps)) full++;
+      else rest.push([w, h]);
+    });
+    rest.sort((a, b) => Math.max(b[0], b[1]) - Math.max(a[0], a[1]) || b[0] * b[1] - a[0] * a[1]);
+    const bins = [];
+    rest.forEach(([w, h]) => {
+      let best = null;
+      bins.forEach((bin, bi) => bin.free.forEach((fr, fi) => {
+        [[w, h], [h, w]].forEach(([pw, ph]) => {
+          if (pw <= fr.w + eps && ph <= fr.h + eps) {
+            const score = Math.min(fr.w - pw, fr.h - ph);
+            if (!best || score < best.score) best = { bi, fi, pw, ph, score };
+          }
+        });
+      }));
+      if (!best) {
+        bins.push({ free: [{ x: 0, y: 0, w: SW, h: SL }], parts: [] });
+        const bi = bins.length - 1;
+        const o = w <= SW + eps && h <= SL + eps ? [w, h] : [h, w];
+        best = { bi, fi: 0, pw: o[0], ph: o[1] };
+      }
+      const bin = bins[best.bi];
+      const fr = bin.free.splice(best.fi, 1)[0];
+      bin.parts.push({ x: fr.x, y: fr.y, w: best.pw, h: best.ph });
+      const rw = fr.w - best.pw, rh = fr.h - best.ph;
+      // 依較短剩餘邊切割
+      if (rw < rh) {
+        if (rw > eps) bin.free.push({ x: fr.x + best.pw, y: fr.y, w: rw, h: best.ph });
+        if (rh > eps) bin.free.push({ x: fr.x, y: fr.y + best.ph, w: fr.w, h: rh });
+      } else {
+        if (rw > eps) bin.free.push({ x: fr.x + best.pw, y: fr.y, w: rw, h: fr.h });
+        if (rh > eps) bin.free.push({ x: fr.x, y: fr.y + best.ph, w: best.pw, h: rh });
+      }
+    });
+    return {
+      sheets: full + bins.length, full, cut: bins.length,
+      list: Object.values(groups),
+      layouts: bins.map((b) => b.parts.map((q) => `${Math.round(Math.max(q.w, q.h))}×${Math.round(Math.min(q.w, q.h))}`)),
+    };
+  }
+
   /** 由整片合板裁切所需片數（估算，同尺寸片可共用一張） */
   function sheetsForPieces(pieces, sheet) {
     const groups = {};
@@ -265,11 +325,11 @@
     const pw = p.orient === 'horizontal' ? p.sheet.l : p.sheet.w;
     const ph = p.orient === 'horizontal' ? p.sheet.w : p.sheet.l;
 
-    // 各模板面寬：柱 X 面包覆 Y 面合板端部
+    // 各模板面寬：柱採風車式包角，每面合板包覆相鄰面合板之一端（每面寬 = 柱邊 + 板厚），四面配置相同
     const faces = isCol
       ? [
-        { key: 'X', label: 'X 向面', width: p.B + 2 * p.tPly, count: 2 },
-        { key: 'Y', label: 'Y 向面', width: p.D, count: 2 },
+        { key: 'X', label: 'X 向面', width: p.B + p.tPly, count: 2 },
+        { key: 'Y', label: 'Y 向面', width: p.D + p.tPly, count: 2 },
       ]
       : [{ key: 'W', label: '牆面', width: p.B, count: 2 }];
 
@@ -280,7 +340,7 @@
       // 次墊條：面板兩側邊緣（中心距邊 25 mm）、所有垂直接縫處必設
       const half = 25;
       const req = [half, f.width - half, ...f.grid.jointX];
-      const d = distribute(req, p.s1max);
+      const d = distribute(req, p.s1max, 60, f.grid.jointX);
       f.secX = d.positions;
       f.s1 = d.maxGap;
       s1act = Math.max(s1act, d.maxGap);
@@ -327,7 +387,7 @@
       ? Math.max(p.B, p.D) + 2 * (assembly + p.dPri) + 2 * 150
       : p.D + 2 * (assembly + p.dPri) + 2 * 150;
 
-    const ply = sheetsForPieces(plyPieces, p.sheet);
+    const ply = packPlywood(plyPieces, p.sheet);
     const secLines = faces.reduce((n, f) => n + f.secX.length * f.count, 0);
     const levels = priZ.length;
 
@@ -352,7 +412,7 @@
     };
   }
 
-  const api = { distribute, priLevels, combineLengths, lapLengths, planSecondary, plywoodGrid, sheetsForPieces, computeLayout };
+  const api = { packPlywood, distribute, priLevels, combineLengths, lapLengths, planSecondary, plywoodGrid, sheetsForPieces, computeLayout };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FormworkLayout = api;
 })(typeof self !== 'undefined' ? self : this);

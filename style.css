@@ -88,6 +88,7 @@ table { width: 100%; border-collapse: collapse; }
   padding: .1rem .45rem; border-radius: 4px; opacity: .85; pointer-events: none; }
 .zactive .zhint { color: var(--accent); }
 .drawing .sec.alt { fill: #60a5fa; stroke: #2563eb; }
+.drawing .pjoint { stroke: #c1121f; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
 .drawing .timber { fill: #a16207; fill-opacity: .8; stroke: #713f12; stroke-dasharray: 4 2; vector-effect: non-scaling-stroke; }
 .ztools { display: flex; gap: .3rem; }
 .zbtn { width: 2rem; height: 2rem; border: 1px solid var(--border); background: var(--card); color: var(--fg);

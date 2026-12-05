@@ -249,3 +249,17 @@ const r2 = D.designFormwork({
 });
 near(r2.members[0].deltaAllow, 3); near(r2.members[1].deltaAllow, 2.5); near(r2.members[2].deltaAllow, 1200 / 360);
 console.log('Layout tests passed');
+
+// 柱風車式包角：四面配置相同，接縫處必有次墊條
+{
+  const lc = LY.computeLayout({ element: 'column', B: 1300, D: 1300, H: 8300, sheet: M.PLYWOOD_SIZES[0], orient: 'vertical',
+    tPly: 18, dSec: 135, dPri: 200, wPri: 160, s1max: 320, s2max: 1500, aMax: 760, secLengths: M.TOPBEAM_LENGTHS, priLengths: M.BASEBEAM_LENGTHS });
+  assert.deepStrictEqual(lc.faces[0].secX, lc.faces[1].secX);
+  lc.faces.forEach((f) => f.grid.jointX.forEach((x) => assert.ok(f.secX.some((s) => Math.abs(s - x) < 1e-6))));
+  // 合板：整片 12 + 裁切 3（1220×980 每張 2 片；98 寬條共用）
+  assert.strictEqual(lc.quantities.plywood.full, 12);
+  assert.strictEqual(lc.quantities.plywood.sheets, 15);
+  const pk = LY.packPlywood([[1220, 980], [1220, 980]], { w: 1220, l: 2440 });
+  assert.strictEqual(pk.sheets, 1);
+  console.log('Packing tests passed');
+}

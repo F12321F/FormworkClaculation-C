@@ -325,7 +325,12 @@
     const items = [];
     const ply = L.quantities.plywood;
     const pieceTxt = ply.list.map((g) => `${Math.round(g.w)}×${Math.round(g.h)} × ${g.n}`).join('、');
-    items.push({ key: `ply-${size.key}-${t}`, name: `${thkName} t=${t} mm`, spec: `${size.w}×${size.l}`, qty: ply.sheets, unit: '片', note: `裁切片：${pieceTxt}` });
+    const cutTxt = ply.layouts.map((parts, i) => {
+      const cnt = {}; parts.forEach((k) => { cnt[k] = (cnt[k] || 0) + 1; });
+      return `第 ${i + 1} 張裁 ${Object.entries(cnt).map(([k, n]) => `${k}×${n}`).join('＋')}`;
+    }).join('；');
+    items.push({ key: `ply-${size.key}-${t}`, name: `${thkName} t=${t} mm`, spec: `${size.w}×${size.l}`, qty: ply.sheets, unit: '片',
+      note: `整片 ${ply.full} 片＋裁切用 ${ply.cut} 片。所需板片：${pieceTxt}${ply.cut ? `。裁切：${cutTxt}` : ''}` });
     Object.entries(L.quantities.secondary).forEach(([l, n]) => {
       const kg = secondary.kg ? `約 ${fmt(secondary.kg * l / 1000 * n, 0)} kg` : '';
       items.push({ key: `sec-${$('secType').value}-${l}`, name: `次墊條 ${shortName(secondary)}`, spec: secondary.lengths ? `TB${l}` : `L = ${l} mm`, qty: n, unit: '支', note: kg });
@@ -355,6 +360,7 @@
       f0.grid.jointZ.length ? `水平接縫位於距底 ${f0.grid.jointZ.map(Math.round).join('、')} mm，與次墊條正交，由各支次墊條支承。` : '',
       L.sec.laps.length ? `次墊條長 ${secPieces}（由下而上）。上頂樑不可對接，採並排搭接（上段往面板中央側錯開 50 mm，不在同一垂直線）：搭接段 ${L.sec.laps.map((l) => `${Math.round(l.z0)}～${Math.round(l.z1)}（${Math.round(l.len)} mm）`).join('、')}，每段內有 2 排蜂巢鋼整寬壓住（距底 ${L.secJointZ.map(Math.round).join('、')} mm）。` : '',
       L.sec.laps.length ? '夾板垂直接縫處之上頂樑錯開段，接縫未落在上頂樑上，以角木補強（by site，不計入數量）。' : '',
+      c.isWall ? '' : '柱模合板採風車式包角：每面合板包覆相鄰面一端（面寬 = 柱邊 + 板厚），四面合板、上頂樑配置相同。',
       c.isWall ? '' : `柱箍：X、Y 向主墊條上下錯開 ${primary.width} mm 配置，繫桿於鄰面次墊條外側通過。`,
       L.splices > 0 ? `主墊條長 ${priPieces}，每支續接 ${L.splicesPerBeam} 處，以 ${M.BASEBEAM_SPLICE.bolts} 組 ${M.BASEBEAM_SPLICE.spec} 螺栓鎖固端板。` : '',
       `主墊條共 ${L.levels} 層（距底 ${L.priZ.map(Math.round).join('、')} mm）。`,
