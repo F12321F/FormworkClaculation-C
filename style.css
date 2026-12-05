@@ -152,12 +152,7 @@ svg text { fill: var(--fg); font-family: system-ui, "Noto Sans TC", "Microsoft J
 .sum-qty b { font-size: 1.3rem; color: var(--accent); }
 .sum-qty small { display: block; color: var(--muted); font-size: .75rem; }
 .sum-spacing { font-size: .8rem; color: var(--muted); text-align: center; margin-top: .4rem; }
-.sum-total { text-align: center; margin-top: .3rem; font-size: .95rem; }
-.sum-total b { color: var(--accent); }
 input.txt { width: 9.5rem; padding: .3rem .45rem; font-size: .95rem; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--fg); }
-input.price { width: 6.5rem; text-align: right; }
-#bom tr.total td { font-weight: 700; border-top: 2px solid var(--border); text-align: right; }
-#bom td.sub { text-align: right; font-variant-numeric: tabular-nums; }
 .inline-hint { font-weight: 400; display: inline; }
 
 /* ---------- 表格 ---------- */
@@ -167,7 +162,6 @@ input.price { width: 6.5rem; text-align: right; }
 .dtable td { text-align: center; padding: .3rem; border-bottom: 1px solid var(--border); }
 .dtable td:first-child, .dtable td:nth-child(2) { text-align: left; min-width: 6.5rem; }
 #bom td:last-child { text-align: left; color: var(--muted); }
-#bom tr.total td:first-child { text-align: right; }
 .ftable th { text-align: left; padding: .3rem .2rem; border-bottom: 2px solid var(--border); font-size: .9rem; }
 .ftable td { padding: .3rem .2rem; border-bottom: 1px solid var(--border); font-size: .9rem; }
 .ftable tr.active td { background: var(--accent-soft); }
@@ -192,8 +186,6 @@ code { font-size: .9em; }
   .primary-btn, .ztools, .hint:not(#plyAllow):not(#priHint) { display: none !important; }
   .print-only { display: block; color: #222; font-size: 9pt; text-align: right; }
   .actions { text-align: right; }
-  input.price { border: 0; background: none; width: 5rem; }
-  input.price:placeholder-shown { color: transparent; }
   .inline-hint { display: none !important; }
   .input-grid { display: none; }
   .print-block { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2mm 4mm; }

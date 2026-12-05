@@ -339,15 +339,11 @@
     const tieLenR = Math.ceil(L.tieLen / 50) * 50;
     items.push({ key: `tie-${$('tieType').value}`, name: o.tieOpt ? `繫桿 實固${o.tieOpt.label}` : '繫桿（含螺帽、墊板）', spec: `長約 ${tieLenR} mm`, qty: L.quantities.ties, unit: '支', note: `${L.levels} 層 × ${L.tiesPerLevel} 支` });
 
-    const prices = loadPrices();
     $('bom').innerHTML = `<thead><tr><th>材料</th><th>規格</th><th>每座數量</th><th>總數量<br>（× ${nQty} 座）</th>
-      <th>單價（元）</th><th>複價（元）</th><th>備註</th></tr></thead><tbody>${
-      items.map((it) => `<tr data-key="${it.key}" data-qty="${it.qty * nQty}">
+      <th>備註</th></tr></thead><tbody>${
+      items.map((it) => `<tr>
         <td>${it.name}</td><td>${it.spec}</td><td>${it.qty} ${it.unit}</td><td><b>${it.qty * nQty}</b> ${it.unit}</td>
-        <td><input type="number" class="price" min="0" step="any" value="${prices[it.key] ?? ''}" placeholder="—" /></td>
-        <td class="sub">—</td><td>${it.note}</td></tr>`).join('')}
-      <tr class="total"><td colspan="5">合計（未稅，僅含上列材料）</td><td id="bomTotal">—</td><td></td></tr></tbody>`;
-    const total = recalcPrices();
+        <td>${it.note}</td></tr>`).join('')}</tbody>`;
 
     const f0 = L.faces[0];
     const notes = [
@@ -360,36 +356,10 @@
       '數量為估算值，未計損耗、轉用及牆端模。',
     ].filter(Boolean);
     $('layoutNotes').innerHTML = notes.map((n) => `<li>${n}</li>`).join('');
-    return { items, nQty, total };
+    return { items, nQty };
   }
-  // ------------------------------------------------------------ 估價
-  function loadPrices() {
-    try { return JSON.parse(localStorage.getItem('fw-prices') || '{}'); } catch (e) { return {}; }
-  }
-  function savePrice(key, v) {
-    const p = loadPrices();
-    if (v === '' || !Number.isFinite(parseFloat(v))) delete p[key]; else p[key] = parseFloat(v);
-    try { localStorage.setItem('fw-prices', JSON.stringify(p)); } catch (e) { /* 無法儲存時忽略 */ }
-  }
-  const money = (v) => Math.round(v).toLocaleString('zh-TW');
-  function recalcPrices() {
-    let total = 0, any = false;
-    document.querySelectorAll('#bom tr[data-key]').forEach((tr) => {
-      const v = parseFloat(tr.querySelector('.price').value);
-      const sub = tr.querySelector('.sub');
-      if (Number.isFinite(v)) { const x = v * parseFloat(tr.dataset.qty); total += x; any = true; sub.textContent = money(x); }
-      else sub.textContent = '—';
-    });
-    $('bomTotal').textContent = any ? money(total) : '—';
-    const st = $('sumTotal');
-    if (st) st.textContent = any ? `${money(total)} 元` : '未輸入單價';
-    return any ? total : null;
-  }
-  $('bom').addEventListener('input', (e) => {
-    if (!e.target.classList.contains('price')) return;
-    savePrice(e.target.closest('tr').dataset.key, e.target.value);
-    recalcPrices();
-  });
+  // 清除舊版存於瀏覽器之單價資料
+  try { localStorage.removeItem('fw-prices'); } catch (e) { /* 忽略 */ }
 
   // ------------------------------------------------------------ 摘要
   function renderSummary(chk, bom, L) {
@@ -403,8 +373,7 @@
         <div><b>${q('pri')}</b> 支<small>主墊條</small></div>
         <div><b>${q('tie')}</b> 支<small>繫桿</small></div>
       </div>
-      <div class="sum-spacing">次墊條 ≤ ${Math.round(L.s1act)} mm・主墊條 ≤ ${Math.round(L.s2act)} mm（${L.levels} 層）・繫桿間距 ${Math.round(L.s3act)} mm${bom.nQty > 1 ? `・共 ${bom.nQty} 座` : ''}</div>
-      <div class="sum-total">材料估價：<b id="sumTotal">${bom.total !== null ? `${money(bom.total)} 元` : '未輸入單價'}</b></div>`;
+      <div class="sum-spacing">次墊條 ≤ ${Math.round(L.s1act)} mm・主墊條 ≤ ${Math.round(L.s2act)} mm（${L.levels} 層）・繫桿間距 ${Math.round(L.s3act)} mm${bom.nQty > 1 ? `・共 ${bom.nQty} 座` : ''}</div>`;
   }
 
 
