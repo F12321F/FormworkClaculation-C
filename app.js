@@ -416,7 +416,11 @@
     let brace = null;
     let bType = $('braceType').value;
     if (!c.isWall && bType !== 'none') {
-      const ang = Math.min(70, Math.max(40, num('braceAng') || 60)) * Math.PI / 180;
+      const ang0 = Math.min(70, Math.max(40, num('braceAng') || 60)) * Math.PI / 180;
+      // 水平距：空白＝依夾角；有輸入＝固定水平距，斜撐長度、夾角隨上端高度自動配合（夾角限 30°～80°）
+      const dFix = num('braceD') > 0 ? num('braceD') : 0;
+      const geo = (h) => (dFix ? { d: dFix, len: Math.hypot(h, dFix), ang: Math.atan2(h, dFix) } : { d: h / Math.tan(ang0), len: h / Math.sin(ang0), ang: ang0 });
+      const angOk = (a) => a >= 30 * Math.PI / 180 - 1e-9 && a <= 80 * Math.PI / 180 + 1e-9;
       const nB = Math.max(2, Math.round(num('braceN') || 4));
       const ratio = Math.min(0.95, Math.max(0.3, (num('braceHt') || 67) / 100));
       const AD = M.BB_ADJUSTER, BBL = M.SUCOOT.BaseBeam.lengths;
@@ -425,7 +429,7 @@
       const zTarget = ratio * L.H;
       const pick = (ty) => {
         const [lo, hi] = range(ty);
-        const cand = L.priZ.map((z) => ({ z, h: dc.prePour + z - base })).filter((x) => x.h / Math.sin(ang) <= hi && x.h / Math.sin(ang) >= lo);
+        const cand = L.priZ.map((z) => ({ z, h: dc.prePour + z - base })).map((x) => ({ ...x, ...geo(x.h) })).filter((x) => x.len <= hi && x.len >= lo && angOk(x.ang));
         if (!cand.length) return null;
         const ok = cand.find((x) => x.z >= zTarget - 1);
         return { top: ok || cand[cand.length - 1], reach: !!ok };
@@ -437,7 +441,7 @@
       const typeName = bType === 'bb' ? '蜂巢鋼斜撐' : '可調斜撐桿';
       if (sel) {
         const top = sel.top;
-        const len = top.h / Math.sin(ang), d = top.h / Math.tan(ang);
+        const { len, d, ang } = top;
         brace = { type: bType, z: top.z, h: top.h, len, d, ang: Math.round(ang * 180 / Math.PI), n: nB };
         // 軸力：風壓 × 受風面寬 × 模板高，合力作用於模板中高，換算至斜撐上端水平力，再除以 cosθ（每方向 1 支受壓）
         const wind = Math.max(0, num('braceWind') || 0), Fy = num('braceFy') || 235;
@@ -447,7 +451,7 @@
         const Hb = Fh * arm / (top.h + base);
         const P = Hb / Math.cos(ang);
         let cap, label, info;
-        const head = `上端接第 ${lvl(top.z)} 層主墊條（距底 ${Math.round(top.z)}，模板高 ${fmt(top.z / L.H * 100, 0)}%），斜撐長 ${fmt(len / 1000, 2)} m、水平距 ${fmt(d / 1000, 2)} m → `;
+        const head = `上端接第 ${lvl(top.z)} 層主墊條（距底 ${Math.round(top.z)}，模板高 ${fmt(top.z / L.H * 100, 0)}%），斜撐長 ${fmt(len / 1000, 2)} m、水平距 ${fmt(d / 1000, 2)} m${dFix ? '（指定）' : ''}、夾角 ${Math.round(ang * 180 / Math.PI)}° → `;
         if (bType === 'bb') {
           // 蜂巢鋼 1～3 支（以 4 組 A325 續接），兩端調整器取接近行程中值
           const mid = AD.min + AD.max;
@@ -468,11 +472,12 @@
           label = `可調斜撐桿 ${brace.model.tube}`;
           info = `${head}可調斜撐桿 ${brace.model.tube}（${brace.model.min / 1000}～${brace.model.max / 1000} m）。`;
         }
-        if (!sel.reach) info += `<br>⚠ ${typeName}最長 ${fmt(maxL / 1000, 1)} m，撐不到模板高 ${fmt(ratio * 100, 0)}%（距底 ${Math.round(zTarget)}）${bType === 'adj' ? '，建議改用蜂巢鋼斜撐' : '，請加大夾角或降低高度比例'}。`;
+        if (!sel.reach) info += `<br>⚠ ${typeName}最長 ${fmt(maxL / 1000, 1)} m，撐不到模板高 ${fmt(ratio * 100, 0)}%（距底 ${Math.round(zTarget)}）${bType === 'adj' ? '，建議改用蜂巢鋼斜撐' : '，請調整夾角／水平距或降低高度比例'}。`;
+        if (ang > 75 * Math.PI / 180) info += `<br>⚠ 夾角 ${Math.round(ang * 180 / Math.PI)}° 偏陡，斜撐水平分力小、軸力放大，且底座承受較大上拔／下壓，建議水平距 ≥ 上端高度 × 0.27。`;
         $('braceInfo').innerHTML = info;
         brace.label = label;
         brace.check = { P, Pa: cap.Pa, ratio: cap.Pa > 0 ? P / cap.Pa : 0, cap, Fh, Hb, wind, bw, arm, Fy };
-      } else $('braceInfo').innerHTML = `無適用長度之主墊條層（${typeName}適用 ${fmt(minL / 1000, 2)}～${fmt(maxL / 1000, 2)} m），請調整夾角。`;
+      } else $('braceInfo').innerHTML = `無適用長度之主墊條層（${typeName}適用 ${fmt(minL / 1000, 2)}～${fmt(maxL / 1000, 2)} m），請調整夾角或水平距${dFix ? '（指定水平距時夾角限 30°～80°）' : ''}。`;
     } else $('braceInfo').innerHTML = '';
     dc.brace = brace;
     const ev = DR.elevation(L, { ...dc, title: c.isWall ? '牆模立面配置圖' : `柱模立面配置圖（X 向面，面寬 ${Math.round(L.faces[0].width)}）` });
