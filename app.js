@@ -197,7 +197,7 @@
     $('tieCapRow').hidden = !!tieOpt;
     const tieCap = tieOpt ? tieOpt.safeKN : num('tieCap');
     $('tieInfo').innerHTML = tieOpt
-      ? `安全荷重 ${tieOpt.safeKgf.toLocaleString()} kgf = ${fmt(tieOpt.safeKN, 1)} kN${tieOpt.byNut ? `（受 WN-95 螺帽控制，螺桿 ${tieOpt.rod.toLocaleString()} kgf）` : ''}。盤帽預設 ${M.PLATE_NUTS[0].code}（${tieOpt.thread}），盤帽與螺桿須同為珠牙或同為鋼筋牙。`
+      ? `安全荷重 ${tieOpt.safeKgf.toLocaleString()} kgf = ${fmt(tieOpt.safeKN, 1)} kN（螺桿 ${tieOpt.rod.toLocaleString()} kgf${tieOpt.plate ? `、盤帽 ${tieOpt.plate.code} ${tieOpt.thread} Ø${tieOpt.dia} ${tieOpt.plate.safe.toLocaleString()} kgf，取小值${tieOpt.byNut ? '，受盤帽控制' : ''}` : '；無對應盤帽資料，另洽'}）。盤帽與螺桿須同為珠牙或同為鋼筋牙。`
       : '';
     const tieShare = c.isWall || inside ? 1 : 0.5;
 
@@ -449,7 +449,8 @@
   }
 
   function renderLayout(L, o) {
-    const nutName = M.PLATE_NUTS[0].name;
+    const plate = o.tieOpt && o.tieOpt.plate;
+    const nutName = plate ? `盤帽 ${plate.code}` : '盤帽';
     const { c, secondary, primary, size, t } = o;
     const thkName = t === 18 ? '六分夾板' : t === 15 ? '五分夾板' : '夾板';
     const orientName = o.orient === 'vertical' ? '直放' : '橫放';
@@ -595,7 +596,7 @@
       items.push({ key: 'pvc', name: 'PVC 套管（螺桿穿柱）', spec: `長 ${Math.round(c.B * 1000)}／${Math.round(c.D * 1000)} mm`, qty: L.quantities.ties, unit: '支', note: '含錐形止水塞，by site 亦可' });
     }
     items.push({ key: `tie-${$('tieType').value}`, name: o.tieOpt ? `螺桿${o.tieOpt.code} ${o.tieOpt.thread} Ø${o.tieOpt.dia}` : '繫桿（含螺帽、墊板）', spec: `長約 ${tieLenR} mm`, qty: L.quantities.ties, unit: '支', note: L.wall ? `直立蜂巢鋼 ${L.tiesPerLevel} 支 × 每支 ${L.levels} 支` : `${L.levels} 層 × ${L.tiesPerLevel} 支` });
-    items.push({ key: `platenut-${o.tieOpt ? o.tieOpt.thread : ''}`, name: `${nutName}（墊板＋螺帽）`, spec: o.tieOpt ? `${o.tieOpt.thread} Ø${o.tieOpt.dia}（與螺桿${o.tieOpt.code}同牙型）` : '配繫桿', qty: L.quantities.ties * 2, unit: '個', note: `每支螺桿兩端各 1${L.wall ? '，壓於蜂巢鋼 50 mm 縫外側' : ''}` });
+    items.push({ key: `platenut-${o.tieOpt ? o.tieOpt.thread : ''}`, name: `${nutName}（墊板＋螺帽）`, spec: o.tieOpt ? `${o.tieOpt.thread} Ø${o.tieOpt.dia}（與螺桿${o.tieOpt.code}同牙型）${plate ? `，底板 ${plate.base}` : ''}` : '配繫桿', qty: L.quantities.ties * 2, unit: '個', note: `每支螺桿兩端各 1${plate ? `，安全荷重 ${plate.safe.toLocaleString()} kgf` : '，規格另洽'}${L.wall ? '，壓於蜂巢鋼 50 mm 縫外側' : ''}` });
 
     $('bom').innerHTML = `<thead><tr><th>材料</th><th>規格</th><th>每座數量</th><th>總數量<br>（× ${nQty} 座）</th>
       <th>備註</th></tr></thead><tbody>${

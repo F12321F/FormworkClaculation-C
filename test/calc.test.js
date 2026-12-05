@@ -312,3 +312,12 @@ console.log('Layout tests passed');
   L.pinZ.forEach((z) => L.priObst.forEach((o) => assert.ok(Math.abs(o.z - z) >= 20)));
   console.log('BaseBeam stiffener tests passed');
 }
+
+// 盤帽 WN-92P 對應螺桿牙型；容許 = min(螺桿, 盤帽)
+{
+  const M2 = require('../materials.js');
+  const t17 = M2.TIE_RODS.find((x) => x.key === 'TR17');
+  assert.strictEqual(t17.plate.code, 'WN-92P'); assert.strictEqual(t17.plate.thread, '鋼筋牙'); assert.strictEqual(t17.safeKgf, 7200);
+  assert.strictEqual(M2.TIE_RODS.find((x) => x.key === 'BS21').plate.safe, 12350);
+  console.log('Plate nut tests passed');
+}
