@@ -104,14 +104,15 @@
         </fieldset>
 
         <fieldset id="braceSet">
-          <legend>柱角斜撐</legend>
+          <legend id="braceLegend">柱角斜撐</legend>
           <label>斜撐<select id="braceType">
             <option value="auto" selected>依高度自動（可調斜撐桿撐不到時改蜂巢鋼斜撐）</option>
             <option value="none">不設</option>
             <option value="adj">可調斜撐桿</option>
             <option value="bb">蜂巢鋼斜撐（兩端蜂巢鋼調整器）</option>
           </select></label>
-          <label>每柱支數<input type="number" id="braceN" value="4" step="1" min="2" max="8" /></label>
+          <label id="braceNRow">每柱支數<input type="number" id="braceN" value="4" step="1" min="2" max="8" /></label>
+          <label id="braceSpRow" hidden>牆斜撐間距 (mm，單側)<input type="number" id="braceSp" value="2400" step="100" min="600" /></label>
           <label>斜撐上端高度 ≥ 模板高 (%)<input type="number" id="braceHt" value="67" step="5" min="30" max="95" /></label>
           <label>斜撐與地面夾角 (°)<input type="number" id="braceAng" value="60" step="5" min="40" max="70" /></label>
           <label>斜撐水平距 (mm，空白＝依夾角)<input type="number" id="braceD" value="" step="100" min="0" placeholder="依夾角" /></label>

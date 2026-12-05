@@ -179,7 +179,11 @@
 
     // 柱角斜撐（Y 向面之斜撐，於 X 向立面呈斜線；繪於右側）
     let braceR = 0;
-    if (c.brace) {
+    if (c.brace && c.brace.wall) {
+      // 牆：斜撐垂直牆面，立面僅示上端接點（直立蜂巢鋼）
+      c.brace.x.forEach((x) => { s += `<circle cx="${x}" cy="${Y(c.brace.z)}" r="70" class="braceseat"/>`; });
+      s += T(c.brace.x[0] + 120, Y(c.brace.z) - fs * 0.6, `斜撐上端（單側 ×${c.brace.n}，距底 ${Math.round(c.brace.z)}）`, { size: fs * 0.8, cls: 'bracet', anchor: 'start' });
+    } else if (c.brace) {
       const bxA = W + c.dSec + c.dPri; // 上端：Y 向主墊條外側
       const zA = c.brace.z + c.wPri;
       const xB = bxA + c.brace.d, yB = Y(-c.prePour + 100);
@@ -378,6 +382,16 @@
       const yy = tw / 2 + t + ds + dp + 120;
       s += Ln(x0 + x, -yy, x0 + x, yy, 'rod');
     });
+    let bExt = 0;
+    if (c.brace) {
+      const yA = tw / 2 + t + ds + dp, ext = Math.min(c.brace.d, 2500);
+      c.brace.x.filter((x) => x <= show).forEach((x) => {
+        s += Ln(x0 + x, yA, x0 + x, yA + ext, 'brace', 'stroke-dasharray="12 6"');
+        s += R(x0 + x - 100, yA + ext - 80, 200, 161, 'bracebase');
+      });
+      s += T(x0 + c.brace.x[0] + 150, yA + ext * 0.5, `${c.brace.label}（單側 ×${c.brace.n}，水平距 ${Math.round(c.brace.d)}${c.brace.d > 2500 ? '，示意縮短' : ''}）`, { size: fs * 0.75, cls: 'bracet', anchor: 'start' });
+      bExt = ext + 200;
+    }
     s += T(x0 + show + fs, 0, '≈', { size: fs * 2 });
     const top = -(tw / 2 + t + ds + dp + 120);
     const tx = [0, ...L.tieX.filter((x) => x <= show)];
@@ -390,9 +404,9 @@
       { x: x0 + 200, y: -tw / 2 - t / 2, lines: c.names.ply },
       { x: x0 + L.tieX[0], y: tw / 2 + t + ds + dp + 60, lines: c.names.tie, size: fs * 0.9 },
     ].map((it, i) => ({ ...it, ty: top + i * fs * 3 })), lx, fs);
-    s += T(0, -top + fs * 4, c.title + `（顯示 ${show} mm 段）`, { size: fs * 1.2, cls: 'title' });
+    s += T(0, -top + fs * 4 + bExt, c.title + `（顯示 ${show} mm 段）`, { size: fs * 1.2, cls: 'title' });
     const minX = lx - fs * 25, maxX = x0 + show + fs * 3;
-    return { svg: s, vb: [minX, top - fs * 4, maxX - minX, -2 * top + fs * 10] };
+    return { svg: s, vb: [minX, top - fs * 4, maxX - minX, -2 * top + fs * 10 + bExt] };
   }
 
   root.FormworkDraw = { pressureChart, elevation, plan };

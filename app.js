@@ -120,7 +120,8 @@
     $('widthLabel').textContent = isWall ? '牆長 L (m)' : '柱寬 B (m)';
     $('depthLabel').textContent = isWall ? '牆厚 t (m)' : '柱深 D (m)';
     $('tieModeRow').hidden = isWall;
-    $('braceSet').hidden = isWall;
+    $('braceLegend').textContent = isWall ? '牆模斜撐' : '柱角斜撐';
+    $('braceNRow').hidden = isWall; $('braceSpRow').hidden = !isWall;
     $('s3Row').hidden = !(isWall || $('tieMode').value === 'inside');
     const mode = document.querySelector('input[name=rateMode]:checked').value;
     $('rateDirect').hidden = mode !== 'direct';
@@ -412,16 +413,22 @@
       isWall: c.isWall, B: c.B * 1000, D: c.D * 1000, prePour: Math.round(c.pre * 1000), Htotal: c.Htot * 1000,
       tPly: t, dSec: secondary.depth, dPri: primary.depth, wPri: primary.width, names,
     };
-    // 柱角斜撐：上端接「距底 ≥ 模板高 × 比例」之最低一層主墊條；撐不到則取可達之最高層並提示
+    // 斜撐：上端接「距底 ≥ 模板高 × 比例」之最低一層主墊條；撐不到則取可達之最高層並提示
+    // 柱：接各層水平主墊條（經 90° 斜撐座）；牆：主墊條為直立蜂巢鋼，斜撐（調整器）以插銷直接接蜂巢鋼，上端高度不受層位限制（以 100 mm 計）
     let brace = null;
     let bType = $('braceType').value;
-    if (!c.isWall && bType !== 'none') {
+    if (bType !== 'none') {
       const ang0 = Math.min(70, Math.max(40, num('braceAng') || 60)) * Math.PI / 180;
       // 水平距：空白＝依夾角；有輸入＝固定水平距，斜撐長度、夾角隨上端高度自動配合（夾角限 30°～80°）
       const dFix = num('braceD') > 0 ? num('braceD') : 0;
       const geo = (h) => (dFix ? { d: dFix, len: Math.hypot(h, dFix), ang: Math.atan2(h, dFix) } : { d: h / Math.tan(ang0), len: h / Math.sin(ang0), ang: ang0 });
       const angOk = (a) => a >= 30 * Math.PI / 180 - 1e-9 && a <= 80 * Math.PI / 180 + 1e-9;
-      const nB = Math.max(2, Math.round(num('braceN') || 4));
+      let nB = Math.max(2, Math.round(num('braceN') || 4)), braceX = null;
+      if (c.isWall) {
+        const e = Math.min(500, c.B * 250); // 距牆端 500
+        braceX = LY.distribute([e, c.B * 1000 - e], Math.max(600, num('braceSp') || 2400), 1).positions;
+        nB = braceX.length;
+      }
       const ratio = Math.min(0.95, Math.max(0.3, (num('braceHt') || 67) / 100));
       const AD = M.BB_ADJUSTER, BBL = M.SUCOOT.BaseBeam.lengths;
       const range = (ty) => (ty === 'bb' ? [BBL[0] + 2 * AD.min, 3 * BBL[BBL.length - 1] + 2 * AD.max] : [M.BRACES[0].min, M.BRACES[M.BRACES.length - 1].max]);
@@ -429,7 +436,8 @@
       const zTarget = ratio * L.H;
       const pick = (ty) => {
         const [lo, hi] = range(ty);
-        const cand = L.priZ.map((z) => ({ z, h: dc.prePour + z - base })).map((x) => ({ ...x, ...geo(x.h) })).filter((x) => x.len <= hi && x.len >= lo && angOk(x.ang));
+        const zs = c.isWall ? Array.from({ length: Math.floor((L.H - 150) / 100) - 2 }, (_, i) => (i + 3) * 100) : L.priZ;
+        const cand = zs.map((z) => ({ z, h: dc.prePour + z - base })).map((x) => ({ ...x, ...geo(x.h) })).filter((x) => x.len <= hi && x.len >= lo && angOk(x.ang));
         if (!cand.length) return null;
         const ok = cand.find((x) => x.z >= zTarget - 1);
         return { top: ok || cand[cand.length - 1], reach: !!ok };
@@ -438,20 +446,21 @@
       if (bType === 'auto') { sel = pick('adj'); bType = sel && sel.reach ? 'adj' : 'bb'; if (bType === 'bb') sel = pick('bb'); } else sel = pick(bType);
       const [minL, maxL] = range(bType);
       const lvl = (z) => L.priZ.indexOf(z) + 1;
+      const where0 = (z) => (c.isWall ? `上端接直立蜂巢鋼主墊條距底 ${Math.round(z)}` : `上端接第 ${lvl(z)} 層主墊條（距底 ${Math.round(z)}`);
       const typeName = bType === 'bb' ? '蜂巢鋼斜撐' : '可調斜撐桿';
       if (sel) {
         const top = sel.top;
         const { len, d, ang } = top;
-        brace = { type: bType, z: top.z, h: top.h, len, d, ang: Math.round(ang * 180 / Math.PI), n: nB };
+        brace = { type: bType, z: top.z, h: top.h, len, d, ang: Math.round(ang * 180 / Math.PI), n: nB, wall: c.isWall, x: braceX };
         // 軸力：風壓 × 受風面寬 × 模板高，合力作用於模板中高，換算至斜撐上端水平力，再除以 cosθ（每方向 1 支受壓）
         const wind = Math.max(0, num('braceWind') || 0), Fy = num('braceFy') || 235;
-        const bw = Math.max(c.B, c.D) * 1000 + 2 * t;
+        const bw = c.isWall ? (c.B * 1000) / nB : Math.max(c.B, c.D) * 1000 + 2 * t; // 牆：每支斜撐負擔牆長
         const Fh = wind * bw * L.H / 1e6; // kN
         const arm = dc.prePour + L.H / 2;
         const Hb = Fh * arm / (top.h + base);
         const P = Hb / Math.cos(ang);
         let cap, label, info;
-        const head = `上端接第 ${lvl(top.z)} 層主墊條（距底 ${Math.round(top.z)}，模板高 ${fmt(top.z / L.H * 100, 0)}%），斜撐長 ${fmt(len / 1000, 2)} m、水平距 ${fmt(d / 1000, 2)} m${dFix ? '（指定）' : ''}、夾角 ${Math.round(ang * 180 / Math.PI)}° → `;
+        const head = `${c.isWall ? `單側 ${nB} 支（間距 ≤ ${Math.round(num('braceSp') || 2400)}），` : ''}${where0(top.z)}${c.isWall ? '（' : '，'}模板高 ${fmt(top.z / L.H * 100, 0)}%），斜撐長 ${fmt(len / 1000, 2)} m、水平距 ${fmt(d / 1000, 2)} m${dFix ? '（指定）' : ''}、夾角 ${Math.round(ang * 180 / Math.PI)}° → `;
         if (bType === 'bb') {
           // 蜂巢鋼 1～3 支（以 4 組 A325 續接），兩端調整器取接近行程中值
           const mid = AD.min + AD.max;
@@ -512,7 +521,8 @@
     }
     const tieLenR = Math.ceil(L.tieLen / 50) * 50;
     if (brace) {
-      const P = M.BRACE_PARTS, n = brace.n, where = `上端接第 ${L.priZ.indexOf(brace.z) + 1} 層主墊條`;
+      const P = M.BRACE_PARTS, n = brace.n, where = brace.wall ? `上端距底 ${Math.round(brace.z)} 直接接直立蜂巢鋼` : `上端接第 ${L.priZ.indexOf(brace.z) + 1} 層主墊條`;
+      const topPins = brace.wall ? 1 : P.topPins;
       if (brace.type === 'bb') {
         const AD = M.BB_ADJUSTER;
         const cnt = {}; brace.bbPieces.forEach((l) => { cnt[l] = (cnt[l] || 0) + 1; });
@@ -524,9 +534,9 @@
       } else {
         items.push({ key: 'brace', name: '可調斜撐桿', spec: `${brace.model.tube}，適用 ${brace.model.min / 1000}～${brace.model.max / 1000} m`, qty: n, unit: '支', note: `長約 ${fmt(brace.len / 1000, 2)} m、夾角 ${brace.ang}°，${where}` });
       }
-      items.push({ key: 'braceSeat', name: P.topSeat, spec: '扁方管 80×40 + 二片鐵間距 50', qty: n, unit: '組', note: '斜撐上端' });
+      if (!brace.wall) items.push({ key: 'braceSeat', name: P.topSeat, spec: '扁方管 80×40 + 二片鐵間距 50', qty: n, unit: '組', note: '斜撐上端' });
       items.push({ key: 'braceBase', name: '斜撐底座', spec: '200×161×10t 熱浸鍍鋅', qty: n, unit: '組', note: '斜撐下端，膨脹螺絲（Ø18 孔）by site' });
-      items.push({ key: 'bracePin', name: P.pin, spec: '六角插銷', qty: n * (P.topPins + P.basePins), unit: '組', note: `上端 ${P.topPins}＋下端 ${P.basePins}／支` });
+      items.push({ key: 'bracePin', name: P.pin, spec: '六角插銷', qty: n * (topPins + P.basePins), unit: '組', note: `上端 ${topPins}＋下端 ${P.basePins}／支${brace.wall ? '（牆模免 90° 斜撐座，上端直接插銷接蜂巢鋼）' : ''}` });
     }
     if (L.tieMode === 'inside') {
       items.push({ key: 'pvc', name: 'PVC 套管（螺桿穿柱）', spec: `長 ${Math.round(c.B * 1000)}／${Math.round(c.D * 1000)} mm`, qty: L.quantities.ties, unit: '支', note: '含錐形止水塞，by site 亦可' });
