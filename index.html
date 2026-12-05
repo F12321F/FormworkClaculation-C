@@ -106,11 +106,13 @@
         <fieldset id="braceSet">
           <legend>柱角斜撐</legend>
           <label>斜撐<select id="braceType">
+            <option value="auto" selected>依高度自動（可調斜撐桿撐不到時改蜂巢鋼斜撐）</option>
             <option value="none">不設</option>
-            <option value="adj" selected>可調斜撐桿</option>
+            <option value="adj">可調斜撐桿</option>
             <option value="bb">蜂巢鋼斜撐（兩端蜂巢鋼調整器）</option>
           </select></label>
           <label>每柱支數<input type="number" id="braceN" value="4" step="1" min="2" max="8" /></label>
+          <label>斜撐上端高度 ≥ 模板高 (%)<input type="number" id="braceHt" value="67" step="5" min="30" max="95" /></label>
           <label>斜撐與地面夾角 (°)<input type="number" id="braceAng" value="60" step="5" min="40" max="70" /></label>
           <label>設計風壓 (kPa)<input type="number" id="braceWind" value="0.75" step="0.05" min="0" /></label>
           <label>斜撐鋼管／調整器 F<sub>y</sub> (MPa)<input type="number" id="braceFy" value="235" step="5" min="0" /></label>
