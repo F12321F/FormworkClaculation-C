@@ -24,7 +24,7 @@
   const worst = (list) => list.reduce((a, b) => (RANK[b] > RANK[a] ? b : a), 'ok');
   const TAG = { ok: '<span class="st ok">OK</span>', warn: '<span class="st warn">⚠ 警示</span>', ng: '<span class="st ng">NG</span>' };
   const OVERALL = { ok: '全部 OK', warn: '⚠ 有項目接近上限', ng: '有項目 NG' };
-  const deflTxt = (m) => [m.defl.abs > 0 ? `≤ ${m.defl.abs} mm` : '', m.defl.ratio > 0 ? `L/${m.defl.ratio}` : ''].filter(Boolean).join('、');
+  const deflTxt = (m) => [m.defl.abs > 0 ? `≤ ${m.defl.abs} mm` : '', m.defl.ratio > 0 ? (m.defl.cant ? `2a/${m.defl.base}` : `L/${m.defl.ratio}`) : ''].filter(Boolean).join('、');
 
   // ------------------------------------------------------------ 初始化
   const fill = (sel, items) => {
@@ -198,10 +198,12 @@
     s1max = Math.max(50, s1max || 0);
     if ($('s1auto').checked) $('s1').value = s1max;
 
+    // 次墊條端部容許懸臂（以警示門檻控制）
+    const aMax = Math.max(100, floor10(D.maxSpan(secondary, (q * s1max) / target, D.SUPPORT.cantilever, D.cantDefl(deflSteel))));
     const base = {
       element: c.element, B: c.B * 1000, D: c.D * 1000, H: Math.round(c.h * 1000),
       sheet: size, orient, tPly: t, dSec: secondary.depth, dPri: primary.depth, wPri: primary.width,
-      s1max, s3max: num('s3') || 1200,
+      s1max, s3max: num('s3') || 1200, aMax,
       secLengths: secondary.lengths || null, priLengths: primary.lengths || null,
     };
     // 第一次配置：取得實際次墊條間距、主墊條跨距與續接
@@ -221,15 +223,20 @@
       $('s2').value = s2max;
     } else s2max = num('s2');
     s2max = Math.max(100, s2max || 0);
-    $('priHint').innerHTML = lim.length
+    $('priHint').innerHTML = (lim.length
       ? `自動間距由${lim.reduce((m, x) => (x[1] < m[1] ? x : m))[0]}控制（${lim.map((x) => `${x[0]} ${Math.floor(x[1])}`).join('、')} mm）。`
-      : '';
+      : '') + `間距上限 ${s2max} mm，實際依配置等分；次墊條端部容許懸臂 ${aMax} mm（檢核反算）。`;
 
+    // 端層主墊條負擔寬度 = 懸臂 + 半跨，不得超過主墊條／繫桿可負擔寬度
+    const triCap = Math.min((D.maxLoad(primary, L1.s3act, coefPri, deflSteel) * target) / q,
+      tieCap > 0 ? (target * tieCap * 1000) / (tieShare * q * L1.s3act) : Infinity);
+    base.aMax = Math.max(100, Math.min(aMax, floor10(triCap - s2max / 2)));
     const L = LY.computeLayout({ ...base, s2max });
+    if (base.aMax < aMax) $('priHint').innerHTML += `端部懸臂另受端層主墊條負擔寬度限制，取 ${base.aMax} mm。`;
 
     const res = D.designFormwork({
       pressure: r.pmax * c.factor, plywood, secondary, primary,
-      s1: L.s1act, s2: L.s2act, s3: L.s3act,
+      s1: L.s1act, s2: L.s2act, s3: L.s3act, cantilever: Math.max(L.bottomGap, L.topGap), trib2: L.tribMax,
       support: $('support').value, deflPly, deflSteel,
       tieCapacity: tieCap > 0 ? tieCap : 0,
       primarySupport: c.isWall ? undefined : 'simple', tieShare,
@@ -239,7 +246,7 @@
       return;
     }
     $('designErrors').hidden = true;
-    const chk = renderChecks(res, { plywood, secondary, primary, L, c, size, pd: r.pmax * c.factor, q, tieOpt, warn: target });
+    const chk = renderChecks(res, { plywood, secondary, primary, L, c, size, pd: r.pmax * c.factor, q, tieOpt, warn: target, deflSteelRatio: deflSteel.ratio });
     const bom = renderLayout(L, { plywood, secondary, primary, c, size, t, orient, tieOpt });
     renderSummary(chk, bom, L);
   }
@@ -278,13 +285,7 @@
     if (t.capacity && !t.ok) notes.push('繫桿拉力超過容許值，請縮小主墊條間距或繫桿間距，或改用較高容量之繫桿。');
     if (!o.c.isWall) notes.push('柱模：主墊條（柱箍）為兩端繫桿支承之單跨，以簡支梁檢核，每支繫桿承受柱箍載重之一半。');
     if (o.primary.joint) notes.push('蜂巢鋼有續接，採繫接點容許彎矩 13.0 kN·m、容許剪力 90 kN 檢核（4 組 5/8" A325 螺栓）。');
-    // 次墊條端部懸臂
-    const wSec = o.q * o.L.s1act;
-    const aMax = Math.max(o.L.bottomGap, o.L.topGap + (o.L.sec.total - o.L.H));
-    const Mc = (wSec * aMax * aMax) / 2;
-    const McA = o.secondary.Mallow || o.secondary.Fb * o.secondary.Z;
-    notes.push(`次墊條端部懸臂：底部 ${Math.round(o.L.bottomGap)} mm、頂部 ${Math.round(o.L.topGap)} mm（另伸出 ${o.L.sec.total - o.L.H} mm）；
-      最大 M = w·a²/2 = ${fmt(Mc / 1e6, 2)} kN·m（${fmt((Mc / McA) * 100, 0)}% 容許彎矩）${Mc <= McA ? '' : '，<span class="ng">不足</span>'}。`);
+    notes.push(`次墊條端部懸臂：底部 ${Math.round(o.L.bottomGap)} mm、頂部 ${Math.round(o.L.topGap)} mm${o.L.sec.total > o.L.H ? `（上頂樑另伸出模板頂 ${o.L.sec.total - o.L.H} mm，不受力）` : ''}，取大者以懸臂檢核（M = w·a²/2、V = w·a、δ = w·a⁴/8EI ≤ 2a/${o.deflSteelRatio || 360}）；主墊條層數依「間距 ≤ 容許跨距、懸臂 ≤ 容許懸臂」取最少層數。`);
     notes.push('主墊條之次墊條集中反力以均布載重近似；繫桿拉力以負擔面積計算。');
     $('designNotes').innerHTML = notes.map((n) => `<li>${n}</li>`).join('');
 

@@ -10,7 +10,10 @@
   const SUPPORT = {
     continuous: { m: 0.1, v: 0.6, d: 1 / 145, label: '連續梁（三跨以上）' },
     simple: { m: 0.125, v: 0.5, d: 5 / 384, label: '簡支梁' },
+    cantilever: { m: 0.5, v: 1, d: 1 / 8, label: '懸臂' },
   };
+  /** 懸臂撓度限制：以 2a/n 計（相當於跨距 2a 之梁），絕對值不變 */
+  const cantDefl = (d) => ({ ratio: d.ratio > 0 ? d.ratio / 2 : 0, abs: d.abs, cant: true, base: d.ratio });
 
   /**
    * 單一構件檢核
@@ -88,8 +91,8 @@
     const members = [];
 
     const coefPrimary = SUPPORT[p.primarySupport] || coef;
-    const add = (key, label, sec, w, L, tribLabel, c = coef) => {
-      const defl = key === 'plywood' ? deflPly : deflSteel;
+    const add = (key, label, sec, w, L, tribLabel, c = coef, dOverride) => {
+      const defl = dOverride || (key === 'plywood' ? deflPly : deflSteel);
       members.push({ key, label, sec, tribLabel, supportLabel: c.label, defl, ...checkBeam(w, L, sec, c, defl) });
     };
 
@@ -97,12 +100,15 @@
     add('plywood', '合板', p.plywood, q * p.plywood.b, p.s1, '1 m 寬板帶');
     // 次墊條：負擔寬度 s1，跨距 = 主墊條間距
     add('secondary', '次墊條', p.secondary, q * p.s1, p.s2, `負擔寬度 ${Math.round(p.s1)} mm`);
+    // 次墊條端部懸臂（模板上下端最外一層主墊條以外）
+    if (p.cantilever > 0) add('cantilever', '次墊條端部懸臂', p.secondary, q * p.s1, p.cantilever, `負擔寬度 ${Math.round(p.s1)} mm`, SUPPORT.cantilever, cantDefl(deflSteel));
     // 主墊條：負擔寬度 s2（次墊條反力以均布載重近似），跨距 = 繫桿間距
-    add('primary', '主墊條', p.primary, q * p.s2, p.s3, `負擔寬度 ${Math.round(p.s2)} mm`, coefPrimary);
+    const t2 = p.trib2 > 0 ? p.trib2 : p.s2; // 主墊條負擔寬度（預設 = 間距）
+    add('primary', '主墊條', p.primary, q * t2, p.s3, `負擔寬度 ${Math.round(t2)} mm`, coefPrimary);
 
     // 繫桿拉力（負擔面積法）
     const share = p.tieShare > 0 ? p.tieShare : 1;
-    const tieForce = (share * q * p.s2 * p.s3) / 1000; // kN
+    const tieForce = (share * q * t2 * p.s3) / 1000; // kN
     const tie = {
       force: tieForce, share,
       capacity: p.tieCapacity > 0 ? p.tieCapacity : null,
@@ -145,7 +151,7 @@
     return checkBeam(w, 1000, sec, coef, defl).Lmax;
   }
 
-  const api = { SUPPORT, checkBeam, maxLoad, maxSpan, designFormwork, plywoodSheets };
+  const api = { SUPPORT, cantDefl, checkBeam, maxLoad, maxSpan, designFormwork, plywoodSheets };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FormworkDesign = api;
 })(typeof self !== 'undefined' ? self : this);

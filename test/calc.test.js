@@ -209,10 +209,26 @@ assert.ok(lw.s3act <= 1200);
 // maxLoad 與 checkBeam 一致
 const wm = D.maxLoad(bb, 1706, D.SUPPORT.simple, { ratio: 360, abs: 3 });
 near(D.checkBeam(wm, 1706, bb, D.SUPPORT.simple, { ratio: 360, abs: 3 }).ratio, 1, 1e-9);
-// 主墊條固定間距配置（自上頂樑接頭往上下）
-assert.deepStrictEqual(LY.priLevels(8300, [4800], 1500, 200, 500).positions, [300, 1800, 3300, 4800, 6300, 7800]);
-const pl = LY.priLevels(12000, [4800, 9600], 1500, 200, 500);
+// 主墊條配置：間距 ≤ s、端部懸臂 ≤ aMax，層數最少
+{
+  const p1 = LY.priLevels(8300, [4800], 1500, 500);
+  assert.ok(p1.positions.includes(4800));
+  assert.ok(p1.maxGap <= 1500 && p1.bottomGap <= 500 && p1.topGap <= 500);
+  assert.strictEqual(p1.positions.length, 7); // 下 4 層、上 3 層之最少層數
+  const p2 = LY.priLevels(8300, [], 1500, 800);
+  assert.ok(p2.maxGap <= 1500 && p2.bottomGap <= 800 && p2.topGap <= 800);
+  assert.strictEqual(p2.positions.length, 6); // ceil((8300 − 1600)/1500) + 1
+  p2.positions.forEach((z) => assert.strictEqual(z % 10, 0));
+}
+const pl = LY.priLevels(12000, [4800, 9600], 1500, 500);
 assert.ok(pl.maxGap <= 1500 && pl.bottomGap <= 500 && pl.topGap <= 500);
+// 懸臂檢核
+{
+  const c = D.checkBeam(13.41, 600, tb, D.SUPPORT.cantilever, D.cantDefl({ ratio: 360, abs: 0 }));
+  near(c.M, 13.41 * 600 * 600 / 2, 1e-6);
+  near(c.deltaAllow, 600 / 180, 1e-9);
+  near(c.delta, 13.41 * 600 ** 4 / (8 * tb.E * tb.I), 1e-9);
+}
 // 繫桿安全荷重
 const tr = M.TIE_RODS;
 near(tr.find((x) => x.key === 'BS17').safeKN, 7200 * 0.00980665, 1e-9);

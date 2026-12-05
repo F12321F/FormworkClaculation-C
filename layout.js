@@ -33,38 +33,41 @@
 
   /**
    * 主墊條高度位置（距模板底 z）
-   * - 次墊條接頭處必設；接頭之間以不超過 s 等分
-   * - 最下（上）接頭往下（上）以固定間距 s 逐層配置，使間距為整數值
-   * - 端部懸臂大於 edgeMax 時，於距端 edge 處加設一層
-   * - 無接頭時自距底 edge 起往上配置
+   * - 必要位置（上頂樑搭接段內之主墊條）必設；其間以不超過 s 等分
+   * - 端段：取最少層數使間距 ≤ s 且端部懸臂 ≤ aMax，並使跨距與懸臂之使用比例一致（λ = 實際/容許）
+   * - 位置取 10 mm 整數
+   * @param {number} H 模板高度
+   * @param {number[]} joints 必要位置
+   * @param {number} s 主墊條最大間距（次墊條容許跨距）
+   * @param {number} aMax 次墊條端部容許懸臂長
+   * @param {number} [minBot=130] 最下層距底最小值；@param {number} [minTop=130] 最上層距頂最小值
    */
-  function priLevels(H, joints, s, edge, edgeMax) {
-    const lo = edge, hi = H - edge;
-    const js = joints.filter((z) => z >= lo && z <= hi).sort((a, b) => a - b);
-    // 端段：固定步距 s（必要時端部加一層）或等分（≤ s），取層數少者，同層數取固定步距
-    const endSeg = (from, to, dir) => {
-      // from：接頭位置；to：端部（0 或 H）；回傳由近而遠之位置
-      const fixed = [];
-      for (let z = from + dir * s; dir < 0 ? z >= 0.5 * edge - 1e-6 : z <= H - 0.5 * edge + 1e-6; z += dir * s) fixed.push(z);
-      const last = fixed.length ? fixed[fixed.length - 1] : from;
-      if (Math.abs(to - last) > edgeMax) fixed.push(dir < 0 ? lo : hi);
-      const endPos = dir < 0 ? lo : hi;
-      const len = Math.abs(endPos - from);
-      const n = Math.ceil(len / s - 1e-9);
-      const even = [];
-      for (let k = 1; k <= n; k++) even.push(Math.round(from + (dir * len * k) / n));
-      return even.length < fixed.length ? even : fixed;
+  function priLevels(H, joints, s, aMax, minBot = 130, minTop = 130) {
+    const r10 = (x) => Math.round(x / 10) * 10;
+    const S = Math.max(s - 10, 50), A = Math.max(aMax - 10, 0); // 預留取整誤差
+    const js = joints.filter((z) => z >= minBot && z <= H - minTop).sort((a, b) => a - b);
+    // 由 from 往端部（距離 len）配置，回傳距 from 之偏移（由近而遠）
+    const endSeg = (len, minEnd) => {
+      if (len <= A) return [];
+      const k = Math.ceil((len - A) / S - 1e-9);
+      const lam = len / (k * S + A);
+      let d = lam * S;
+      if (len - k * d < minEnd) d = (len - minEnd) / k;
+      return Array.from({ length: k }, (_, i) => (i + 1) * d);
     };
     let pos;
     if (js.length) {
-      pos = js.length > 1 ? distribute(js, s, 1).positions : [js[0]];
-      endSeg(js[0], 0, -1).forEach((z) => pos.unshift(z));
-      endSeg(js[js.length - 1], H, 1).forEach((z) => pos.push(z));
+      pos = js.length > 1 ? distribute(js, S, 1).positions : [js[0]];
+      endSeg(js[0], minBot).forEach((o) => pos.unshift(js[0] - o));
+      const jt = js[js.length - 1];
+      endSeg(H - jt, minTop).forEach((o) => pos.push(jt + o));
     } else {
-      pos = [];
-      for (let z = lo; z <= H - 0.5 * edge + 1e-6; z += s) pos.push(z);
-      if (H - pos[pos.length - 1] > edgeMax) pos.push(hi);
+      const k = Math.max(0, Math.ceil((H - 2 * A) / S - 1e-9));
+      const lam = H / (k * S + 2 * A);
+      const zb = Math.max(minBot, lam * A), zt = Math.min(H - minTop, H - lam * A);
+      pos = k === 0 ? [H / 2] : Array.from({ length: k + 1 }, (_, i) => zb + ((zt - zb) * i) / k);
     }
+    pos = pos.map(r10);
     let maxGap = 0;
     for (let i = 1; i < pos.length; i++) maxGap = Math.max(maxGap, pos[i] - pos[i - 1]);
     return { positions: pos, maxGap, bottomGap: pos[0], topGap: H - pos[pos.length - 1] };
@@ -119,7 +122,7 @@
     const s = o.s, w = o.wPri, margin = 50, clear = 50, topMax = 300;
     const bandLo = w / 2, bandHi = o.isCol ? 1.5 * w : w / 2, band = bandLo + bandHi;
     const lapMin = 2 * band + clear + 2 * margin;
-    const lv = (js) => priLevels(H, js, s, o.edge, o.edgeMax);
+    const lv = (js) => priLevels(H, js, s, o.aMax, w / 2 + 50, bandHi + 50);
     if (!std) {
       return { sec: { pieces: [H], starts: [0], total: H, laps: [], lapMin }, joints: [], levels: lv([]) };
     }
@@ -249,7 +252,8 @@
    * @param {number} [p.s3max] 牆：繫桿最大水平間距
    * @param {number[]} p.secLengths 次墊條標準長度（null = 不分段）
    * @param {number[]} p.priLengths 主墊條標準長度（null = 不分段）
-   * @param {number} [p.edge=200] 主墊條距模板上下緣
+   * @param {number} [p.edge=200] 牆：繫桿距牆端
+   * @param {number} [p.aMax=500] 次墊條端部容許懸臂長（由檢核求得）
    * @param {number} [p.tieClear=50] 柱：繫桿與鄰面次墊條之淨距
    * @param {number} [p.tieOverhang=100] 主墊條伸出繫桿外之長度
    */
@@ -287,13 +291,16 @@
 
     // 次墊條（上頂樑）分段與主墊條高度：上頂樑不可對接，以並排搭接接長，搭接段內須有 2 排主墊條整寬壓住
     const plan = planSecondary(p.H, p.secLengths, {
-      s: p.s2max, edge, edgeMax: p.edgeMax ?? 500, wPri: p.wPri || 160, isCol,
+      s: p.s2max, aMax: p.aMax ?? 500, wPri: p.wPri || 160, isCol,
     });
     const sec = plan.sec;
     const secJointZ = plan.joints;
     const pz = plan.levels;
     const priZ = pz.positions;
     const s2act = pz.maxGap;
+    // 各層主墊條負擔寬度（上下半跨；端層含懸臂）
+    const trib = priZ.map((z, i) => (i === 0 ? z : (z - priZ[i - 1]) / 2) + (i === priZ.length - 1 ? p.H - z : (priZ[i + 1] - z) / 2));
+    const tribMax = Math.max(...trib);
 
     // 主墊條跨距 / 長度
     let tieSpan, priNeed, tiesPerLevel, tieX = null, s3act;
@@ -332,7 +339,7 @@
 
     return {
       faces, pw, ph, H: p.H, edge,
-      s1act, s2act, s3act, bottomGap: pz.bottomGap, topGap: pz.topGap, tieSpan, tieX, tiesPerLevel, tieLen,
+      s1act, s2act, s3act, trib, tribMax, bottomGap: pz.bottomGap, topGap: pz.topGap, tieSpan, tieX, tiesPerLevel, tieLen,
       sec, secJointZ, secLines, priZ, levels,
       pri, priNeed, splicesPerBeam, beamsPerLevel,
       splices: splicesPerBeam * beamsPerLevel * levels,
