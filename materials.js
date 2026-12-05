@@ -128,30 +128,35 @@
   SUCOOT.BaseBeam.lengths = BASEBEAM_LENGTHS;
   SUCOOT.BaseBeam.unitWeights = BASEBEAM_WEIGHTS;
   // 實固螺桿（牙條）：官網產品頁「螺桿(牙條)」BS-84 珠牙、TR-81 鋼筋牙之安全荷重 (kgf)
-  // 容許拉力 = min(螺桿, 配用盤帽)；Ø10、Ø12 受 WN-95 控制
-  // 盤帽（螺母）安全荷重 kgf：官網產品頁「盤帽(螺母)」；D Thread P:10mm = 鋼筋牙、Ball Screw = 珠牙
-  // 預設 WN-92P（底板 118×118，可擺角）；Ø10、Ø12 珠牙用 WN-95
+  // 盤帽（螺母）安全荷重 kgf：官網產品頁「盤帽(螺母)」；D Thread P:10mm = 鋼筋牙、Ball Screw 4 TPI = 珠牙
+  // 僅採 WN-92P（預設，底板 118×118，可擺角）及 WN-94（底板 100）
   const PLATE_NUTS = [
-    { key: 'WN92P-17D', code: 'WN-92P', dia: 17, thread: '鋼筋牙', base: '118×118', safe: 9950 },
-    { key: 'WN92P-17B', code: 'WN-92P', dia: 17, thread: '珠牙', base: '118×118', safe: 9300 },
-    { key: 'WN92P-21B', code: 'WN-92P', dia: 21, thread: '珠牙', base: '118×118', safe: 12350 },
-    { key: 'WN95-10', code: 'WN-95', dia: 10, thread: '珠牙', base: '—', safe: 2200 },
-    { key: 'WN95-12', code: 'WN-95', dia: 12, thread: '珠牙', base: '—', safe: 3000 },
+    { code: 'WN-92P', dia: 17, thread: '鋼筋牙', base: '118×118', safe: 9950 },
+    { code: 'WN-92P', dia: 17, thread: '珠牙', base: '118×118', safe: 9300 },
+    { code: 'WN-92P', dia: 21, thread: '珠牙', base: '118×118', safe: 12350 },
+    { code: 'WN-94', dia: 17, thread: '鋼筋牙', base: '100', safe: 10100 },
+    { code: 'WN-94', dia: 17, thread: '珠牙', base: '100', safe: 9600 },
   ];
+  const PLATE_NUT_MODELS = ['WN-92P', 'WN-94'];
+  // 實固螺桿（牙條）安全荷重 (kgf)：官網「螺桿(牙條)」BS-84 珠牙、TR-81 鋼筋牙；
+  // Ø26（SCM440）依試驗報告：破壞荷重 43,368 kgf ÷ 安全係數 2.0 = 21,684 kgf（同三角背架單面牆模計算書）
+  // Ø10、Ø12 無 WN-92P／WN-94 對應規格，不列入
   const TIE_RODS = [
-    { key: 'BS10', code: 'BS-84', label: '珠牙 Ø10（BS-84，AISI 1045）', dia: 10, rod: 2400 },
-    { key: 'BS12', code: 'BS-84', label: '珠牙 Ø12（BS-84，AISI 1045）', dia: 12, rod: 2800 },
     { key: 'BS17', code: 'BS-84', label: '珠牙 Ø17（BS-84，AISI 1045）', dia: 17, rod: 7200 },
     { key: 'BS21', code: 'BS-84', label: '珠牙 Ø21（BS-84，AISI 1045）', dia: 21, rod: 11600 },
-    { key: 'BS26', code: 'BS-84', label: '珠牙 Ø26（BS-84，SCM 440）', dia: 26, rod: 21650 },
+    { key: 'BS26', code: 'BS-84', label: '珠牙 Ø26（BS-84，SCM 440）', dia: 26, rod: 21684, test: { breaking: 43368, sf: 2.0 },
+      nutAlt: '六角螺母 Ø26(珠)×60mm 對邊 43mm＋墊板（WN-92P／WN-94 無 Ø26 規格）' },
     { key: 'TR17', code: 'TR-81', label: '鋼筋牙 Ø17（TR-81，AISI 1045）', dia: 17, rod: 7200 },
-  ].map((t) => {
-    const thread = t.code === 'TR-81' ? '鋼筋牙' : '珠牙';
-    const plate = PLATE_NUTS.find((n) => n.dia === t.dia && n.thread === thread) || null;
+  ].map((t) => ({ ...t, thread: t.code === 'TR-81' ? '鋼筋牙' : '珠牙' }));
+  /** 螺桿配盤帽：容許拉力 = min(螺桿, 盤帽)；指定型號無此規格時改用另一型號 */
+  function tieWith(t, model = 'WN-92P') {
+    const fits = PLATE_NUTS.filter((n) => n.dia === t.dia && n.thread === t.thread);
+    const plate = fits.find((n) => n.code === model) || fits[0] || null;
     const nut = plate ? plate.safe : null;
     const kgf = nut ? Math.min(t.rod, nut) : t.rod;
-    return { ...t, thread, plate, nut, safeKgf: kgf, safeKN: kgf * 0.00980665, byNut: !!(nut && nut < t.rod) };
-  });
+    return { ...t, plate, nut, swapped: !!(plate && plate.code !== model), safeKgf: kgf, safeKN: kgf * 0.00980665, byNut: !!(nut && nut < t.rod) };
+  }
+  TIE_RODS.forEach((t, i) => { TIE_RODS[i] = tieWith(t); });
 
   // 實固可調斜撐桿（模板系統型錄 2022 p.8）：外管、牙管、適用長度 (mm)
   const BRACES = [
@@ -238,7 +243,7 @@
 
   const api = {
     PLYWOOD_SIZES, PLYWOOD_THICKNESS, PLYWOOD_CODE, KGF, plywoodAllowable, plywoodSection,
-    SUCOOT, TIE_RODS, BRACES, BRACE_PARTS, BB_ADJUSTER, BASEBEAM_STIFFENERS, BASEBEAM_SLOT, PLATE_NUTS, TOPBEAM_LENGTHS, BASEBEAM_LENGTHS, BASEBEAM_SPLICE,
+    SUCOOT, TIE_RODS, BRACES, BRACE_PARTS, BB_ADJUSTER, BASEBEAM_STIFFENERS, BASEBEAM_SLOT, PLATE_NUTS, PLATE_NUT_MODELS, tieWith, TOPBEAM_LENGTHS, BASEBEAM_LENGTHS, BASEBEAM_SPLICE,
     TUBE_THICKNESS, squareTubeProps, CHANNELS,
     SECONDARY_OPTIONS, PRIMARY_OPTIONS, steelSection,
   };

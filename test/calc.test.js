@@ -237,8 +237,10 @@ assert.ok(pl.maxGap <= 1500 && pl.bottomGap <= 500 && pl.topGap <= 500);
 // 繫桿安全荷重
 const tr = M.TIE_RODS;
 near(tr.find((x) => x.key === 'BS17').safeKN, 7200 * 0.00980665, 1e-9);
-assert.strictEqual(tr.find((x) => x.key === 'BS10').safeKgf, 2200); // 螺帽控制
-assert.strictEqual(tr.find((x) => x.key === 'BS12').safeKgf, 2800);
+assert.ok(!tr.find((x) => x.key === 'BS10')); // 無 WN-92P／WN-94 規格，不列入
+assert.strictEqual(tr.find((x) => x.key === 'BS26').safeKgf, 21684); // 試驗報告 43,368 / 2.0
+assert.strictEqual(M.tieWith(tr.find((x) => x.key === 'TR17'), 'WN-94').plate.safe, 10100);
+assert.strictEqual(M.tieWith(tr.find((x) => x.key === 'BS21'), 'WN-94').plate.code, 'WN-92P'); // WN-94 無 Ø21 → WN-92P
 // 撓度只設絕對值或只設 L/n
 const bAbs = D.checkBeam(10, 800, sec, D.SUPPORT.continuous, { ratio: 0, abs: 3 });
 near(bAbs.deltaAllow, 3);
