@@ -193,4 +193,13 @@ assert.ok(lw.s3act <= 1200);
 // maxLoad 與 checkBeam 一致
 const wm = D.maxLoad(bb, 1706, D.SUPPORT.simple, { ratio: 360, abs: 3 });
 near(D.checkBeam(wm, 1706, bb, D.SUPPORT.simple, { ratio: 360, abs: 3 }).ratio, 1, 1e-9);
+// 主墊條固定間距配置（自上頂樑接頭往上下）
+assert.deepStrictEqual(LY.priLevels(8300, [4800], 1500, 200, 500).positions, [300, 1800, 3300, 4800, 6300, 7800]);
+const pl = LY.priLevels(12000, [4800, 9600], 1500, 200, 500);
+assert.ok(pl.maxGap <= 1500 && pl.bottomGap <= 500 && pl.topGap <= 500);
+// 繫桿安全荷重
+const tr = M.TIE_RODS;
+near(tr.find((x) => x.key === 'BS17').safeKN, 7200 * 0.00980665, 1e-9);
+assert.strictEqual(tr.find((x) => x.key === 'BS10').safeKgf, 2200); // 螺帽控制
+assert.strictEqual(tr.find((x) => x.key === 'BS12').safeKgf, 2800);
 console.log('Layout tests passed');

@@ -31,6 +31,32 @@
     return { positions: pos, maxGap };
   }
 
+  /**
+   * 主墊條高度位置（距模板底 z）
+   * - 次墊條接頭處必設；接頭之間以不超過 s 等分
+   * - 最下（上）接頭往下（上）以固定間距 s 逐層配置，使間距為整數值
+   * - 端部懸臂大於 edgeMax 時，於距端 edge 處加設一層
+   * - 無接頭時自距底 edge 起往上配置
+   */
+  function priLevels(H, joints, s, edge, edgeMax) {
+    const lo = edge, hi = H - edge;
+    const js = joints.filter((z) => z >= lo && z <= hi).sort((a, b) => a - b);
+    let pos;
+    if (js.length) {
+      pos = js.length > 1 ? distribute(js, s, 1).positions : [js[0]];
+      for (let z = js[0] - s; z >= Math.min(lo, edgeMax) - 1e-6 && z >= 0.5 * edge; z -= s) pos.unshift(z);
+      for (let z = js[js.length - 1] + s; z <= H - 0.5 * edge + 1e-6; z += s) pos.push(z);
+    } else {
+      pos = [];
+      for (let z = lo; z <= H - 0.5 * edge + 1e-6; z += s) pos.push(z);
+    }
+    if (pos[0] > edgeMax) pos.unshift(lo);
+    if (H - pos[pos.length - 1] > edgeMax) pos.push(hi);
+    let maxGap = 0;
+    for (let i = 1; i < pos.length; i++) maxGap = Math.max(maxGap, pos[i] - pos[i - 1]);
+    return { positions: pos, maxGap, bottomGap: pos[0], topGap: H - pos[pos.length - 1] };
+  }
+
   /** 以標準長度組合達到所需長度：先取最長者，餘數取不小於餘數之最短標準長度 */
   function combineLengths(need, std) {
     const max = std[std.length - 1];
@@ -140,11 +166,10 @@
     const secJointZ = [];
     sec.pieces.slice(0, -1).reduce((z, l) => { secJointZ.push(z + l); return z + l; }, 0);
 
-    // 主墊條高度位置：上下緣及次墊條接頭處必設
-    const reqZ = [edge, p.H - edge, ...secJointZ.filter((z) => z > edge && z < p.H - edge)];
-    const dz = distribute(reqZ, p.s2max, 1);
-    const priZ = dz.positions;
-    const s2act = dz.maxGap;
+    // 主墊條高度位置
+    const pz = priLevels(p.H, secJointZ, p.s2max, edge, p.edgeMax ?? 500);
+    const priZ = pz.positions;
+    const s2act = pz.maxGap;
 
     // 主墊條跨距 / 長度
     let tieSpan, priNeed, tiesPerLevel, tieX = null, s3act;
@@ -183,7 +208,7 @@
 
     return {
       faces, pw, ph, H: p.H, edge,
-      s1act, s2act, s3act, tieSpan, tieX, tiesPerLevel, tieLen,
+      s1act, s2act, s3act, bottomGap: pz.bottomGap, topGap: pz.topGap, tieSpan, tieX, tiesPerLevel, tieLen,
       sec, secJointZ, secLines, priZ, levels,
       pri, priNeed, splicesPerBeam, beamsPerLevel,
       splices: splicesPerBeam * beamsPerLevel * levels,
@@ -196,7 +221,7 @@
     };
   }
 
-  const api = { distribute, combineLengths, plywoodGrid, sheetsForPieces, computeLayout };
+  const api = { distribute, priLevels, combineLengths, plywoodGrid, sheetsForPieces, computeLayout };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FormworkLayout = api;
 })(typeof self !== 'undefined' ? self : this);

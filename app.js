@@ -28,6 +28,8 @@
   fill($('plyThk'), M.PLYWOOD_THICKNESS.map((t) => [t, `${t} mm${t === 18 ? '（六分）' : t === 15 ? '（五分）' : ''}`]));
   fill($('secType'), M.SECONDARY_OPTIONS.map((o) => [o.key, o.label]));
   fill($('priType'), M.PRIMARY_OPTIONS.map((o) => [o.key, o.label]));
+  fill($('tieType'), [...M.TIE_RODS.map((t) => [t.key, `${t.label}　${t.safeKgf.toLocaleString()} kgf`]), ['custom', '自訂容許拉力']]);
+  $('tieType').value = 'BS17';
   $('secType').value = 'TopBeam';
   $('priType').value = 'BaseBeam';
 
@@ -93,6 +95,7 @@
     $('rateTime').hidden = mode !== 'time';
     $('s1').disabled = $('s1auto').checked;
     $('s2').disabled = $('s2auto').checked;
+    $('s2round').disabled = !$('s2auto').checked;
 
     const B = num('width'), Dd = num('depth');
     const Htot = num('htotal'), pre = num('prepour') || 0;
@@ -152,7 +155,12 @@
     const coefPri = c.isWall ? coef : D.SUPPORT.simple;
     const defl = { ratio: num('deflRatio') || 360, abs: num('deflAbs') || 0 };
     const steel = { Fy: num('steelFy'), E: num('steelE') };
-    const tieCap = num('tieCap');
+    const tieOpt = M.TIE_RODS.find((x) => x.key === $('tieType').value);
+    $('tieCapRow').hidden = !!tieOpt;
+    const tieCap = tieOpt ? tieOpt.safeKN : num('tieCap');
+    $('tieInfo').innerHTML = tieOpt
+      ? `安全荷重 ${tieOpt.safeKgf.toLocaleString()} kgf = ${fmt(tieOpt.safeKN, 1)} kN${tieOpt.byNut ? `（受 WN-95 螺帽控制，螺桿 ${tieOpt.rod.toLocaleString()} kgf）` : ''}`
+      : '';
     const tieShare = c.isWall ? 1 : 0.5;
 
     // 合板
@@ -194,7 +202,8 @@
       const b = D.maxLoad(primary, L1.s3act, coefPri, defl) / q;
       lim.push(['次墊條', a], ['主墊條', b]);
       if (tieCap > 0) lim.push(['繫桿', (tieCap * 1000) / (tieShare * q * L1.s3act)]);
-      s2max = floor10(Math.min(...lim.map((x) => x[1])));
+      const unit = parseFloat($('s2round').value) || 100;
+      s2max = Math.floor(Math.min(...lim.map((x) => x[1])) / unit) * unit;
       $('s2').value = s2max;
     } else s2max = num('s2');
     s2max = Math.max(100, s2max || 0);
@@ -216,8 +225,8 @@
       return;
     }
     $('designErrors').hidden = true;
-    renderChecks(res, { plywood, secondary, primary, L, c, size, pd: r.pmax * c.factor });
-    renderLayout(L, { plywood, secondary, primary, c, size, t, orient });
+    renderChecks(res, { plywood, secondary, primary, L, c, size, pd: r.pmax * c.factor, q, tieOpt });
+    renderLayout(L, { plywood, secondary, primary, c, size, t, orient, tieOpt });
   }
 
   function renderChecks(res, o) {
@@ -247,6 +256,13 @@
     if (t.capacity && !t.ok) notes.push('繫桿拉力超過容許值，請縮小主墊條間距或繫桿間距，或改用較高容量之繫桿。');
     if (!o.c.isWall) notes.push('柱模：主墊條（柱箍）為兩端繫桿支承之單跨，以簡支梁檢核，每支繫桿承受柱箍載重之一半。');
     if (o.primary.joint) notes.push('蜂巢鋼有續接，採繫接點容許彎矩 13.0 kN·m、容許剪力 90 kN 檢核（4 組 5/8" A325 螺栓）。');
+    // 次墊條端部懸臂
+    const wSec = o.q * o.L.s1act;
+    const aMax = Math.max(o.L.bottomGap, o.L.topGap + (o.L.sec.total - o.L.H));
+    const Mc = (wSec * aMax * aMax) / 2;
+    const McA = o.secondary.Mallow || o.secondary.Fb * o.secondary.Z;
+    notes.push(`次墊條端部懸臂：底部 ${Math.round(o.L.bottomGap)} mm、頂部 ${Math.round(o.L.topGap)} mm（另伸出 ${o.L.sec.total - o.L.H} mm）；
+      最大 M = w·a²/2 = ${fmt(Mc / 1e6, 2)} kN·m（${fmt((Mc / McA) * 100, 0)}% 容許彎矩）${Mc <= McA ? '' : '，<span class="ng">不足</span>'}。`);
     notes.push('主墊條之次墊條集中反力以均布載重近似；繫桿拉力以負擔面積計算。');
     $('designNotes').innerHTML = notes.map((n) => `<li>${n}</li>`).join('');
 
@@ -269,7 +285,7 @@
       ply: [`${thkName} t=${t}`, `${size.w}×${size.l}（${orientName}）`],
       sec: [`次墊條 ${shortName(secondary)}`, `間距 ≤ ${Math.round(L.s1act)}，長 ${secPieces}`],
       pri: [`主墊條 ${shortName(primary)}`, `間距 ≤ ${Math.round(L.s2act)}，長 ${priPieces}`],
-      tie: ['繫桿', `每層 ${L.tiesPerLevel} 支，長約 ${Math.ceil(L.tieLen / 50) * 50}`],
+      tie: [o.tieOpt ? `繫桿 實固${o.tieOpt.label.replace(/（.*）/, '')}` : '繫桿', `每層 ${L.tiesPerLevel} 支，長約 ${Math.ceil(L.tieLen / 50) * 50}`],
     };
     const dc = {
       isWall: c.isWall, B: c.B * 1000, D: c.D * 1000, prePour: Math.round(c.pre * 1000), Htotal: c.Htot * 1000,
@@ -296,7 +312,7 @@
     if (L.splices > 0) {
       rows.push(['蜂巢鋼續接螺栓', M.BASEBEAM_SPLICE.spec, `${L.splices * M.BASEBEAM_SPLICE.bolts} 組`, `續接處 ${L.splices} 處 × 4 組`]);
     }
-    rows.push(['繫桿（含螺帽、墊板）', `長約 ${Math.ceil(L.tieLen / 50) * 50} mm`, `${L.quantities.ties} 支`, `${L.levels} 層 × ${L.tiesPerLevel} 支`]);
+    rows.push([o.tieOpt ? `繫桿 實固${o.tieOpt.label}` : '繫桿（含螺帽、墊板）', `長約 ${Math.ceil(L.tieLen / 50) * 50} mm`, `${L.quantities.ties} 支`, `${L.levels} 層 × ${L.tiesPerLevel} 支`]);
     $('bom').innerHTML = `<thead><tr><th>材料</th><th>規格</th><th>數量</th><th>備註</th></tr></thead><tbody>${
       rows.map((r) => `<tr>${r.map((x) => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody>`;
 

@@ -82,14 +82,20 @@
           <legend>主墊條</legend>
           <label>斷面<select id="priType"></select></label>
           <label class="inline check"><input type="checkbox" id="s2auto" checked /> 依檢核自動決定最大間距</label>
-          <label>最大間距 s<sub>2</sub> (mm)<input type="number" id="s2" value="600" step="10" min="100" /></label>
+          <label>自動間距取整 (mm)<select id="s2round">
+            <option value="50">50</option><option value="100" selected>100</option>
+            <option value="250">250</option><option value="500">500</option>
+          </select></label>
+          <label>最大間距 s<sub>2</sub> (mm)<input type="number" id="s2" value="1500" step="50" min="100" /></label>
           <div id="priHint" class="hint"></div>
         </fieldset>
 
         <fieldset>
           <legend>繫桿與檢核設定</legend>
           <label id="s3Row" hidden>繫桿最大水平間距 s<sub>3</sub> (mm)<input type="number" id="s3" value="1200" step="50" min="100" /></label>
-          <label>繫桿容許拉力 (kN)<input type="number" id="tieCap" step="1" min="0" placeholder="空白 = 不檢核" /></label>
+          <label>繫桿（實固螺桿）<select id="tieType"></select></label>
+          <label id="tieCapRow" hidden>自訂容許拉力 (kN)<input type="number" id="tieCap" step="1" min="0" placeholder="空白 = 不檢核" /></label>
+          <div id="tieInfo" class="hint"></div>
           <label>合板／次墊條支承<select id="support">
             <option value="continuous">連續梁（三跨以上）</option>
             <option value="simple">簡支梁</option>
@@ -188,6 +194,7 @@
         <li>單位重係數 C<sub>w</sub>：w &lt; 2240 時 <code>0.5(1 + w/2320)</code>（≥ 0.80）；2240–2400 時 1.0；w &gt; 2400 時 <code>w/2320</code>；化學係數 C<sub>c</sub>：1.0／1.2／1.4。</li>
         <li>合板：《木構造建築物設計及施工技術規範》§4.6 表 4.6-1～4.6-3、4.6-6（CNS 11671 結構用合板 1 級，全斷面，含水率 15%），剪力採層內剪斷容許應力；短期容許應力為長期之 2 倍。直放時跨距與面板纖維垂直（弱向），橫放時平行（強向）。</li>
         <li>實固上頂樑、蜂巢鋼：採實固「系統模板」型錄（2022）之斷面性質及容許彎矩、容許剪力；蜂巢鋼續接以 4 組 5/8"（五分）A325 螺栓鎖固端板，有續接時採繫接點容許彎矩 13.0 kN·m。</li>
+        <li>繫桿：實固官網「螺桿(牙條)」BS-84 珠牙、TR-81 鋼筋牙之安全荷重；Ø10、Ø12 另受 WN-95 螺帽安全荷重限制，取小值。</li>
         <li>一般型鋼：F<sub>b</sub> = 0.6F<sub>y</sub>、F<sub>v</sub> = 0.4F<sub>y</sub>，未考慮側向扭轉挫屈及局部挫屈。柱箍以兩端繫桿支承之簡支梁檢核，每支繫桿負擔一半。</li>
       </ul>
       <p class="disclaimer">本工具僅供初步估算參考，實際模板設計應由專業技師依相關規範及現場條件檢核。</p>
