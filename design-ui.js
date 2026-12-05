@@ -30,38 +30,15 @@
   // ---- 初始化選單 ----
   fill($('plySize'), M.PLYWOOD_SIZES.map((s) => [s.key, s.label]));
   fill($('plyThk'), M.PLYWOOD_THICKNESS.map((t) => [t, `${t} mm`]));
-  $('plyFb').value = M.PLYWOOD_DEFAULT.Fb;
-  $('plyFv').value = M.PLYWOOD_DEFAULT.Fv;
-  $('plyE').value = M.PLYWOOD_DEFAULT.E;
   fill($('secType'), M.SECONDARY_OPTIONS.map((o) => [o.key, o.label]));
   fill($('priType'), M.PRIMARY_OPTIONS.map((o) => [o.key, o.label]));
   $('priType').value = '2C100';
 
-  // 自訂斷面欄位
-  const CUSTOM_FIELDS = [
-    ['I', 'I (cm⁴)', ''], ['Z', 'Z (cm³)', ''], ['Aw', '腹板剪力面積 A<sub>w</sub> (cm²)', ''],
-    ['depth', '斷面深度 (mm)', ''], ['E', 'E (MPa)', 200000], ['Fb', 'F<sub>b</sub> (MPa)', 147], ['Fv', 'F<sub>v</sub> (MPa)', 98],
-  ];
-  function buildCustom(prefix, depth) {
-    $(`${prefix}Custom`).innerHTML = CUSTOM_FIELDS.map(([k, label, def]) => {
-      const v = k === 'depth' ? (depth || '') : def;
-      return `<label>${label}<input type="number" id="${prefix}C_${k}" value="${v}" step="any" min="0" placeholder="廠商資料" /></label>`;
-    }).join('');
-  }
-  buildCustom('sec', 135);
-  buildCustom('pri', '');
   wrapLabels(document);
-
-  function readCustom(prefix) {
-    const o = {};
-    CUSTOM_FIELDS.forEach(([k]) => { o[k] = parseFloat($(`${prefix}C_${k}`).value); });
-    return o;
-  }
 
   function syncTubeThickness() {
     const opt = M.SECONDARY_OPTIONS.find((o) => o.key === $('secType').value);
     $('secThkRow').hidden = !opt.tube;
-    $('secCustom').hidden = !opt.custom;
     if (opt.tube) {
       const prev = parseFloat($('secThk').value);
       const list = M.TUBE_THICKNESS[opt.tube];
@@ -71,21 +48,24 @@
   }
   syncTubeThickness();
   $('secType').addEventListener('change', syncTubeThickness);
-  $('priType').addEventListener('change', () => {
-    $('priCustom').hidden = !M.PRIMARY_OPTIONS.find((o) => o.key === $('priType').value).custom;
-  });
+  function syncPrimary() {
+    $('priJointRow').hidden = $('priType').value !== 'BaseBeam';
+  }
+  syncPrimary();
+  $('priType').addEventListener('change', syncPrimary);
 
   let ctx = null; // 上次側壓力計算結果
 
   function sections() {
     const steel = { Fy: num('steelFy'), E: num('steelE') };
-    const plywood = M.plywoodSection(parseFloat($('plyThk').value), {
-      Fb: num('plyFb'), Fv: num('plyFv'), E: num('plyE'),
-    });
+    const t = parseFloat($('plyThk').value);
+    const allow = M.plywoodAllowable(t, $('plyGrade').value, $('plyDir').value, $('plyTerm').value);
+    const plywood = M.plywoodSection(t, allow);
+    plywood.allow = allow;
     const secOpt = M.SECONDARY_OPTIONS.find((o) => o.key === $('secType').value);
     const priOpt = M.PRIMARY_OPTIONS.find((o) => o.key === $('priType').value);
-    const secondary = M.steelSection(secOpt, { steel, thickness: parseFloat($('secThk').value), custom: readCustom('sec') });
-    const primary = M.steelSection(priOpt, { steel, custom: readCustom('pri') });
+    const secondary = M.steelSection(secOpt, { steel, thickness: parseFloat($('secThk').value) });
+    const primary = M.steelSection(priOpt, { steel, joint: $('priJoint').checked });
     return { plywood, secondary, primary };
   }
 
@@ -106,6 +86,11 @@
       return;
     }
     const secs = sections();
+    const a = secs.plywood.allow;
+    $('plyAllow').innerHTML = `${$('plyTerm').value === 'long' ? '長期' : '短期'}容許應力：
+      F<sub>b</sub> = ${a.FbKgf} kgf/cm² = ${fmt(a.Fb, 2)} MPa；
+      F<sub>v</sub>（層內剪斷）= ${a.FvKgf} kgf/cm² = ${fmt(a.Fv, 3)} MPa；
+      E = ${fmt(a.EKgf / 1000, 0)}×10³ kgf/cm² = ${fmt(a.E, 0)} MPa`;
 
     // 柱模提示
     const hint = $('s3Hint');
@@ -138,19 +123,17 @@
     errBox.hidden = true;
 
     const verdict = (ok) => (ok ? '<span class="ok">OK</span>' : '<span class="ng">NG</span>');
-    const cell = (a, b, r, d = 1) => `${fmt(a, d)} / ${fmt(b, d)}<br><span class="sub-cell ${r > 1 ? 'ng' : ''}">${fmt(r * 100, 0)}%</span>`;
+    const cell = (a, b, r, d = 1, unit = '') => `${fmt(a, d)} / ${fmt(b, d)}${unit ? ` ${unit}` : ''}<br><span class="sub-cell ${r > 1 ? 'ng' : ''}">${fmt(r * 100, 0)}%</span>`;
+    const dp = (x) => (x.unit === 'MPa' && x.allow < 5 ? 3 : 2);
 
     let html = res.members.map((m) => {
-      if (m.missing) {
-        return `<tr><td>${m.label}</td><td>${m.sec.name}</td><td colspan="7" class="warn">請輸入完整斷面性質（I、Z、A<sub>w</sub>、E、F<sub>b</sub>、F<sub>v</sub>）</td></tr>`;
-      }
       return `<tr>
         <td>${m.label}<br><span class="sub-cell">${m.tribLabel}，${m.supportLabel}</span></td>
         <td>${m.sec.name}</td>
         <td>${fmt(m.L, 0)}</td>
         <td>${fmt(m.w, 2)}</td>
-        <td>${cell(m.fb, m.sec.Fb, m.rb)}</td>
-        <td>${cell(m.fv, m.sec.Fv, m.rv, 2)}</td>
+        <td>${cell(m.bend.act, m.bend.allow, m.rb, dp(m.bend), m.bend.unit)}</td>
+        <td>${cell(m.shear.act, m.shear.allow, m.rv, dp(m.shear), m.shear.unit)}</td>
         <td>${cell(m.delta, m.deltaAllow, m.rd, 2)}</td>
         <td>${fmt(m.Lmax, 0)}<br><span class="sub-cell">${m.Lctrl}控制</span></td>
         <td>${verdict(m.ok)}</td></tr>`;
@@ -163,8 +146,7 @@
     rows.innerHTML = html;
 
     const badge = $('designBadge');
-    if (res.incomplete) { badge.textContent = '資料不完整'; badge.className = 'badge warn'; }
-    else if (res.allOk) { badge.textContent = '全部 OK'; badge.className = 'badge ok'; }
+    if (res.allOk) { badge.textContent = '全部 OK'; badge.className = 'badge ok'; }
     else { badge.textContent = '有構件 NG'; badge.className = 'badge ng'; }
 
     // 備註
@@ -183,7 +165,9 @@
 
     // 斷面性質
     const prow = (label, s) => `<tr><td>${label}</td><td>${s.name}</td>
-      <td>${fmt(s.I / 1e4, 2)}</td><td>${fmt(s.Z / 1e3, 2)}</td><td>${fmt(s.Aw / 100, 2)}</td>
+      <td>${fmt(s.I / 1e4, 1)}</td><td>${fmt(s.Z / 1e3, 2)}</td>
+      <td>${s.Mallow ? `M<sub>a</sub> = ${fmt(s.Mallow / 1e6, 1)} kN·m<br>V<sub>a</sub> = ${fmt(s.Vallow / 1e3, 1)} kN`
+        : `F<sub>b</sub> = ${fmt(s.Fb, 2)}<br>F<sub>v</sub> = ${fmt(s.Fv, s.Fv < 5 ? 3 : 1)} MPa`}</td>
       <td>${fmt(s.E, 0)}</td><td>${s.kg ? fmt(s.kg, 2) : '—'}</td></tr>`;
     $('sectionRows').innerHTML =
       prow('合板（每 m 寬）', secs.plywood) + prow('次墊條', secs.secondary) + prow('主墊條', secs.primary);

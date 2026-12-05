@@ -96,23 +96,32 @@
             <legend>合板（面板）</legend>
             <label>尺寸 (mm)<select id="plySize"></select></label>
             <label>厚度 t (mm)<select id="plyThk"></select></label>
-            <label>容許彎曲應力 F<sub>b</sub> (MPa)<input type="number" id="plyFb" step="0.5" min="0" /></label>
-            <label>容許剪應力 F<sub>v</sub> (MPa)<input type="number" id="plyFv" step="0.1" min="0" /></label>
-            <label>彈性模數 E (MPa)<input type="number" id="plyE" step="100" min="0" /></label>
+            <label>等級（CNS 11671 結構用合板 1 級）<select id="plyGrade">
+              <option value="A">A</option><option value="B">B</option><option value="C">C</option>
+            </select></label>
+            <label>面板纖維方向<select id="plyDir">
+              <option value="0">平行跨距（強向，0°）</option>
+              <option value="90">垂直跨距（弱向，90°）</option>
+            </select></label>
+            <label>容許應力<select id="plyTerm">
+              <option value="short">短期（= 長期 × 2）</option>
+              <option value="long">長期</option>
+            </select></label>
+            <div id="plyAllow" class="hint"></div>
           </fieldset>
 
           <fieldset>
             <legend>次墊條</legend>
             <label>斷面<select id="secType"></select></label>
             <label id="secThkRow">管厚 t (mm)<select id="secThk"></select></label>
-            <div id="secCustom" class="custom" hidden></div>
             <label>次墊條間距 s<sub>1</sub> (mm)<input type="number" id="s1" value="244" step="10" min="0" /></label>
           </fieldset>
 
           <fieldset>
             <legend>主墊條</legend>
             <label>斷面<select id="priType"></select></label>
-            <div id="priCustom" class="custom" hidden></div>
+            <label id="priJointRow" class="inline check" hidden><input type="checkbox" id="priJoint" />
+              跨內有續接點（採繫接點容許彎矩 13.0 kN·m）</label>
             <label>主墊條間距 s<sub>2</sub> (mm)<input type="number" id="s2" value="600" step="10" min="0" /></label>
           </fieldset>
 
@@ -130,7 +139,7 @@
             <table class="dtable">
               <thead><tr>
                 <th>構件</th><th>斷面</th><th>跨距 L<br>(mm)</th><th>w<br>(kN/m)</th>
-                <th>f<sub>b</sub> / F<sub>b</sub><br>(MPa)</th><th>f<sub>v</sub> / F<sub>v</sub><br>(MPa)</th>
+                <th>彎曲<br>實際 / 容許</th><th>剪力<br>實際 / 容許</th>
                 <th>δ / δ<sub>a</sub><br>(mm)</th><th>最大跨距<br>(mm)</th><th>判定</th>
               </tr></thead>
               <tbody id="designRows"></tbody>
@@ -141,7 +150,7 @@
           <h3>斷面性質</h3>
           <div class="table-wrap">
             <table class="dtable">
-              <thead><tr><th>構件</th><th>斷面</th><th>I (cm⁴)</th><th>Z (cm³)</th><th>A<sub>w</sub> (cm²)</th><th>E (MPa)</th><th>單位重 (kg/m)</th></tr></thead>
+              <thead><tr><th>構件</th><th>斷面</th><th>I (cm⁴)</th><th>Z (cm³)</th><th>容許值</th><th>E (MPa)</th><th>單位重 (kg/m)</th></tr></thead>
               <tbody id="sectionRows"></tbody>
             </table>
           </div>
@@ -150,7 +159,9 @@
           <div id="sheets"></div>
         </div>
       </div>
-      <p class="disclaimer">合板容許應力及彈性模數預設值僅為假設，請依合板廠商資料或規範修正。鋼材容許應力取 F<sub>b</sub> = 0.6F<sub>y</sub>、F<sub>v</sub> = 0.4F<sub>y</sub>，未考慮側向扭轉挫屈及局部挫屈。TopBeam、BaseBeam 請輸入廠商提供之斷面性質。</p>
+      <p class="disclaimer">合板：依《木構造建築物設計及施工技術規範》§4.6 表 4.6-1～4.6-3、4.6-6（CNS 11671 結構用合板 1 級，全斷面，含水率 15%），剪力採層內剪斷（rolling shear）容許應力；短期容許應力為長期之 2 倍。
+        一般型鋼：F<sub>b</sub> = 0.6F<sub>y</sub>、F<sub>v</sub> = 0.4F<sub>y</sub>，未考慮側向扭轉挫屈及局部挫屈。
+        實固上頂樑、蜂巢鋼：採實固「系統模板」型錄（2022）公布之斷面性質及容許彎矩、容許剪力。</p>
     </section>
 
     <section class="card" id="formula">

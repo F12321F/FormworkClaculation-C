@@ -87,8 +87,26 @@ const D = require('../design.js');
 const steel = { Fy: 245, E: 200000 };
 const sec2C = M.steelSection(M.PRIMARY_OPTIONS[1], { steel });
 near(sec2C.I, 2 * 188e4, 1); near(sec2C.Fb, 147);
-// 自訂斷面未填 → missing
-assert.ok(M.steelSection(M.SECONDARY_OPTIONS[3], { steel, custom: {} }).missing);
+// 合板：規範表 4.6-1/4.6-3/4.6-6，短期 = 長期 × 2
+let pa = M.plywoodAllowable(18, 'A', '0', 'short');
+assert.strictEqual(pa.FbKgf, 120); assert.strictEqual(pa.FvKgf, 8); assert.strictEqual(pa.EKgf, 50e3);
+near(pa.Fb, 120 * 0.0980665, 1e-9); near(pa.E, 4903.3, 0.1);
+pa = M.plywoodAllowable(15, 'C', '0', 'long');
+assert.strictEqual(pa.FbKgf, 50); assert.strictEqual(pa.FvKgf, 4);
+pa = M.plywoodAllowable(18, 'B', '90', 'short');
+assert.strictEqual(pa.FbKgf, 100); assert.strictEqual(pa.EKgf, 40e3);
+
+// 實固產品（型錄值）
+const tb = M.steelSection(M.SECONDARY_OPTIONS[3], { steel });
+near(tb.I, 175.4e4); near(tb.Z, 26.0e3); near(tb.Mallow, 5.5e6); near(tb.Vallow, 17e3);
+const bb = M.steelSection(M.PRIMARY_OPTIONS[4], { steel });
+near(bb.I, 1260e4); near(bb.Mallow, 26.8e6); near(bb.Vallow, 90.9e3);
+const bbj = M.steelSection(M.PRIMARY_OPTIONS[4], { steel, joint: true });
+near(bbj.Mallow, 13.0e6); near(bbj.Vallow, 90e3);
+// 以容許彎矩檢核：TopBeam 簡支 w = 10 N/mm、L = 2000 → M = 5 kN·m (91%)
+const tbc = D.checkBeam(10, 2000, tb, D.SUPPORT.simple, { ratio: 360, abs: 0 });
+near(tbc.bend.act, 5.0); near(tbc.rb, 5 / 5.5, 1e-9); near(tbc.shear.act, 10);
+near(D.checkBeam(10, tbc.Lmax, tb, D.SUPPORT.simple, { ratio: 360, abs: 0 }).ratio, 1, 1e-6);
 
 // ---- 梁檢核 ----
 // 簡支：w = 10 N/mm, L = 1000 mm → M = 1.25e6 N·mm, V = 5000 N, δ = 5wL⁴/384EI
@@ -106,7 +124,7 @@ const bc = D.checkBeam(10, 800, sec, D.SUPPORT.continuous, { ratio: 270, abs: 2 
 near(D.checkBeam(10, bc.Lmax, sec, D.SUPPORT.continuous, { ratio: 270, abs: 2 }).ratio, 1, 1e-6);
 
 // ---- 系統設計 ----
-const ply = M.plywoodSection(18, M.PLYWOOD_DEFAULT);
+const ply = M.plywoodSection(18, M.plywoodAllowable(18, 'A', '0', 'short'));
 const res = D.designFormwork({
   pressure: 60, plywood: ply,
   secondary: M.steelSection(M.SECONDARY_OPTIONS[0], { steel, thickness: 2.3 }),

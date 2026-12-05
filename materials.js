@@ -12,10 +12,42 @@
     { key: '3050x1525', w: 1525, l: 3050, label: '3050 × 1525' },
   ];
   const PLYWOOD_THICKNESS = [18, 15];
-  // 預設容許值（假設值，請依廠商資料或規範修正）
-  const PLYWOOD_DEFAULT = { Fb: 12, Fv: 1.0, E: 6000 };
+  const KGF = 0.0980665; // 1 kgf/cm² = 0.0980665 MPa
 
-  /** 合板單位寬度 (b = 1000 mm) 斷面性質 */
+  /**
+   * 結構用合板 1 級容許應力及彈性模數（全斷面，含水率 15%）
+   * 出處：木構造建築物設計及施工技術規範 第四章 §4.6
+   *   表 4.6-1 面板纖維平行方向之長期容許彎應力 Lfb（A / B / C）
+   *   表 4.6-2 面板纖維垂直方向之長期容許撓曲應力 Lfb
+   *   表 4.6-3 層內剪斷（rolling shear）長期容許應力 Lfr（0°、90°）
+   *   表 4.6-6 受彎彈性模數 E（0°、90°）
+   * 單位：kgf/cm²；短期容許應力為長期之 2 倍
+   */
+  const PLYWOOD_CODE = {
+    15: { plies: 7, fb0: { A: 60, B: 55, C: 50 }, fb90: { A: 50, B: 50, C: 50 }, fr: { A: 4, B: 4, C: 4 }, E0: 50e3, E90: 40e3 },
+    18: { plies: 7, fb0: { A: 60, B: 55, C: 50 }, fb90: { A: 50, B: 50, C: 50 }, fr: { A: 4, B: 4, C: 4 }, E0: 50e3, E90: 40e3 },
+  };
+
+  /**
+   * 合板容許應力 (MPa)
+   * @param {number} t 厚度 mm
+   * @param {'A'|'B'|'C'} grade CNS 11671 等級
+   * @param {'0'|'90'} dir 面板纖維方向與跨距：'0' 平行（強向）、'90' 垂直（弱向）
+   * @param {'short'|'long'} term 短期 / 長期
+   */
+  function plywoodAllowable(t, grade, dir, term) {
+    const c = PLYWOOD_CODE[t];
+    const k = term === 'long' ? 1 : 2;
+    const fbL = dir === '90' ? c.fb90[grade] : c.fb0[grade];
+    const frL = c.fr[grade];
+    const E = dir === '90' ? c.E90 : c.E0;
+    return {
+      FbKgf: fbL * k, FvKgf: frL * k, EKgf: E,
+      Fb: fbL * k * KGF, Fv: frL * k * KGF, E: E * KGF,
+    };
+  }
+
+  /** 合板單位寬度 (b = 1000 mm) 斷面性質（全斷面） */
   function plywoodSection(t, mat) {
     const b = 1000;
     return {
@@ -65,19 +97,37 @@
     C150: { name: 'C 150×75×6.5×10', h: 150, b: 75, tw: 6.5, tf: 10, A: 2371, I: 861e4, Z: 115e3, kg: 18.6 },
   };
 
+  // ---------- 實固股份有限公司（SUCOOT）產品 ----------
+  // 出處：實固官網產品頁及「系統模板」型錄（2022）
+  //   上頂樑 Top Beam：型錄 p.11；蜂巢鋼 Base Beam：型錄 p.3
+  // 容許彎矩、容許剪力為廠商公布值，直接用於檢核
+  const SUCOOT = {
+    TopBeam: {
+      name: '上頂樑 TopBeam 135×50×2.3', depth: 135, material: 'SGH490',
+      Fy: 365, E: 200000, A: 560, I: 175.4e4, Z: 26.0e3, kg: 5.5,
+      Mallow: 5.5e6, Vallow: 17e3, // N·mm、N
+    },
+    BaseBeam: {
+      name: '蜂巢鋼 BaseBeam 160×200×3.2', depth: 200, material: 'SM490A',
+      Fy: 355, E: 200000, A: 1655, Ag: 2300, I: 1260e4, Z: 126e3,
+      Mallow: 26.8e6, Vallow: 90.9e3,
+      MallowJoint: 13.0e6, VallowJoint: 90e3, // 繫接點（4 顆 A325 5/8" 螺栓）
+    },
+  };
+
   // ---------- 構件選項 ----------
   const SECONDARY_OPTIONS = [
     { key: 'SHS50', label: '方管 □50×50', tube: 50 },
     { key: 'SHS100', label: '方管 □100×100', tube: 100 },
     { key: 'C75', label: '槽鋼 C75×40', channel: 'C75' },
-    { key: 'TopBeam', label: 'TopBeam 135×50（自訂斷面性質）', custom: true, depth: 135 },
+    { key: 'TopBeam', label: '實固 上頂樑 TopBeam 135×50', sucoot: 'TopBeam' },
   ];
   const PRIMARY_OPTIONS = [
     { key: '2C75', label: '雙 C 槽鋼 2C75×40', channel: 'C75', count: 2 },
     { key: '2C100', label: '雙 C 槽鋼 2C100×50', channel: 'C100', count: 2 },
     { key: '2C125', label: '雙 C 槽鋼 2C125×65', channel: 'C125', count: 2 },
     { key: '2C150', label: '雙 C 槽鋼 2C150×75', channel: 'C150', count: 2 },
-    { key: 'BaseBeam', label: 'BaseBeam（自訂斷面性質）', custom: true },
+    { key: 'BaseBeam', label: '實固 蜂巢鋼 BaseBeam 160×200', sucoot: 'BaseBeam' },
   ];
 
   /**
@@ -85,8 +135,8 @@
    * @param {object} opt   SECONDARY_OPTIONS / PRIMARY_OPTIONS 之項目
    * @param {object} o
    * @param {number} [o.thickness] 方管管厚 (mm)
-   * @param {object} o.steel  { Fy, E }
-   * @param {object} [o.custom] 自訂：{ I(cm⁴), Z(cm³), Aw(cm²), E, Fb, Fv }
+   * @param {object} o.steel  { Fy, E }（一般型鋼用）
+   * @param {boolean} [o.joint] 實固構件跨內有續接點時，改用繫接點容許值
    */
   function steelSection(opt, o) {
     const { steel } = o;
@@ -108,19 +158,20 @@
         kg: n * c.kg, E, Fb, Fv,
       };
     }
-    // 自訂斷面
-    const c = o.custom || {};
-    const vals = [c.I, c.Z, c.Aw, c.E, c.Fb, c.Fv];
-    const missing = !vals.every((v) => Number.isFinite(v) && v > 0);
+    // 實固產品：以廠商容許彎矩、容許剪力檢核
+    const d = SUCOOT[opt.sucoot];
+    const joint = !!(o.joint && d.MallowJoint);
     return {
-      name: opt.label.replace(/（.*）/, ''), depth: c.depth || opt.depth || 0, custom: true, missing,
-      I: c.I * 1e4, Z: c.Z * 1e3, Aw: c.Aw * 100, shearFactor: 1,
-      E: c.E, Fb: c.Fb, Fv: c.Fv,
+      name: d.name + (joint ? '（含續接點）' : ''), depth: d.depth, maker: true, joint,
+      I: d.I, Z: d.Z, A: d.A, kg: d.kg, E: d.E, Fy: d.Fy,
+      Mallow: joint ? d.MallowJoint : d.Mallow,
+      Vallow: joint ? d.VallowJoint : d.Vallow,
     };
   }
 
   const api = {
-    PLYWOOD_SIZES, PLYWOOD_THICKNESS, PLYWOOD_DEFAULT, plywoodSection,
+    PLYWOOD_SIZES, PLYWOOD_THICKNESS, PLYWOOD_CODE, KGF, plywoodAllowable, plywoodSection,
+    SUCOOT,
     TUBE_THICKNESS, squareTubeProps, CHANNELS,
     SECONDARY_OPTIONS, PRIMARY_OPTIONS, steelSection,
   };

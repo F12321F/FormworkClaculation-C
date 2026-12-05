@@ -23,23 +23,34 @@
   function checkBeam(w, L, sec, coef, defl) {
     const M = coef.m * w * L * L;
     const V = coef.v * w * L;
-    const fb = M / sec.Z;
-    const fv = (sec.shearFactor * V) / sec.Aw;
     const delta = (coef.d * w * L ** 4) / (sec.E * sec.I);
     const deltaAllow = Math.min(L / defl.ratio, defl.abs > 0 ? defl.abs : Infinity);
 
-    const rb = fb / sec.Fb, rv = fv / sec.Fv, rd = delta / deltaAllow;
+    let bend, shear, Lb, Lv;
+    if (sec.Mallow) {
+      // 廠商公布之容許彎矩、容許剪力
+      bend = { act: M / 1e6, allow: sec.Mallow / 1e6, unit: 'kN·m', sym: 'M' };
+      shear = { act: V / 1e3, allow: sec.Vallow / 1e3, unit: 'kN', sym: 'V' };
+      Lb = Math.sqrt(sec.Mallow / (coef.m * w));
+      Lv = sec.Vallow / (coef.v * w);
+    } else {
+      const fb = M / sec.Z;
+      const fv = (sec.shearFactor * V) / sec.Aw;
+      bend = { act: fb, allow: sec.Fb, unit: 'MPa', sym: 'f<sub>b</sub>' };
+      shear = { act: fv, allow: sec.Fv, unit: 'MPa', sym: 'f<sub>v</sub>' };
+      Lb = Math.sqrt((sec.Fb * sec.Z) / (coef.m * w));
+      Lv = (sec.Fv * sec.Aw) / (sec.shearFactor * coef.v * w);
+    }
+    const rb = bend.act / bend.allow, rv = shear.act / shear.allow, rd = delta / deltaAllow;
 
     // 容許最大跨距
-    const Lb = Math.sqrt((sec.Fb * sec.Z) / (coef.m * w));
-    const Lv = (sec.Fv * sec.Aw) / (sec.shearFactor * coef.v * w);
     const Ld1 = Math.cbrt((sec.E * sec.I) / (coef.d * w * defl.ratio));
     const Ld2 = defl.abs > 0 ? Math.pow((defl.abs * sec.E * sec.I) / (coef.d * w), 0.25) : Infinity;
     const Lmax = Math.min(Lb, Lv, Ld1, Ld2);
     const ctrl = Lmax === Lb ? '彎矩' : Lmax === Lv ? '剪力' : '撓度';
 
     return {
-      w, L, M, V, fb, fv, delta, deltaAllow, rb, rv, rd,
+      w, L, M, V, bend, shear, fb: bend.act, fv: shear.act, delta, deltaAllow, rb, rv, rd,
       ratio: Math.max(rb, rv, rd), ok: rb <= 1 && rv <= 1 && rd <= 1,
       Lmax, Lctrl: ctrl,
     };
@@ -75,10 +86,6 @@
 
     const coefPrimary = SUPPORT[p.primarySupport] || coef;
     const add = (key, label, sec, w, L, tribLabel, c = coef) => {
-      if (sec.missing) {
-        members.push({ key, label, sec, missing: true });
-        return;
-      }
       members.push({ key, label, sec, tribLabel, supportLabel: c.label, ...checkBeam(w, L, sec, c, p.defl) });
     };
 
@@ -99,9 +106,8 @@
     tie.ratio = tie.capacity ? tieForce / tie.capacity : null;
     tie.ok = tie.capacity ? tie.ratio <= 1 : null;
 
-    const checked = members.filter((m) => !m.missing);
-    const allOk = checked.every((m) => m.ok) && tie.ok !== false && checked.length === members.length;
-    return { ok: true, coef, members, tie, allOk, incomplete: checked.length !== members.length };
+    const allOk = members.every((m) => m.ok) && tie.ok !== false;
+    return { ok: true, coef, members, tie, allOk };
   }
 
   /** 合板片數估算：每一面取較省之擺放方向 */

@@ -87,3 +87,6 @@ code { font-size: .9em; }
 #design label > span { flex: 1; }
 #design input[type=number] { width: 8.5rem; }
 #design select { width: 62%; }
+.dtable td:first-child, .dtable td:nth-child(2) { white-space: normal; min-width: 6.5rem; }
+.dtable td:nth-child(2) { max-width: 11rem; }
+.dtable td, .dtable th { padding-left: .3rem; padding-right: .3rem; }
