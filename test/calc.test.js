@@ -202,4 +202,18 @@ const tr = M.TIE_RODS;
 near(tr.find((x) => x.key === 'BS17').safeKN, 7200 * 0.00980665, 1e-9);
 assert.strictEqual(tr.find((x) => x.key === 'BS10').safeKgf, 2200); // 螺帽控制
 assert.strictEqual(tr.find((x) => x.key === 'BS12').safeKgf, 2800);
+// 撓度只設絕對值或只設 L/n
+const bAbs = D.checkBeam(10, 800, sec, D.SUPPORT.continuous, { ratio: 0, abs: 3 });
+near(bAbs.deltaAllow, 3);
+near(D.checkBeam(10, bAbs.Lmax, sec, D.SUPPORT.continuous, { ratio: 0, abs: 3 }).ratio, 1, 1e-6);
+const bRat = D.checkBeam(10, 900, sec, D.SUPPORT.simple, { ratio: 360, abs: 0 });
+near(bRat.deltaAllow, 2.5);
+const wmR = D.maxLoad(tb, 1500, D.SUPPORT.continuous, { ratio: 360, abs: 0 });
+near(D.checkBeam(wmR, 1500, tb, D.SUPPORT.continuous, { ratio: 360, abs: 0 }).ratio, 1, 1e-9);
+// 合板與鋼材分別採用撓度限制
+const r2 = D.designFormwork({
+  pressure: 60, plywood: ply, secondary: tb, primary: bb, s1: 250, s2: 900, s3: 1200,
+  support: 'continuous', deflPly: { ratio: 0, abs: 3 }, deflSteel: { ratio: 360, abs: 0 },
+});
+near(r2.members[0].deltaAllow, 3); near(r2.members[1].deltaAllow, 2.5); near(r2.members[2].deltaAllow, 1200 / 360);
 console.log('Layout tests passed');

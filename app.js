@@ -18,6 +18,14 @@
     'hydrostatic-forced': '全液壓（使用者指定）', 'hydrostatic-rate': '液壓（牆 R > 4.5 m/h）',
   };
 
+  // 使用率狀態
+  const statusOf = (ratio, warn) => (ratio > 1 ? 'ng' : ratio > warn ? 'warn' : 'ok');
+  const RANK = { ok: 0, warn: 1, ng: 2 };
+  const worst = (list) => list.reduce((a, b) => (RANK[b] > RANK[a] ? b : a), 'ok');
+  const TAG = { ok: '<span class="st ok">OK</span>', warn: '<span class="st warn">⚠ 警示</span>', ng: '<span class="st ng">NG</span>' };
+  const OVERALL = { ok: '全部 OK', warn: '⚠ 有項目接近上限', ng: '有項目 NG' };
+  const deflTxt = (m) => [m.defl.abs > 0 ? `≤ ${m.defl.abs} mm` : '', m.defl.ratio > 0 ? `L/${m.defl.ratio}` : ''].filter(Boolean).join('、');
+
   // ------------------------------------------------------------ 初始化
   const fill = (sel, items) => {
     sel.innerHTML = '';
@@ -73,6 +81,9 @@
   $('btnPdf').addEventListener('click', () => window.print());
   window.addEventListener('beforeprint', () => {
     $('printDate').textContent = `列印日期：${new Date().toLocaleDateString('zh-TW')}`;
+    const info = [['工程', 'projName'], ['客戶', 'projClient'], ['構件', 'projItem'], ['', 'projCompany']]
+      .map(([k, id]) => ($(id).value.trim() ? (k ? `${k}：${$(id).value.trim()}` : $(id).value.trim()) : '')).filter(Boolean);
+    $('printInfo').textContent = info.join('　');
     [zChart, zElev, zPlan].forEach((z) => z.reset());
   });
 
@@ -80,7 +91,7 @@
   function clearAll(msg) {
     const e = $('errors'); e.hidden = false; e.innerHTML = msg;
     ['pmax', 'pmaxTf', 'governs', 'formulaUsed'].forEach((id) => { $(id).textContent = id.startsWith('pmax') ? '—' : ''; });
-    ['detail', 'notes', 'chart', 'elev', 'plan', 'bom', 'layoutNotes', 'designRows', 'designNotes', 'sectionRows'].forEach((id) => { $(id).innerHTML = ''; });
+    ['summary', 'detail', 'notes', 'chart', 'elev', 'plan', 'bom', 'layoutNotes', 'designRows', 'designNotes', 'sectionRows'].forEach((id) => { $(id).innerHTML = ''; });
     $('designBadge').textContent = ''; $('designBadge').className = 'badge';
   }
 
@@ -153,7 +164,10 @@
     const q = (r.pmax * c.factor) / 1000; // N/mm²
     const coef = D.SUPPORT[$('support').value];
     const coefPri = c.isWall ? coef : D.SUPPORT.simple;
-    const defl = { ratio: num('deflRatio') || 360, abs: num('deflAbs') || 0 };
+    const deflPly = { ratio: num('plyDeflRatio') || 0, abs: num('plyDeflAbs') || 0 };
+    const deflSteel = { ratio: num('stDeflRatio') || 0, abs: num('stDeflAbs') || 0 };
+    const target = Math.min(1, Math.max(0.5, (num('warnPct') || 90) / 100)); // 自動間距目標使用率 = 警示門檻
+    document.querySelectorAll('.warnPctTxt').forEach((e) => { e.textContent = Math.round(target * 100); });
     const steel = { Fy: num('steelFy'), E: num('steelE') };
     const tieOpt = M.TIE_RODS.find((x) => x.key === $('tieType').value);
     $('tieCapRow').hidden = !!tieOpt;
@@ -180,7 +194,7 @@
     const size = M.PLYWOOD_SIZES.find((s) => s.key === $('plySize').value);
 
     // 次墊條最大間距
-    let s1max = $('s1auto').checked ? floor10(D.maxSpan(plywood, q * plywood.b, coef, defl)) : num('s1');
+    let s1max = $('s1auto').checked ? floor10(D.maxSpan(plywood, (q * plywood.b) / target, coef, deflPly)) : num('s1');
     s1max = Math.max(50, s1max || 0);
     if ($('s1auto').checked) $('s1').value = s1max;
 
@@ -198,10 +212,10 @@
     let s2max;
     const lim = [];
     if ($('s2auto').checked) {
-      const a = D.maxSpan(secondary, q * L1.s1act, coef, defl);
-      const b = D.maxLoad(primary, L1.s3act, coefPri, defl) / q;
+      const a = D.maxSpan(secondary, (q * L1.s1act) / target, coef, deflSteel);
+      const b = (D.maxLoad(primary, L1.s3act, coefPri, deflSteel) * target) / q;
       lim.push(['次墊條', a], ['主墊條', b]);
-      if (tieCap > 0) lim.push(['繫桿', (tieCap * 1000) / (tieShare * q * L1.s3act)]);
+      if (tieCap > 0) lim.push(['繫桿', (target * tieCap * 1000) / (tieShare * q * L1.s3act)]);
       const unit = parseFloat($('s2round').value) || 100;
       s2max = Math.floor(Math.min(...lim.map((x) => x[1])) / unit) * unit;
       $('s2').value = s2max;
@@ -216,7 +230,7 @@
     const res = D.designFormwork({
       pressure: r.pmax * c.factor, plywood, secondary, primary,
       s1: L.s1act, s2: L.s2act, s3: L.s3act,
-      support: $('support').value, defl,
+      support: $('support').value, deflPly, deflSteel,
       tieCapacity: tieCap > 0 ? tieCap : 0,
       primarySupport: c.isWall ? undefined : 'simple', tieShare,
     });
@@ -225,34 +239,42 @@
       return;
     }
     $('designErrors').hidden = true;
-    renderChecks(res, { plywood, secondary, primary, L, c, size, pd: r.pmax * c.factor, q, tieOpt });
-    renderLayout(L, { plywood, secondary, primary, c, size, t, orient, tieOpt });
+    const chk = renderChecks(res, { plywood, secondary, primary, L, c, size, pd: r.pmax * c.factor, q, tieOpt, warn: target });
+    const bom = renderLayout(L, { plywood, secondary, primary, c, size, t, orient, tieOpt });
+    renderSummary(chk, bom, L);
   }
 
   function renderChecks(res, o) {
-    const verdict = (ok) => (ok ? '<span class="ok">OK</span>' : '<span class="ng">NG</span>');
+    const st = (ratio) => statusOf(ratio, o.warn);
     const dp = (x) => (x.unit === 'MPa' && x.allow < 5 ? 3 : 2);
-    const cell = (x, ratio) => `${fmt(x.act, dp(x))} / ${fmt(x.allow, dp(x))} ${x.unit}<br><span class="sub-cell ${ratio > 1 ? 'ng' : ''}">${fmt(ratio * 100, 0)}%</span>`;
+    const pct = (ratio) => `<span class="pct ${st(ratio)}">${fmt(ratio * 100, 0)}%</span> ${TAG[st(ratio)]}`;
+    const cell = (x, ratio) => `${fmt(x.act, dp(x))} / ${fmt(x.allow, dp(x))} ${x.unit}<br>${pct(ratio)}`;
+    const items = [];
     let html = res.members.map((m) => `<tr>
         <td>${m.label}<br><span class="sub-cell">${m.tribLabel}，${m.supportLabel}</span></td>
         <td>${m.sec.name}</td><td>${fmt(m.L, 0)}</td><td>${fmt(m.w, 2)}</td>
         <td>${cell(m.bend, m.rb)}</td><td>${cell(m.shear, m.rv)}</td>
-        <td>${fmt(m.delta, 2)} / ${fmt(m.deltaAllow, 2)}<br><span class="sub-cell ${m.rd > 1 ? 'ng' : ''}">${fmt(m.rd * 100, 0)}%</span></td>
+        <td>${fmt(m.delta, 2)} / ${fmt(m.deltaAllow, 2)} mm <span class="sub-cell">（${deflTxt(m)}）</span><br>${pct(m.rd)}</td>
         <td>${fmt(m.Lmax, 0)}<br><span class="sub-cell">${m.Lctrl}控制</span></td>
-        <td>${verdict(m.ok)}</td></tr>`).join('');
+        <td>${TAG[worst([st(m.rb), st(m.rv), st(m.rd)])]}</td></tr>`).join('');
+    res.members.forEach((m) => items.push({ label: m.label, ratio: m.ratio, status: st(m.ratio),
+      ctrl: [['彎矩', m.rb], ['剪力', m.rv], ['撓度', m.rd]].reduce((a, b) => (b[1] > a[1] ? b : a))[0] }));
     const t = res.tie;
     html += `<tr><td>繫桿</td><td>拉力 T = ${t.share === 1 ? '' : '½·'}P·s<sub>2</sub>·s<sub>3</sub></td>
-      <td colspan="5">T = ${fmt(t.force, 2)} kN${t.capacity ? ` / 容許 ${fmt(t.capacity, 1)} kN
-        <span class="sub-cell ${t.ratio > 1 ? 'ng' : ''}">（${fmt(t.ratio * 100, 0)}%）</span>` : '（未輸入容許拉力）'}</td>
-      <td>—</td><td>${t.capacity ? verdict(t.ok) : '<span class="sub-cell">未檢核</span>'}</td></tr>`;
+      <td colspan="5">T = ${fmt(t.force, 2)} kN${t.capacity ? ` / 容許 ${fmt(t.capacity, 1)} kN　${pct(t.ratio)}` : '（未輸入容許拉力）'}</td>
+      <td>—</td><td>${t.capacity ? TAG[st(t.ratio)] : '<span class="sub-cell">未檢核</span>'}</td></tr>`;
+    if (t.capacity) items.push({ label: '繫桿', ratio: t.ratio, status: st(t.ratio), ctrl: '拉力' });
     $('designRows').innerHTML = html;
 
+    const overall = worst(items.map((x) => x.status));
     const badge = $('designBadge');
-    badge.textContent = res.allOk ? '全部 OK' : '有構件 NG';
-    badge.className = `badge ${res.allOk ? 'ok' : 'ng'}`;
+    badge.textContent = OVERALL[overall];
+    badge.className = `badge ${overall}`;
 
     const notes = [`設計側壓力 P = ${fmt(o.pd, 2)} kPa；間距採配置圖之實際最大值：s₁ = ${fmt(o.L.s1act, 0)}、s₂ = ${fmt(o.L.s2act, 0)}、s₃ = ${fmt(o.L.s3act, 0)} mm。`];
     res.members.filter((m) => !m.ok).forEach((m) => notes.push(`${m.label}不足：跨距須 ≤ ${fmt(floor10(m.Lmax), 0)} mm，或改用較大斷面。`));
+    res.members.filter((m) => m.ok && m.ratio > o.warn).forEach((m) => notes.push(`⚠ ${m.label}使用率 ${fmt(m.ratio * 100, 0)}% 接近上限，建議縮小間距預留餘裕。`));
+    if (t.capacity && t.ok && t.ratio > o.warn) notes.push(`⚠ 繫桿使用率 ${fmt(t.ratio * 100, 0)}% 接近上限。`);
     if (t.capacity && !t.ok) notes.push('繫桿拉力超過容許值，請縮小主墊條間距或繫桿間距，或改用較高容量之繫桿。');
     if (!o.c.isWall) notes.push('柱模：主墊條（柱箍）為兩端繫桿支承之單跨，以簡支梁檢核，每支繫桿承受柱箍載重之一半。');
     if (o.primary.joint) notes.push('蜂巢鋼有續接，採繫接點容許彎矩 13.0 kN·m、容許剪力 90 kN 檢核（4 組 5/8" A325 螺栓）。');
@@ -272,6 +294,7 @@
         : `F<sub>b</sub> = ${fmt(s.Fb, 2)}，F<sub>v</sub> = ${fmt(s.Fv, s.Fv < 5 ? 3 : 1)} MPa`}</td>
       <td>${fmt(s.E, 0)}</td><td>${s.kg ? fmt(s.kg, 2) : '—'}</td></tr>`;
     $('sectionRows').innerHTML = prow('合板（每 m 寬）', o.plywood) + prow('次墊條', o.secondary) + prow('主墊條', o.primary);
+    return { overall, items, res };
   }
 
   function renderLayout(L, o) {
@@ -297,24 +320,34 @@
     $('plan').innerHTML = pv.svg; zPlan.setBase(...pv.vb);
 
     // 材料數量表
-    const rows = [];
+    const nQty = Math.max(1, Math.round(num('projQty') || 1));
+    const items = [];
     const ply = L.quantities.plywood;
     const pieceTxt = ply.list.map((g) => `${Math.round(g.w)}×${Math.round(g.h)} × ${g.n}`).join('、');
-    rows.push([`${thkName} t=${t} mm`, `${size.w}×${size.l}`, `${ply.sheets} 片`, `裁切片：${pieceTxt}`]);
+    items.push({ key: `ply-${size.key}-${t}`, name: `${thkName} t=${t} mm`, spec: `${size.w}×${size.l}`, qty: ply.sheets, unit: '片', note: `裁切片：${pieceTxt}` });
     Object.entries(L.quantities.secondary).forEach(([l, n]) => {
       const kg = secondary.kg ? `約 ${fmt(secondary.kg * l / 1000 * n, 0)} kg` : '';
-      rows.push([`次墊條 ${shortName(secondary)}`, secondary.lengths ? `TB${l}` : `L = ${l} mm`, `${n} 支`, kg]);
+      items.push({ key: `sec-${$('secType').value}-${l}`, name: `次墊條 ${shortName(secondary)}`, spec: secondary.lengths ? `TB${l}` : `L = ${l} mm`, qty: n, unit: '支', note: kg });
     });
     Object.entries(L.quantities.primary).forEach(([l, n]) => {
       const w = primary.unitWeights ? primary.unitWeights[l] * n : (primary.kg ? primary.kg * l / 1000 * n : null);
-      rows.push([`主墊條 ${shortName(primary)}`, primary.lengths ? `BB${l}` : `L = ${Math.round(l)} mm`, `${n} 支`, w ? `約 ${fmt(w, 0)} kg` : '']);
+      items.push({ key: `pri-${$('priType').value}-${Math.round(l)}`, name: `主墊條 ${shortName(primary)}`, spec: primary.lengths ? `BB${l}` : `L = ${Math.round(l)} mm`, qty: n, unit: '支', note: w ? `約 ${fmt(w, 0)} kg` : '' });
     });
     if (L.splices > 0) {
-      rows.push(['蜂巢鋼續接螺栓', M.BASEBEAM_SPLICE.spec, `${L.splices * M.BASEBEAM_SPLICE.bolts} 組`, `續接處 ${L.splices} 處 × 4 組`]);
+      items.push({ key: 'bolt-a325-58', name: '蜂巢鋼續接螺栓', spec: M.BASEBEAM_SPLICE.spec, qty: L.splices * M.BASEBEAM_SPLICE.bolts, unit: '組', note: `續接處 ${L.splices} 處 × 4 組` });
     }
-    rows.push([o.tieOpt ? `繫桿 實固${o.tieOpt.label}` : '繫桿（含螺帽、墊板）', `長約 ${Math.ceil(L.tieLen / 50) * 50} mm`, `${L.quantities.ties} 支`, `${L.levels} 層 × ${L.tiesPerLevel} 支`]);
-    $('bom').innerHTML = `<thead><tr><th>材料</th><th>規格</th><th>數量</th><th>備註</th></tr></thead><tbody>${
-      rows.map((r) => `<tr>${r.map((x) => `<td>${x}</td>`).join('')}</tr>`).join('')}</tbody>`;
+    const tieLenR = Math.ceil(L.tieLen / 50) * 50;
+    items.push({ key: `tie-${$('tieType').value}`, name: o.tieOpt ? `繫桿 實固${o.tieOpt.label}` : '繫桿（含螺帽、墊板）', spec: `長約 ${tieLenR} mm`, qty: L.quantities.ties, unit: '支', note: `${L.levels} 層 × ${L.tiesPerLevel} 支` });
+
+    const prices = loadPrices();
+    $('bom').innerHTML = `<thead><tr><th>材料</th><th>規格</th><th>每座數量</th><th>總數量<br>（× ${nQty} 座）</th>
+      <th>單價（元）</th><th>複價（元）</th><th>備註</th></tr></thead><tbody>${
+      items.map((it) => `<tr data-key="${it.key}" data-qty="${it.qty * nQty}">
+        <td>${it.name}</td><td>${it.spec}</td><td>${it.qty} ${it.unit}</td><td><b>${it.qty * nQty}</b> ${it.unit}</td>
+        <td><input type="number" class="price" min="0" step="any" value="${prices[it.key] ?? ''}" placeholder="—" /></td>
+        <td class="sub">—</td><td>${it.note}</td></tr>`).join('')}
+      <tr class="total"><td colspan="5">合計（未稅，僅含上列材料）</td><td id="bomTotal">—</td><td></td></tr></tbody>`;
+    const total = recalcPrices();
 
     const f0 = L.faces[0];
     const notes = [
@@ -327,7 +360,53 @@
       '數量為估算值，未計損耗、轉用及牆端模。',
     ].filter(Boolean);
     $('layoutNotes').innerHTML = notes.map((n) => `<li>${n}</li>`).join('');
+    return { items, nQty, total };
   }
+  // ------------------------------------------------------------ 估價
+  function loadPrices() {
+    try { return JSON.parse(localStorage.getItem('fw-prices') || '{}'); } catch (e) { return {}; }
+  }
+  function savePrice(key, v) {
+    const p = loadPrices();
+    if (v === '' || !Number.isFinite(parseFloat(v))) delete p[key]; else p[key] = parseFloat(v);
+    try { localStorage.setItem('fw-prices', JSON.stringify(p)); } catch (e) { /* 無法儲存時忽略 */ }
+  }
+  const money = (v) => Math.round(v).toLocaleString('zh-TW');
+  function recalcPrices() {
+    let total = 0, any = false;
+    document.querySelectorAll('#bom tr[data-key]').forEach((tr) => {
+      const v = parseFloat(tr.querySelector('.price').value);
+      const sub = tr.querySelector('.sub');
+      if (Number.isFinite(v)) { const x = v * parseFloat(tr.dataset.qty); total += x; any = true; sub.textContent = money(x); }
+      else sub.textContent = '—';
+    });
+    $('bomTotal').textContent = any ? money(total) : '—';
+    const st = $('sumTotal');
+    if (st) st.textContent = any ? `${money(total)} 元` : '未輸入單價';
+    return any ? total : null;
+  }
+  $('bom').addEventListener('input', (e) => {
+    if (!e.target.classList.contains('price')) return;
+    savePrice(e.target.closest('tr').dataset.key, e.target.value);
+    recalcPrices();
+  });
+
+  // ------------------------------------------------------------ 摘要
+  function renderSummary(chk, bom, L) {
+    const q = (k) => bom.items.filter((x) => x.key.startsWith(k)).reduce((a, x) => a + x.qty * bom.nQty, 0);
+    $('summary').innerHTML = `
+      <div class="sum-status ${chk.overall}">模板檢核：${OVERALL[chk.overall]}</div>
+      <div class="sum-items">${chk.items.map((x) => `<span class="chip ${x.status}">${x.label} ${fmt(x.ratio * 100, 0)}%<small>${x.ctrl}</small></span>`).join('')}</div>
+      <div class="sum-qty">
+        <div><b>${q('ply')}</b> 片<small>夾板</small></div>
+        <div><b>${q('sec')}</b> 支<small>次墊條</small></div>
+        <div><b>${q('pri')}</b> 支<small>主墊條</small></div>
+        <div><b>${q('tie')}</b> 支<small>繫桿</small></div>
+      </div>
+      <div class="sum-spacing">次墊條 ≤ ${Math.round(L.s1act)} mm・主墊條 ≤ ${Math.round(L.s2act)} mm（${L.levels} 層）・繫桿間距 ${Math.round(L.s3act)} mm${bom.nQty > 1 ? `・共 ${bom.nQty} 座` : ''}</div>
+      <div class="sum-total">材料估價：<b id="sumTotal">${bom.total !== null ? `${money(bom.total)} 元` : '未輸入單價'}</b></div>`;
+  }
+
 
   // 列印用輸入摘要
   function buildInputSummary() {

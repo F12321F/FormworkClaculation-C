@@ -123,6 +123,43 @@ svg text { fill: var(--fg); font-family: system-ui, "Noto Sans TC", "Microsoft J
 .drawing .lbl2 { fill: var(--muted); }
 .drawing .title { font-weight: 700; }
 
+/* ---------- 狀態 ---------- */
+:root { --ok: #15803d; --warn: #b45309; --warn-bg: #fef3c7; --ok-bg: #dcfce7; --ng-bg: #fee2e2; }
+@media (prefers-color-scheme: dark) { :root { --ok: #4ade80; --warn: #fbbf24; --warn-bg: #422006; --ok-bg: #052e16; --ng-bg: #450a0a; } }
+.st { display: inline-block; font-size: .72rem; font-weight: 700; padding: 0 .4rem; border-radius: 4px; line-height: 1.5; white-space: nowrap; }
+.st.ok { color: var(--ok); background: var(--ok-bg); }
+.st.warn { color: var(--warn); background: var(--warn-bg); }
+.st.ng { color: #fff; background: var(--err); }
+.pct { font-weight: 700; font-size: .8rem; }
+.pct.ok { color: var(--ok); } .pct.warn { color: var(--warn); } .pct.ng { color: var(--err); }
+.badge.warn { border-color: var(--warn); color: var(--warn); background: var(--warn-bg); }
+.badge.ok { background: var(--ok-bg); }
+.badge.ng { background: var(--ng-bg); }
+.legend-status { font-size: .82rem; color: var(--muted); margin: 0 0 .5rem; }
+.summary { margin-top: .7rem; border: 1px solid var(--border); border-radius: 10px; padding: .6rem .7rem; }
+.summary:empty { display: none; }
+.sum-status { font-weight: 800; font-size: 1.05rem; padding: .25rem .6rem; border-radius: 6px; text-align: center; }
+.sum-status.ok { color: var(--ok); background: var(--ok-bg); }
+.sum-status.warn { color: var(--warn); background: var(--warn-bg); }
+.sum-status.ng { color: #fff; background: var(--err); }
+.sum-items { display: flex; flex-wrap: wrap; gap: .35rem; margin: .5rem 0; justify-content: center; }
+.chip { font-size: .8rem; padding: .1rem .5rem; border-radius: 999px; border: 1px solid; font-weight: 600; }
+.chip small { font-weight: 400; margin-left: .25rem; opacity: .8; }
+.chip.ok { color: var(--ok); border-color: var(--ok); }
+.chip.warn { color: var(--warn); border-color: var(--warn); background: var(--warn-bg); }
+.chip.ng { color: var(--err); border-color: var(--err); background: var(--ng-bg); }
+.sum-qty { display: grid; grid-template-columns: repeat(4, 1fr); gap: .3rem; text-align: center; }
+.sum-qty b { font-size: 1.3rem; color: var(--accent); }
+.sum-qty small { display: block; color: var(--muted); font-size: .75rem; }
+.sum-spacing { font-size: .8rem; color: var(--muted); text-align: center; margin-top: .4rem; }
+.sum-total { text-align: center; margin-top: .3rem; font-size: .95rem; }
+.sum-total b { color: var(--accent); }
+input.txt { width: 9.5rem; padding: .3rem .45rem; font-size: .95rem; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--fg); }
+input.price { width: 6.5rem; text-align: right; }
+#bom tr.total td { font-weight: 700; border-top: 2px solid var(--border); text-align: right; }
+#bom td.sub { text-align: right; font-variant-numeric: tabular-nums; }
+.inline-hint { font-weight: 400; display: inline; }
+
 /* ---------- 表格 ---------- */
 .table-wrap { overflow-x: auto; }
 .dtable { font-size: .85rem; }
@@ -130,6 +167,7 @@ svg text { fill: var(--fg); font-family: system-ui, "Noto Sans TC", "Microsoft J
 .dtable td { text-align: center; padding: .3rem; border-bottom: 1px solid var(--border); }
 .dtable td:first-child, .dtable td:nth-child(2) { text-align: left; min-width: 6.5rem; }
 #bom td:last-child { text-align: left; color: var(--muted); }
+#bom tr.total td:first-child { text-align: right; }
 .ftable th { text-align: left; padding: .3rem .2rem; border-bottom: 2px solid var(--border); font-size: .9rem; }
 .ftable td { padding: .3rem .2rem; border-bottom: 1px solid var(--border); font-size: .9rem; }
 .ftable tr.active td { background: var(--accent-soft); }
@@ -152,7 +190,11 @@ code { font-size: .9em; }
   h2 { font-size: 11pt; margin-bottom: 2mm; }
   h3 { font-size: 10pt; margin: 2mm 0 1mm; }
   .primary-btn, .ztools, .hint:not(#plyAllow):not(#priHint) { display: none !important; }
-  .print-only { display: inline; color: #444; font-size: 9pt; }
+  .print-only { display: block; color: #222; font-size: 9pt; text-align: right; }
+  .actions { text-align: right; }
+  input.price { border: 0; background: none; width: 5rem; }
+  input.price:placeholder-shown { color: transparent; }
+  .inline-hint { display: none !important; }
   .input-grid { display: none; }
   .print-block { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2mm 4mm; }
   .sum-group { break-inside: avoid; }

@@ -13,6 +13,7 @@
       <p class="sub">側壓力依 ACI 347R-14 · 合板依木構造規範 §4.6 · 墊條採實固型錄</p>
     </div>
     <div class="actions">
+      <span id="printInfo" class="print-only"></span>
       <span id="printDate" class="print-only"></span>
       <button type="button" id="btnPdf" class="primary-btn">輸出 PDF</button>
     </div>
@@ -23,6 +24,15 @@
     <section class="card" id="inputs">
       <h2>輸入條件</h2>
       <div class="input-grid">
+        <fieldset>
+          <legend>工程資訊（列印於報告）</legend>
+          <label>工程名稱<input type="text" id="projName" class="txt" placeholder="選填" /></label>
+          <label>客戶<input type="text" id="projClient" class="txt" placeholder="選填" /></label>
+          <label>構件編號<input type="text" id="projItem" class="txt" placeholder="例：C1" /></label>
+          <label>柱（牆）數量<input type="number" id="projQty" value="1" step="1" min="1" /></label>
+          <label>報價單位<input type="text" id="projCompany" class="txt" placeholder="選填" /></label>
+        </fieldset>
+
         <fieldset>
           <legend>結構</legend>
           <div class="segmented" role="radiogroup" aria-label="構件類型">
@@ -100,8 +110,11 @@
             <option value="continuous">連續梁（三跨以上）</option>
             <option value="simple">簡支梁</option>
           </select></label>
-          <label>撓度限制 L /<input type="number" id="deflRatio" value="360" step="10" min="1" /></label>
-          <label>撓度上限 (mm)<input type="number" id="deflAbs" value="3" step="0.5" min="0" /></label>
+          <label>合板撓度上限 (mm)<input type="number" id="plyDeflAbs" value="3" step="0.5" min="0" /></label>
+          <label>合板撓度 L /（0 = 不用）<input type="number" id="plyDeflRatio" value="0" step="10" min="0" /></label>
+          <label>鋼材撓度 L /<input type="number" id="stDeflRatio" value="360" step="10" min="0" /></label>
+          <label>鋼材撓度上限 (mm，0 = 不用)<input type="number" id="stDeflAbs" value="0" step="0.5" min="0" /></label>
+          <label>警示門檻（使用率 %）<input type="number" id="warnPct" value="90" step="5" min="50" max="100" /></label>
           <label>一般鋼材 F<sub>y</sub> (MPa)<input type="number" id="steelFy" value="245" step="5" min="0" /></label>
           <label>一般鋼材 E (MPa)<input type="number" id="steelE" value="200000" step="1000" min="0" /></label>
         </fieldset>
@@ -120,6 +133,7 @@
         <div id="governs" class="badge"></div>
         <div id="formulaUsed" class="formula-used"></div>
       </div>
+      <div id="summary" class="summary"></div>
       <table class="kv"><tbody id="detail"></tbody></table>
       <ul id="notes" class="notes"></ul>
     </section>
@@ -148,7 +162,7 @@
         <span><i class="sw pri"></i>主墊條</span><span><i class="sw tie"></i>繫桿</span>
         <span><i class="sw conc"></i>混凝土</span>
       </div>
-      <h3>材料數量表</h3>
+      <h3>材料數量及估價表 <span class="hint inline-hint">單價可自行輸入，會記憶於本機瀏覽器</span></h3>
       <div class="table-wrap"><table class="dtable" id="bom"></table></div>
       <ul id="layoutNotes" class="notes"></ul>
     </section>
@@ -156,6 +170,9 @@
     <!-- ======================= 檢核 ======================= -->
     <section class="card wide" id="design">
       <h2>模板設計檢核 <span id="designBadge" class="badge"></span></h2>
+      <p class="legend-status"><span class="st ok">OK</span> 使用率 ≤ <b class="warnPctTxt">90</b>%　
+        <span class="st warn">⚠ 警示</span> <b class="warnPctTxt">90</b>% ～ 100%（接近上限）　
+        <span class="st ng">NG</span> &gt; 100%（不足）</p>
       <p class="hint">設計側壓力取 P<sub>max</sub>（已含載重係數），沿全高以均布載重保守檢核。傳力路徑：合板 → 次墊條 → 主墊條 → 繫桿；間距採配置圖之實際最大間距。</p>
       <div id="designErrors" class="errors" hidden></div>
       <div class="table-wrap">

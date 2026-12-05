@@ -24,7 +24,7 @@
     const M = coef.m * w * L * L;
     const V = coef.v * w * L;
     const delta = (coef.d * w * L ** 4) / (sec.E * sec.I);
-    const deltaAllow = Math.min(L / defl.ratio, defl.abs > 0 ? defl.abs : Infinity);
+    const deltaAllow = Math.min(defl.ratio > 0 ? L / defl.ratio : Infinity, defl.abs > 0 ? defl.abs : Infinity);
 
     let bend, shear, Lb, Lv;
     if (sec.Mallow) {
@@ -44,7 +44,7 @@
     const rb = bend.act / bend.allow, rv = shear.act / shear.allow, rd = delta / deltaAllow;
 
     // 容許最大跨距
-    const Ld1 = Math.cbrt((sec.E * sec.I) / (coef.d * w * defl.ratio));
+    const Ld1 = defl.ratio > 0 ? Math.cbrt((sec.E * sec.I) / (coef.d * w * defl.ratio)) : Infinity;
     const Ld2 = defl.abs > 0 ? Math.pow((defl.abs * sec.E * sec.I) / (coef.d * w), 0.25) : Infinity;
     const Lmax = Math.min(Lb, Lv, Ld1, Ld2);
     const ctrl = Lmax === Lb ? '彎矩' : Lmax === Lv ? '剪力' : '撓度';
@@ -76,7 +76,10 @@
     const errors = [];
     if (!(p.pressure > 0)) errors.push('設計側壓力須大於 0');
     ['s1', 's2', 's3'].forEach((k) => { if (!(p[k] > 0)) errors.push(`間距 ${k} 須大於 0`); });
-    if (!(p.defl && p.defl.ratio > 0)) errors.push('撓度限制 L/n 之 n 須大於 0');
+    const deflPly = p.deflPly || p.defl;
+    const deflSteel = p.deflSteel || p.defl;
+    const hasLimit = (d) => d && (d.ratio > 0 || d.abs > 0);
+    if (!hasLimit(deflPly) || !hasLimit(deflSteel)) errors.push('合板及鋼材須各設定至少一項撓度限制（L/n 或上限 mm）');
     const coef = SUPPORT[p.support];
     if (!coef) errors.push('支承條件無效');
     if (errors.length) return { ok: false, errors };
@@ -86,7 +89,8 @@
 
     const coefPrimary = SUPPORT[p.primarySupport] || coef;
     const add = (key, label, sec, w, L, tribLabel, c = coef) => {
-      members.push({ key, label, sec, tribLabel, supportLabel: c.label, ...checkBeam(w, L, sec, c, p.defl) });
+      const defl = key === 'plywood' ? deflPly : deflSteel;
+      members.push({ key, label, sec, tribLabel, supportLabel: c.label, defl, ...checkBeam(w, L, sec, c, defl) });
     };
 
     // 合板：取 1 m 寬板帶，跨距 = 次墊條間距
@@ -131,7 +135,7 @@
   function maxLoad(sec, L, coef, defl) {
     const wb = sec.Mallow ? sec.Mallow / (coef.m * L * L) : (sec.Fb * sec.Z) / (coef.m * L * L);
     const wv = sec.Mallow ? sec.Vallow / (coef.v * L) : (sec.Fv * sec.Aw) / (sec.shearFactor * coef.v * L);
-    const wd1 = (sec.E * sec.I) / (coef.d * L ** 3 * defl.ratio);
+    const wd1 = defl.ratio > 0 ? (sec.E * sec.I) / (coef.d * L ** 3 * defl.ratio) : Infinity;
     const wd2 = defl.abs > 0 ? (defl.abs * sec.E * sec.I) / (coef.d * L ** 4) : Infinity;
     return Math.min(wb, wv, wd1, wd2);
   }
