@@ -192,20 +192,25 @@ assert.ok(lay.sec.starts[0] === 0 && lay.sec.total >= 8300);
   assert.ok(l8.s2act <= 1500 + 1e-6 && l8.bottomGap <= 500 && l8.topGap <= 500);
   const lw2 = LY.computeLayout({ element: 'wall', B: 6000, D: 300, H: 12000, sheet: M.PLYWOOD_SIZES[0], orient: 'vertical',
     tPly: 18, dSec: 135, dPri: 200, wPri: 160, s1max: 306, s2max: 1500, s3max: 1200, secLengths: M.TOPBEAM_LENGTHS, priLengths: M.BASEBEAM_LENGTHS });
-  lw2.sec.laps.forEach((lp) => assert.ok(lw2.priZ.filter((z) => z - 80 >= lp.z0 && z + 80 <= lp.z1).length >= 2));
+  // 牆：上頂樑沿牆長搭接，搭接段內 2 支直立蜂巢鋼整寬壓住
+  assert.ok(lw2.wall && lw2.sec.laps.length >= 1);
+  lw2.sec.laps.forEach((lp) => assert.ok(lw2.priX.filter((x) => x - 80 >= lp.z0 && x + 80 <= lp.z1).length >= 2));
 }
 assert.ok(lay.s2act <= 600 && lay.s1act <= 250);
 // 接縫處必有次墊條
 lay.faces.forEach((f) => f.grid.jointX.forEach((x) => assert.ok(f.secX.some((s) => Math.abs(s - x) < 30))));
-// 牆：主墊條須續接
+// 牆：直立蜂巢鋼（長 H − 100）、螺桿沿蜂巢鋼上下、夾板水平接縫有上頂樑
 const lw = LY.computeLayout({
   element: 'wall', B: 6000, D: 300, H: 3000, sheet: M.PLYWOOD_SIZES[0], orient: 'vertical',
   tPly: 18, dSec: 135, dPri: 200, wPri: 160, s1max: 250, s2max: 600, s3max: 1200,
   secLengths: M.TOPBEAM_LENGTHS, priLengths: M.BASEBEAM_LENGTHS,
 });
-assert.deepStrictEqual(lw.pri.pieces, [3000, 3000, 300]);
-assert.strictEqual(lw.splicesPerBeam, 2);
-assert.ok(lw.s3act <= 1200);
+assert.deepStrictEqual(lw.pri.pieces, [3000]);
+assert.strictEqual(lw.splicesPerBeam, 0);
+assert.ok(lw.s3act <= 1200 && lw.s2act <= 600 && lw.s1act <= 250);
+lw.faces[0].grid.jointZ.forEach((z) => assert.ok(lw.secZ.some((s) => Math.abs(s - z) < 30)));
+lw.tieZ.forEach((z) => assert.ok(lw.secZ.every((s) => Math.abs(s - z) >= 60)));
+assert.strictEqual(lw.quantities.ties, lw.priX.length * lw.tieZ.length);
 // maxLoad 與 checkBeam 一致
 const wm = D.maxLoad(bb, 1706, D.SUPPORT.simple, { ratio: 360, abs: 3 });
 near(D.checkBeam(wm, 1706, bb, D.SUPPORT.simple, { ratio: 360, abs: 3 }).ratio, 1, 1e-9);

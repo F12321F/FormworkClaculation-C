@@ -175,6 +175,9 @@
         for (let b = bMax - 50; b >= aMin + band + clear - 1e-6 && list.length < 32; b -= 50) list.push([Math.round(aMin), Math.round(b)]);
         return list;
       });
+      // 組合數上限（長牆多段搭接時避免爆量）：每段平均抽樣
+      const cap = Math.max(2, Math.floor(Math.pow(3000, 1 / Math.max(1, opts.length))));
+      opts.forEach((l, i) => { if (l.length > cap) opts[i] = Array.from({ length: cap }, (_, k) => l[Math.round((k * (l.length - 1)) / (cap - 1))]); });
       const tbLen = pieces.reduce((x, y) => x + y, 0);
       const walk = (i, js) => {
         if (i === opts.length) {
@@ -346,7 +349,108 @@
    * @param {number} [p.tieClear=50] 柱：繫桿與鄰面次墊條之淨距
    * @param {number} [p.tieOverhang=100] 主墊條伸出繫桿外之長度
    */
+  /**
+   * 牆模配置：上頂樑（次墊條）橫放、蜂巢鋼（主墊條）直立、螺桿沿蜂巢鋼上下排列
+   * - 上頂樑列高 secZ：模板上下緣（距邊 25）及夾板水平接縫必設，間距 ≤ s1max
+   * - 上頂樑沿牆長以並排搭接接長，搭接段內 2 支直立蜂巢鋼壓住；蜂巢鋼水平位置 priX 由 planSecondary 決定
+   * - 螺桿高度 tieZ：沿直立蜂巢鋼，間距函數 s3fn(z)（依實際側壓上段放大），兩端懸臂 ≤ aPri，最下支距底 botMin～botMax
+   */
+  /**
+   * 牆模上頂樑沿牆長搭接：3 段搭接以內以 planSecondary 最佳化；更長之牆以標準長度直接排列，
+   * 多出長度均分至各搭接段，每段內 2 支直立蜂巢鋼為必要位置
+   */
+  function wallSecondary(B, std, o) {
+    if (!std) return planSecondary(B, std, o);
+    const w = o.wPri, margin = 50, clear = 50, band = w;
+    const lapMin = 2 * band + clear + 2 * margin;
+    const max = std[std.length - 1];
+    let n0 = 1;
+    while (n0 * max - (n0 - 1) * lapMin < B) n0++;
+    if (n0 <= 3) return planSecondary(B, std, o);
+    const s0 = typeof o.sFn === 'function' ? o.sFn(0) : o.s;
+    let best = null;
+    // 搭接長度候選：最短搭接、或使段內 2 支蜂巢鋼約為正常間距（避免多出蜂巢鋼）
+    [lapMin, Math.max(lapMin, s0 - 20 + 2 * margin + w)].forEach((lapT) => {
+      let n = 1;
+      while (n * max - (n - 1) * lapT < B) n++;
+      const rest = B - (n - 1) * (max - lapT);
+      const last = std.find((l) => l >= rest - 1e-9) || max;
+      const pieces = [...Array(n - 1).fill(max), last];
+      const extra = pieces.reduce((x, y) => x + y, 0) - (n - 1) * lapT - B;
+      const lap = lapT + extra / (n - 1);
+      const starts = [0];
+      for (let i = 1; i < n; i++) starts.push(Math.round(starts[i - 1] + pieces[i - 1] - lap));
+      const laps = [];
+      for (let i = 1; i < n; i++) laps.push({ z0: starts[i], z1: starts[i - 1] + pieces[i - 1] });
+      const joints = laps.flatMap((l) => [Math.round(l.z0 + margin + w / 2), Math.round(l.z1 - margin - w / 2)]);
+      const levels = priLevels(B, joints, o.sFn || o.s, o.aMax, w / 2 + 50, w / 2 + 50, Infinity, { aTop: o.aTop });
+      const tb = pieces.reduce((x, y) => x + y, 0);
+      const key = [levels.positions.length, tb];
+      if (!best || key[0] < best.key[0] || (key[0] === best.key[0] && key[1] < best.key[1])) {
+        best = { key, r: { sec: { pieces, starts, total: starts[n - 1] + last, laps: laps.map((l) => ({ ...l, len: l.z1 - l.z0 })), lapMin }, joints, levels } };
+      }
+    });
+    return best.r;
+  }
+
+  function computeWallLayout(p) {
+    const over = p.tieOverhang ?? 100;
+    const pw = p.orient === 'horizontal' ? p.sheet.l : p.sheet.w;
+    const ph = p.orient === 'horizontal' ? p.sheet.w : p.sheet.l;
+    const B = p.B, H = p.H;
+    const face = { key: 'W', label: '牆面', width: B, count: 2 };
+    face.grid = plywoodGrid(B, H, pw, ph);
+    const half = 25;
+    const dz = distribute([half, H - half, ...face.grid.jointZ], p.s1max, 60, face.grid.jointZ);
+    const secZ = dz.positions, s1act = dz.maxGap;
+    face.secZ = secZ; face.secX = [];
+    const plyPieces = [];
+    for (let c = 0; c < 2; c++) face.grid.cols.forEach((w) => face.grid.rows.forEach((h) => plyPieces.push([w, h])));
+
+    // 上頂樑沿牆長搭接 + 直立蜂巢鋼位置
+    const po = { s: p.s2max, sFn: p.s2fn, aMax: p.aMax ?? 500, aTop: p.aTop, botMin: 0, botMax: Infinity, wPri: p.wPri || 160, isCol: false };
+    const plan = wallSecondary(B, p.secLengths, po);
+    const sec = plan.sec, pzl = plan.levels;
+    const priX = pzl.positions, s2act = pzl.maxGap;
+    const trib = priX.map((x, i) => (i === 0 ? x : (x - priX[i - 1]) / 2) + (i === priX.length - 1 ? B - x : (priX[i + 1] - x) / 2));
+    const tribMax = Math.max(...trib);
+
+    // 螺桿高度：避開上頂樑列（中心距 ≥ 25 + 35）
+    const s3fn = p.s3fnFor ? p.s3fnFor(tribMax) : () => p.s3max || 1200;
+    const aPri = p.aPriFor ? p.aPriFor(tribMax) : { bot: 400, top: 400 };
+    const lv = priLevels(H, [], s3fn, aPri.bot, Math.max(150, p.botMin || 0), 150, p.botMax ?? Infinity, { aTop: aPri.top });
+    const clash = (z) => secZ.some((sz) => Math.abs(sz - z) < 60);
+    const tieZ = lv.positions.map((z) => { for (let d = 0; d < 200; d += 5) { if (!clash(z + d) && z + d < H - 60) return z + d; if (!clash(z - d) && z - d > 60) return z - d; } return z; });
+    const gaps = tieZ.slice(1).map((z, i) => z - tieZ[i]);
+    const s3act = gaps.length ? Math.max(...gaps) : H;
+    const tieTrib = tieZ.map((z, i) => (i === 0 ? z : (z - tieZ[i - 1]) / 2) + (i === tieZ.length - 1 ? H - z : (tieZ[i + 1] - z) / 2));
+
+    // 直立蜂巢鋼長度（上下各內縮 50）與續接
+    const priNeed = H - 100;
+    const pri = p.priLengths ? combineLengths(priNeed, p.priLengths) : { pieces: [priNeed], total: priNeed };
+    const splicesPerBeam = pri.pieces.length - 1;
+    const assembly = p.tPly + p.dSec;
+    const tieLen = p.D + 2 * (assembly + p.dPri) + 2 * 150;
+    const ply = packPlywood(plyPieces, p.sheet);
+    const rows = secZ.length * 2;
+    const secCount = {};
+    sec.pieces.forEach((l) => { secCount[l] = (secCount[l] || 0) + rows; });
+    const priCount = {};
+    pri.pieces.forEach((l) => { priCount[l] = (priCount[l] || 0) + priX.length * 2; });
+    return {
+      wall: true, faces: [face], pw, ph, H, B, edge: 0, tieMode: 'wall',
+      secZ, s1act, sec, secJointX: plan.joints, priX, s2act, trib, tribMax,
+      bottomGap: pzl.bottomGap, topGap: pzl.topGap, // 上頂樑左、右端懸臂
+      tieZ, tieTrib, s3act, tieSpan: s3act, tieGapBot: tieZ[0], tieGapTop: H - tieZ[tieZ.length - 1],
+      tieX: priX, tieY: null, tieWidth: tribMax, tiesPerLevel: priX.length, tieLen,
+      priZ: [], levels: tieZ.length, secLines: rows,
+      pri, priNeed, splicesPerBeam, beamsPerLevel: 2, splices: splicesPerBeam * priX.length * 2,
+      quantities: { plywood: ply, secondary: secCount, primary: priCount, ties: priX.length * tieZ.length },
+    };
+  }
+
   function computeLayout(p) {
+    if (p.element === 'wall') return computeWallLayout(p);
     const edge = p.edge ?? 200;
     const tieClear = p.tieClear ?? 50;
     const over = p.tieOverhang ?? 100;

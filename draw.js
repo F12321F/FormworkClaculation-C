@@ -105,7 +105,101 @@
    * @param {object} L  computeLayout 結果
    * @param {object} c  { isWall, B, D, prePour, Htotal, tPly, dSec, dPri, wPri, names:{ply, sec, pri, tie}, faceIndex }
    */
+  /** 牆模立面：上頂樑橫放、蜂巢鋼直立、螺桿沿蜂巢鋼上下 */
+  function elevationWall(L, c) {
+    const f = L.faces[0];
+    const W = f.width, H = L.H;
+    const fs = Math.max(W + 2000, c.Htotal) / 52;
+    const Y = (z) => -z;
+    let s = hatchDefs;
+    const secR = Math.max(W, L.sec.total);
+    s += R(0, Y(0), W, c.prePour, 'concrete') + R(0, Y(0), W, c.prePour, 'hatch');
+    s += Ln(-fs * 2, Y(-c.prePour), secR + fs * 2, Y(-c.prePour), 'ground');
+    // 合板
+    let z0 = 0;
+    f.grid.rows.forEach((h) => {
+      let x0 = 0;
+      f.grid.cols.forEach((w) => {
+        s += R(x0, Y(z0 + h), w, h, 'ply');
+        if (w > fs * 4 && h > fs * 3) s += T(x0 + w / 2, Y(z0 + h / 2) - fs * 0.7, `${Math.round(w)}×${Math.round(h)}`, { size: fs * 0.8, cls: 'plyt' });
+        x0 += w;
+      });
+      z0 += h;
+    });
+    // 上頂樑（橫放；並排搭接之次段往面板中央側錯開 50）
+    const starts = L.sec.starts || [0];
+    const timber = [];
+    L.secZ.forEach((z) => {
+      const dir = z < H / 2 ? 1 : -1;
+      L.sec.pieces.forEach((len, i) => {
+        const off = (i % 2) * 50 * dir;
+        s += R(starts[i], Y(z + off + 25), len, 50, i % 2 ? 'sec alt' : 'sec');
+      });
+      if (f.grid.jointZ.some((j) => Math.abs(j - z) < 30)) {
+        L.sec.pieces.forEach((len, i) => {
+          if (i % 2 === 0) return;
+          const x0 = starts[i - 1] + L.sec.pieces[i - 1];
+          const x1 = i + 1 < L.sec.pieces.length ? starts[i + 1] : Math.min(starts[i] + len, W);
+          if (x1 > x0) { timber.push([z, x0, x1]); s += R(x0, Y(z + 20), x1 - x0, 40, 'timber'); }
+        });
+      }
+    });
+    (L.sec.laps || []).forEach((lp) => { s += Ln(lp.z0, Y(0), lp.z0, Y(H), 'secjoint') + Ln(lp.z1, Y(0), lp.z1, Y(H), 'secjoint'); });
+    // 直立蜂巢鋼與螺桿
+    const pz0 = 50;
+    L.priX.forEach((x) => {
+      s += R(x - c.wPri / 2, Y(pz0 + L.pri.total), c.wPri, L.pri.total, 'pri');
+      let zz = pz0;
+      L.pri.pieces.slice(0, -1).forEach((l) => { zz += l; s += Ln(x - c.wPri / 2, Y(zz), x + c.wPri / 2, Y(zz), 'splice'); });
+      L.tieZ.forEach((z) => { s += `<circle cx="${r1(x)}" cy="${r1(Y(z))}" r="${r1(Math.max(28, fs * 0.25))}" class="tie"/>`; });
+    });
+    if (c.brace && c.brace.wall) {
+      c.brace.x.forEach((x) => { s += `<circle cx="${x}" cy="${Y(c.brace.z)}" r="70" class="braceseat"/>`; });
+      s += T(c.brace.x[0] + 120, Y(c.brace.z) - fs * 0.6, `斜撐上端（單側 ×${c.brace.n}，距底 ${Math.round(c.brace.z)}）`, { size: fs * 0.8, cls: 'bracet', anchor: 'start' });
+    }
+    // 尺寸：右側螺桿高度、上頂樑列距；上方模板寬；下方蜂巢鋼間距
+    const right = secR;
+    const xd1 = right + fs * 2.2;
+    const zs = [0, ...L.tieZ, H];
+    for (let i = 1; i < zs.length; i++) s += dimV(xd1, Y(zs[i - 1]), Y(zs[i]), Math.round(zs[i] - zs[i - 1]), fs * 0.85);
+    const xd2 = xd1 + fs * 2.4;
+    s += dimV(xd2, Y(0), Y(H), `模板高 ${Math.round(H)}`, fs);
+    const xd3 = xd2 + fs * 2.4;
+    s += dimV(xd3, Y(-c.prePour), Y(H), `全高 ${Math.round(c.Htotal)}`, fs);
+    const yt = Y(H) - fs * 1.5;
+    s += dimH(0, W, yt - fs * 2, `模板面寬 ${Math.round(W)}`, fs, { ext: Y(H) });
+    const xs = [0, ...L.priX, W];
+    for (let i = 1; i < xs.length; i++) s += dimH(xs[i - 1], xs[i], yt, Math.round(xs[i] - xs[i - 1]), fs * 0.8);
+    const yb = Y(-c.prePour) + fs * 2.2;
+    s += dimH(0, L.sec.total, yb, `上頂樑長 ${L.sec.pieces.map((l) => 'TB' + l).join('+')}`, fs * 0.9);
+    (L.sec.laps || []).forEach((lp) => { s += dimH(lp.z0, lp.z1, yb + fs * 2.2, `搭接 ${Math.round(lp.len)}`, fs * 0.8); });
+    // 標註
+    const lx = -fs * 1.5;
+    const zMid = L.secZ[Math.floor(L.secZ.length / 2)];
+    const items = [
+      { x: L.priX[0], y: Y(L.tieZ[L.tieZ.length - 1]), lines: c.names.tie, size: fs * 0.9 },
+      { x: L.priX[0], y: Y(H * 0.62), lines: c.names.pri },
+      { x: Math.min(300, W / 4), y: Y(zMid), lines: c.names.sec },
+      { x: f.grid.cols[0] / 2, y: Y(f.grid.rows[0] / 3), lines: c.names.ply },
+      { x: W / 2, y: Y(-c.prePour / 2), lines: ['預澆置混凝土'], size: fs * 0.85 },
+    ];
+    if (L.sec.laps && L.sec.laps.length) {
+      const lp = L.sec.laps[0];
+      items.push({ x: (lp.z0 + lp.z1) / 2, y: Y(L.secZ[1]), lines: [`上頂樑並排搭接 ${Math.round(lp.len)}`, '（2 支直立蜂巢鋼壓住）'], size: fs * 0.85 });
+    }
+    if (timber.length) {
+      const [tz, t0, t1] = timber[0];
+      items.push({ x: (t0 + t1) / 2, y: Y(tz), lines: ['角木補強（by site）', '夾板接縫處'], size: fs * 0.85 });
+    }
+    s += labelColumn(items, lx, fs);
+    s += T(W / 2, Y(-c.prePour) + fs * 6.5, c.title, { size: fs * 1.3, cls: 'title' });
+    const minX = lx - fs * 24, maxX = xd3 + fs * 1.5;
+    const minY = yt - fs * 4.5, maxY = Y(-c.prePour) + fs * 8;
+    return { svg: s, vb: [minX, minY, maxX - minX, maxY - minY] };
+  }
+
   function elevation(L, c) {
+    if (L.wall) return elevationWall(L, c);
     const f = L.faces[0];
     const W = f.width, H = L.H;
     const priLen = L.pri.total;
@@ -365,23 +459,22 @@
       return { svg: s, vb: [minX, minY, maxX - minX, maxY - minY] };
     }
 
-    // ---- 牆 ----
+    // ---- 牆（剖於螺桿高度）：合板、橫放上頂樑（連續）、直立蜂巢鋼斷面、螺桿自蜂巢鋼中線穿過 ----
     const Lw = c.B, tw = c.D;
     const show = Math.min(Lw, 4000); // 只繪一段
-    const f = L.faces[0];
     const x0 = -show / 2;
     s += R(x0, -tw / 2, show, tw, 'concrete') + R(x0, -tw / 2, show, tw, 'hatch');
+    const px = L.priX.filter((x) => x <= show);
     [-1, 1].forEach((g) => {
       const y = g < 0 ? -tw / 2 - t : tw / 2;
       s += R(x0, y, show, t, 'ply');
-      f.secX.filter((x) => x <= show).forEach((x) => { s += R(x0 + x - 25, g < 0 ? y - ds : y + t, 50, ds, 'sec'); });
+      const ys = g < 0 ? y - ds : y + t;
+      s += R(x0, ys, show, ds, 'sec');
       const yp = g < 0 ? -tw / 2 - t - ds - dp : tw / 2 + t + ds;
-      s += R(x0 - 100, yp, show + 100, dp, 'pri');
+      px.forEach((x) => { s += R(x0 + x - c.wPri / 2, yp, c.wPri, dp, 'pri'); });
     });
-    L.tieX.filter((x) => x <= show).forEach((x) => {
-      const yy = tw / 2 + t + ds + dp + 120;
-      s += Ln(x0 + x, -yy, x0 + x, yy, 'rod');
-    });
+    const yy = tw / 2 + t + ds + dp + 120;
+    px.forEach((x) => { s += Ln(x0 + x, -yy, x0 + x, yy, 'rod'); });
     let bExt = 0;
     if (c.brace) {
       const yA = tw / 2 + t + ds + dp, ext = Math.min(c.brace.d, 2500);
@@ -393,18 +486,18 @@
       bExt = ext + 200;
     }
     s += T(x0 + show + fs, 0, '≈', { size: fs * 2 });
-    const top = -(tw / 2 + t + ds + dp + 120);
-    const tx = [0, ...L.tieX.filter((x) => x <= show)];
+    const top = -yy;
+    const tx = [0, ...px];
     for (let i = 1; i < tx.length; i++) s += dimH(x0 + tx[i - 1], x0 + tx[i], top - fs * 1.5, Math.round(tx[i] - tx[i - 1]), fs * 0.8);
     s += dimV(x0 - fs * 3, -tw / 2, tw / 2, `牆厚 ${tw}`, fs);
     const lx = x0 - fs * 5;
     s += labelColumn([
-      { x: x0 + 400, y: -tw / 2 - t - ds - dp / 2, lines: c.names.pri },
-      { x: x0 + f.secX[1], y: -tw / 2 - t - ds / 2, lines: c.names.sec },
+      { x: x0 + px[0], y: -tw / 2 - t - ds - dp / 2, lines: c.names.pri },
+      { x: x0 + 150, y: -tw / 2 - t - ds / 2, lines: c.names.sec },
       { x: x0 + 200, y: -tw / 2 - t / 2, lines: c.names.ply },
-      { x: x0 + L.tieX[0], y: tw / 2 + t + ds + dp + 60, lines: c.names.tie, size: fs * 0.9 },
+      { x: x0 + px[0], y: tw / 2 + t + ds + dp + 60, lines: c.names.tie, size: fs * 0.9 },
     ].map((it, i) => ({ ...it, ty: top + i * fs * 3 })), lx, fs);
-    s += T(0, -top + fs * 4 + bExt, c.title + `（顯示 ${show} mm 段）`, { size: fs * 1.2, cls: 'title' });
+    s += T(0, -top + fs * 4 + bExt, c.title + `（剖於螺桿高度，顯示 ${show} mm 段）`, { size: fs * 1.2, cls: 'title' });
     const minX = lx - fs * 25, maxX = x0 + show + fs * 3;
     return { svg: s, vb: [minX, top - fs * 4, maxX - minX, -2 * top + fs * 10 + bExt] };
   }

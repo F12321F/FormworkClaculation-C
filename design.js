@@ -110,6 +110,8 @@
     // 主墊條：負擔寬度（次墊條反力以均布載重近似），跨距 = 繫桿間距
     const t2 = cs.primary ? cs.primary.trib : p.trib2 > 0 ? p.trib2 : p.s2;
     add('primary', '主墊條', p.primary, qq(cs.primary) * t2, p.s3, `負擔寬度 ${Math.round(t2)} mm${at(cs.primary)}`, coefPrimary);
+    // 主墊條端部懸臂（牆模直立蜂巢鋼於最上、最下支螺桿以外）
+    if (cs.priCantilever && cs.priCantilever.L > 0) add('priCantilever', '主墊條端部懸臂', p.primary, qq(cs.priCantilever) * t2, cs.priCantilever.L, `負擔寬度 ${Math.round(t2)} mm${at(cs.priCantilever)}`, SUPPORT.cantilever, cantDefl(deflSteel));
 
     // 繫桿拉力（負擔面積法）：T = share·p·負擔高度·負擔寬度
     const share = p.tieShare > 0 ? p.tieShare : 1;
