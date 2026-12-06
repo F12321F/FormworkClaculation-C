@@ -192,7 +192,7 @@
   ];
   /** 牆模單元固定件（型錄 p.5）：槽鋼鎖蜂巢鋼封板；蜂巢鋼緊結以六角插銷固定於蜂巢鋼小孔，鎖水平鋼管；相鄰兩層鋼管間以萬向活扣鎖斜拉鋼管 */
   const WALL_UNIT_PARTS = {
-    channel: { name: '槽鋼', spec: '75×40×5×7', bolt: 'Ø5/8" 螺絲螺母組', boltsPer: 2, std: 2000, pitch: 850 },
+    channel: { name: '槽鋼', spec: '75×40×5×7', bolt: 'Ø5/8" 螺絲螺母組', boltsPer: 2, std: 2000, pitch: 850, shift: 100 },
     clamp: { name: '蜂巢鋼緊結', spec: '方管插入蜂巢鋼，鎖 Ø1-1/4"～1-1/2" 鋼管', pins: 1 },
     pin: { name: '六角頭插銷組', spec: '蜂巢鋼緊結固定' },
     pipe: { name: '鋼管', spec: 'Ø48.6（1-1/2"）' },

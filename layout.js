@@ -505,7 +505,7 @@
     const plyPieces = [];
     const lens = (p.unitParts && p.unitParts.lens) || [1000, 1500, 2000, 2500, 3000, 3500, 4000];
     const warn = [];
-    const chanStd = (p.unitParts && p.unitParts.chanStd) || 2000, chanPitch = (p.unitParts && p.unitParts.chanPitch) || 850;
+    const chanStd = (p.unitParts && p.unitParts.chanStd) || 2000, chanPitch = (p.unitParts && p.unitParts.chanPitch) || 850, chanShift = (p.unitParts && p.unitParts.chanShift) || 100;
     arr.list.forEach((w, ui) => {
       const u = U.find((v) => v.w === w);
       const cfg = u.cfg[type];
@@ -534,9 +534,14 @@
           while (i1 + 1 < cfg.n && (i1 + 1 - i0) * cfg.s <= reach + 1e-6) i1++;
           const sp = (i1 - i0) * cfg.s;
           const len = !ov.chan && sp <= chanPitch + 1e-6 ? cStd / 2 : cStd;
-          chans.push({ i0, i1, span: sp, len, cut: len < cStd });
-          const out = Math.max(x - (bbX[i0] + bbX[i1] - len) / 2, (bbX[i0] + bbX[i1] + len) / 2 - (x + w));
+          // 伸出單元邊時，槽鋼往單元中心移一個封板孔距（約 100），各處改鎖 1 顆（封板 4 孔，上下兩列錯開）
+          const mid0 = (bbX[i0] + bbX[i1]) / 2, ctr = x + w / 2;
+          let off = 0;
+          const outOf = (m) => Math.max(x - (m - len / 2), (m + len / 2) - (x + w));
+          if (outOf(mid0) > 1) off = (ctr >= mid0 ? 1 : -1) * chanShift;
+          const out = outOf(mid0 + off);
           if (out > 1) warn.push(`${w / 1000} m 單元槽鋼 L${len} 伸出單元邊 ${Math.round(out)} mm（相鄰單元槽鋼可能相碰）`);
+          chans.push({ i0, i1, span: sp, len, cut: len < cStd, off, shifted: off !== 0 });
           i0 = i1;
         }
       }
@@ -626,7 +631,14 @@
       secCount[u.tb] = (secCount[u.tb] || 0) + secZ.length * 2;
       u.chans.forEach((c) => {
         chanCount[c.len] = (chanCount[c.len] || 0) + 2 * chanSets;
-        chanBolts += (c.i1 - c.i0 + 1) * (p.chanBoltsPer ?? 2) * 2 * chanSets;
+        // 每處 2 顆；與相鄰槽鋼共用之蜂巢鋼（上下列錯開）或槽鋼內移時改鎖 1 顆
+        let nb = 0;
+        for (let i = c.i0; i <= c.i1; i++) {
+          const shared = u.chans.some((d) => d !== c && (d.i0 === i || d.i1 === i));
+          nb += c.shifted || shared ? 1 : (p.chanBoltsPer ?? 2);
+        }
+        c.bolts = nb;
+        chanBolts += nb * 2 * chanSets;
       });
       u.segs.forEach((sg) => {
         pipeCount[sg.pipe] = (pipeCount[sg.pipe] || 0) + pipeZ.length * 2;

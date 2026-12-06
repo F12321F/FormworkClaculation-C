@@ -161,7 +161,7 @@
       L.units.forEach((u) => u.segs.forEach((sg, k) => {
         const xa = u.bbX[sg.i0], xb = u.bbX[sg.i1], mid = (xa + xb) / 2;
         (u.chans || []).forEach((c, ci) => { // 槽鋼串接：相鄰槽鋼共用一支蜂巢鋼（封板上並排），圖上錯開 20 示意
-          const cm = (u.bbX[c.i0] + u.bbX[c.i1]) / 2, dy = ci % 2 ? 20 : 0;
+          const cm = (u.bbX[c.i0] + u.bbX[c.i1]) / 2 + (c.off || 0), dy = ci % 2 ? 20 : 0;
           s += R(cm - c.len / 2, Y(zc + 75 + dy), c.len, 75, 'chan');
           if (L.chanBottom) s += R(cm - c.len / 2, Y(50 + dy), c.len, 75, 'chan');
         });
@@ -209,7 +209,7 @@
     if (L.units) {
       const u0 = L.units[0], sg = u0.segs[0];
       const zc = L.chanTop;
-      items.push({ x: (u0.bbX[sg.i0] + u0.bbX[sg.i1]) / 2 - sg.chan / 4, y: Y(zc + 37), lines: [`槽鋼 75×40 ${[...new Set(L.units.flatMap((u) => u.chans.map((c) => `L${c.len}`)))].join('／')}`, `鎖蜂巢鋼${L.chanBottom ? '頂、底端' : '頂端'}封板，每處 2 組螺絲`], size: fs * 0.85 });
+      items.push({ x: (u0.bbX[sg.i0] + u0.bbX[sg.i1]) / 2 - sg.chan / 4, y: Y(zc + 37), lines: [`槽鋼 75×40 ${[...new Set(L.units.flatMap((u) => u.chans.map((c) => `L${c.len}`)))].join('／')}`, `鎖${L.chanBottom ? '頂、底' : '頂'}端封板，每處 2 組${L.units.some((u) => u.chans.some((c) => c.shifted) || u.chans.length > 1) ? '（共用／內移 1 組）' : '螺絲'}`], size: fs * 0.85 });
       if (L.pipeZ.length) {
         const zp = L.pipeZ[L.pipeZ.length - 1];
         items.push({ x: (u0.bbX[sg.i0] + u0.bbX[sg.i1]) / 2, y: Y(zp), lines: [`蜂巢鋼緊結＋鋼管 L${sg.pipe}`, `${L.pipeZ.length} 層，插銷固定於小孔`], size: fs * 0.85 });
