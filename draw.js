@@ -183,7 +183,7 @@
       { x: Math.max(60, (L.priX[0] - c.wPri / 2) / 2), y: Y((L.secZ[2] + L.secZ[3]) / 2), lines: c.names.ply },
       { x: W / 2, y: Y(-c.prePour / 2), lines: ['預澆置混凝土'], size: fs * 0.85 },
     ];
-    if (c.brace && c.brace.wall) items.push({ x: c.brace.x[0], y: Y(c.brace.z), lines: [`斜撐上端 ×${c.brace.n}（單側）`, `距底 ${Math.round(c.brace.z)}，插銷接 Ø21 孔`], size: fs * 0.85 });
+    if (c.brace && c.brace.wall) items.push({ x: c.brace.x[0], y: Y(c.brace.z), lines: [`斜撐上端 ×${c.brace.nSide || c.brace.n}（${c.brace.sides === 2 ? '每側，雙側對稱' : '單側'}）`, `距底 ${Math.round(c.brace.z)}，插銷接 Ø21 孔`], size: fs * 0.85 });
     if (L.sec.laps && L.sec.laps.length) {
       const lp = L.sec.laps[0];
       items.push({ x: (lp.z0 + lp.z1) / 2, y: Y(L.secZ[1]), lines: [`上頂樑並排搭接 ${Math.round(lp.len)}`, '（2 支直立蜂巢鋼壓住）'], size: fs * 0.85 });
@@ -412,18 +412,22 @@
         ys.forEach((y) => { s += R(-B / 2, y - 20, B, 40, 'sleeve'); });
       }
 
-      // 柱角斜撐（每面中央一支，示意：實際水平距見標註）
+      // 柱角斜撐（四面或相鄰兩面；每面 1 支偏中央、2 支靠兩側；示意：實際水平距見標註）
       if (c.brace) {
-        const ext = 650;
-        const dirs = [[0, -1], [1, 0], [0, 1], [-1, 0]].slice(0, Math.min(4, c.brace.n));
+        const ext = 650, faces = c.brace.faces || 4, per = c.brace.per || 1;
+        const dirs = faces === 2 ? [[0, -1], [1, 0]] : [[0, -1], [1, 0], [0, 1], [-1, 0]];
         dirs.forEach(([dx, dy]) => {
-          const x0 = dx * (ox + dp), y0 = dy * (oy + dp);
-          const x1 = x0 + dx * ext + (dy ? 260 : 0), y1 = y0 + dy * ext + (dx ? 260 : 0);
-          s += Ln(x0 + (dy ? 260 : 0), y0 + (dx ? 260 : 0), x1, y1, 'brace', 'stroke-dasharray="12 6"');
-          s += R(x1 - 50, y1 - 50, 100, 100, 'bracebase');
+          const half = dy ? B / 2 : D / 2;
+          const offs = per === 2 ? [-Math.max(200, half - 150), Math.max(200, half - 150)] : [260];
+          offs.forEach((o) => {
+            const x0 = dx * (ox + dp) + (dy ? o : 0), y0 = dy * (oy + dp) + (dx ? o : 0);
+            const x1 = x0 + dx * ext, y1 = y0 + dy * ext;
+            s += Ln(x0, y0, x1, y1, 'brace', 'stroke-dasharray="12 6"');
+            s += R(x1 - 50, y1 - 50, 100, 100, 'bracebase');
+          });
         });
-        s += T(ox + dp + 60, 260 + fs * 1.1, `斜撐 ×${c.brace.n}`, { size: fs * 0.75, cls: 'bracet', anchor: 'start' });
-        s += T(ox + dp + 60, 260 + fs * 2.1, `水平距 ${Math.round(c.brace.d)}（示意）`, { size: fs * 0.7, cls: 'bracet', anchor: 'start' });
+        s += T(ox + dp + 60 + (faces === 2 ? 0 : 0), (per === 2 ? D / 2 - 150 : 260) + fs * 1.6, `斜撐 ×${c.brace.n}（${faces === 4 ? '四面' : '相鄰兩面'}×${per}）`, { size: fs * 0.75, cls: 'bracet', anchor: 'start' });
+        s += T(ox + dp + 60, (per === 2 ? D / 2 - 150 : 260) + fs * 2.6, `水平距 ${Math.round(c.brace.d)}（示意）`, { size: fs * 0.7, cls: 'bracet', anchor: 'start' });
       }
 
       // 尺寸（有斜撐時，尺寸、標註、圖名移到斜撐外側）
@@ -481,20 +485,22 @@
     const yy = tw / 2 + t + ds + dp + 120;
     px.forEach((x) => { s += Ln(x0 + x, -yy, x0 + x, yy, 'rod'); });
     if (px.length) s += T(x0 + px[0] + 90, -yy + fs * 0.2, '螺桿穿 50 縫', { size: fs * 0.7, cls: 'bracet', anchor: 'start' });
-    let bExt = 0;
+    let bExt = 0, tExt = 0;
     if (c.brace) {
       const yA = tw / 2 + t + ds + dp, ext = Math.min(c.brace.d, 2500);
-      c.brace.x.filter((x) => x <= show).forEach((x) => {
-        s += Ln(x0 + x, yA, x0 + x, yA + ext, 'brace', 'stroke-dasharray="12 6"');
-        s += R(x0 + x - 100, yA + ext - 80, 200, 161, 'bracebase');
-      });
-      s += T(x0 + show / 2, yA + ext + 81 + fs * 1.4, `${c.brace.label}（單側 ×${c.brace.n}，水平距 ${Math.round(c.brace.d)}${c.brace.d > 2500 ? '，示意縮短' : ''}）`, { size: fs * 0.75, cls: 'bracet' });
+      const sg = c.brace.sides === 2 ? [1, -1] : [1];
+      c.brace.x.filter((x) => x <= show).forEach((x) => sg.forEach((g) => {
+        s += Ln(x0 + x, g * yA, x0 + x, g * (yA + ext), 'brace', 'stroke-dasharray="12 6"');
+        s += R(x0 + x - 100, g > 0 ? yA + ext - 80 : -(yA + ext + 81), 200, 161, 'bracebase');
+      }));
+      s += T(x0 + show / 2, yA + ext + 81 + fs * 1.4, `${c.brace.label}（${c.brace.sides === 2 ? `雙側，每側 ×${c.brace.nSide}，共 ${c.brace.n}` : `單側 ×${c.brace.n}`}，水平距 ${Math.round(c.brace.d)}${c.brace.d > 2500 ? '，示意縮短' : ''}）`, { size: fs * 0.75, cls: 'bracet' });
       bExt = ext + 200 + fs * 2;
+      if (c.brace.sides === 2) tExt = ext + 200;
     }
     s += T(x0 + show + fs, 0, '≈', { size: fs * 2 });
     const top = -yy;
     const tx = [0, ...px];
-    for (let i = 1; i < tx.length; i++) s += dimH(x0 + tx[i - 1], x0 + tx[i], top - fs * 1.5, Math.round(tx[i] - tx[i - 1]), fs * 0.8);
+    for (let i = 1; i < tx.length; i++) s += dimH(x0 + tx[i - 1], x0 + tx[i], top - tExt - fs * 1.5, Math.round(tx[i] - tx[i - 1]), fs * 0.8);
     s += dimV(x0 + show + fs * 4.2, -tw / 2, tw / 2, `牆厚 ${tw}`, fs * 0.8, { ext: x0 + show });
     const lx = x0 - fs * 1.5;
     s += labelColumn([
@@ -505,7 +511,7 @@
     ].map((it, i) => ({ ...it, ty: top + i * fs * 3 })), lx, fs);
     s += T(0, -top + fs * 4 + bExt, c.title + `（剖於螺桿高度，顯示 ${show} mm 段）`, { size: fs * 1.2, cls: 'title' });
     const minX = lx - fs * 25, maxX = x0 + show + fs * 5.5;
-    return { svg: s, vb: [minX, top - fs * 4, maxX - minX, -2 * top + fs * 10 + bExt] };
+    return { svg: s, vb: [minX, top - tExt - fs * 4, maxX - minX, -2 * top + fs * 10 + bExt + tExt] };
   }
 
 
@@ -564,7 +570,8 @@
       s += Ln(xo, Y(zA), xB, yB, 'brace');
       if (!c.isWall) s += R(xo - 10, Y(zA) - 40, 80, 80, 'braceseat');
       s += R(xB - 100, Y(-c.prePour) - 30, 200, 30, 'bracebase');
-      s += dimH(xo, xB, Y(-c.prePour) + fs * 1.4, `水平距 ${Math.round(c.brace.d)}`, fs * 0.75);
+      const sym = c.isWall ? c.brace.sides === 2 : (c.brace.faces || 4) === 4;
+      s += dimH(xo, xB, Y(-c.prePour) + fs * 1.4, `水平距 ${Math.round(c.brace.d)}${sym ? '（對側同，未繪）' : ''}`, fs * 0.75);
       bR = xB + 150;
     }
     // 尺寸：右側繫桿高度鏈、模板高、全高；上方各層厚度

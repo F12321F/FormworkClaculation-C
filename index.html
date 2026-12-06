@@ -111,8 +111,20 @@
             <option value="adj">可調斜撐桿</option>
             <option value="bb">蜂巢鋼斜撐（兩端蜂巢鋼調整器）</option>
           </select></label>
-          <label id="braceNRow">每柱支數<input type="number" id="braceN" value="4" step="1" min="2" max="8" /></label>
-          <label id="braceSpRow" hidden>牆斜撐間距 (mm，單側)<input type="number" id="braceSp" value="2400" step="100" min="600" /></label>
+          <label id="braceFaceRow">撐斜撐面數<select id="braceFaces">
+            <option value="4" selected>四面（建議）</option>
+            <option value="2">相鄰兩面（斜撐需可受拉）</option>
+          </select></label>
+          <label id="bracePerRow">每面支數<select id="bracePer">
+            <option value="auto" selected>自動（面寬 ≥ 1.0 m 或模板高 ≥ 6 m 取 2 支）</option>
+            <option value="1">1 支（面中央）</option>
+            <option value="2">2 支（靠兩側，可抗扭轉）</option>
+          </select></label>
+          <label id="braceSideRow" hidden>撐斜撐側<select id="braceSides">
+            <option value="1" selected>單側</option>
+            <option value="2">雙側</option>
+          </select></label>
+          <label id="braceSpRow" hidden>牆斜撐間距 (mm，每側)<input type="number" id="braceSp" value="2400" step="100" min="600" /></label>
           <label>斜撐上端高度 ≥ 模板高 (%)<input type="number" id="braceHt" value="67" step="5" min="30" max="95" /></label>
           <label>斜撐與地面夾角 (°)<input type="number" id="braceAng" value="60" step="5" min="40" max="70" /></label>
           <label>斜撐水平距 (mm，空白＝依夾角)<input type="number" id="braceD" value="" step="100" min="0" placeholder="依夾角" /></label>
