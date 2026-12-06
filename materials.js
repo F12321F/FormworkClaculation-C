@@ -200,6 +200,8 @@
     pipeMax: 2400, pipeMin: 1500, couplerMargin: 100,
   };
   const BASEBEAM_SLOT = { width: 50, endPlate: 10, stiffT: 8, stiffNote: '加勁板厚 8 mm 暫定，待查證', margin: 10, pinPitch: 150 };
+  /** 施工平台托架：牆模以六角插銷 ×1 固定於直立蜂巢鋼小孔（同蜂巢鋼緊結）；柱模接水平蜂巢鋼，搭配 90° 蜂巢鋼斜撐座＋六角插銷 ×2（同斜撐上端）。平台板、護欄 by site */
+  const PLATFORM = { name: '施工平台托架', wallPins: 1, colSeat: '90°蜂巢鋼斜撐座', colPins: 2, colPerFace: 2, arm: 900 };
   const BRACE_PARTS = { topSeat: '90°蜂巢鋼斜撐座', topPins: 2, base: '斜撐底座 200×161×10t（熱浸鍍鋅）', basePins: 1, pin: '六角頭插銷組' };
 
   const BASEBEAM_SPLICE = { bolts: 4, spec: '5/8" × 1-3/4" A325（五分）' };
@@ -261,7 +263,7 @@
 
   const api = {
     PLYWOOD_SIZES, PLYWOOD_THICKNESS, PLYWOOD_CODE, KGF, plywoodAllowable, plywoodSection,
-    SUCOOT, TIE_RODS, BRACES, BRACE_PARTS, BB_ADJUSTER, WALL_UNITS, WALL_UNIT_PARTS, BASEBEAM_STIFFENERS, BASEBEAM_SLOT, PLATE_NUTS, PLATE_NUT_MODELS, tieWith, TOPBEAM_LENGTHS, BASEBEAM_LENGTHS, BASEBEAM_SPLICE,
+    SUCOOT, TIE_RODS, BRACES, BRACE_PARTS, PLATFORM, BB_ADJUSTER, WALL_UNITS, WALL_UNIT_PARTS, BASEBEAM_STIFFENERS, BASEBEAM_SLOT, PLATE_NUTS, PLATE_NUT_MODELS, tieWith, TOPBEAM_LENGTHS, BASEBEAM_LENGTHS, BASEBEAM_SPLICE,
     TUBE_THICKNESS, squareTubeProps, CHANNELS,
     SECONDARY_OPTIONS, PRIMARY_OPTIONS, steelSection,
   };

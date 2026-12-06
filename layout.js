@@ -466,13 +466,13 @@
    * 牆模單元排列：主要單元寬優先，其餘以其他單元補足；單元總長可超出牆長 ≤ over（牆端封頭板置於模板內），
    * 不足時差額以補板（by site）補足。評分：差額（不足 ×1.5）→ 主要單元數多 → 單元數少
    */
-  /** 牆模單元預設：全用同一單元寬（超出牆長 ≤ over 時多排一片，否則不足處補板） */
-  function uniformWallUnits(B, w, over = 300) {
-    const n = Math.max(1, Math.floor((B + over) / w + 1e-9));
+  /** 牆模單元預設：全用同一單元寬，總長須足長（≥ 牆長），不補板 */
+  function uniformWallUnits(B, w) {
+    const n = Math.max(1, Math.ceil(B / w - 1e-9));
     return { list: Array(n).fill(w), total: n * w, gap: B - n * w };
   }
 
-  function arrangeWallUnits(B, mainW, widths, over = 300) {
+  function arrangeWallUnits(B, mainW, widths, over = 300, cover = false) {
     const others = widths.filter((w) => w !== mainW).sort((a, b) => b - a);
     const combos = [[]];
     for (let k = 1; k <= 3; k++) {
@@ -485,7 +485,7 @@
       combos.forEach((cb) => {
         const tot = n * mainW + cb.reduce((a, b) => a + b, 0);
         const gap = B - tot;
-        if (gap < -over || tot <= 0) return;
+        if (gap < -over || tot <= 0 || (cover && gap > 0)) return;
         const cost = gap >= 0 ? gap * 1.5 : -gap;
         const key = [Math.round(cost), -n, n + cb.length];
         if (!best || key[0] < best.key[0] || (key[0] === best.key[0] && (key[1] < best.key[1] || (key[1] === best.key[1] && key[2] < best.key[2])))) {
@@ -502,7 +502,7 @@
     const ph = p.orient === 'horizontal' ? p.sheet.w : p.sheet.l;
     const B = p.B, H = p.H, type = p.unitType === 'scc' ? 'scc' : 'rc';
     const U = p.wallUnits;
-    const arr = p.unitList && p.unitList.length ? { list: p.unitList, total: p.unitList.reduce((a, b) => a + b, 0), gap: B - p.unitList.reduce((a, b) => a + b, 0) } : uniformWallUnits(B, p.mainUnit || 2440, p.unitOver ?? 300);
+    const arr = p.unitList && p.unitList.length ? { list: p.unitList, total: p.unitList.reduce((a, b) => a + b, 0), gap: B - p.unitList.reduce((a, b) => a + b, 0) } : uniformWallUnits(B, p.mainUnit || 2440);
     const Bf = arr.total;
     // 夾板：各單元分別配置（單元內直放），列共用
     let x = 0;

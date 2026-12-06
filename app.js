@@ -126,7 +126,7 @@
     $('planHead').textContent = isWall ? '平面圖（剖於螺桿高度）' : '平面圖（主墊條處）';
     $('s3Label').textContent = isWall ? '螺桿最大上下間距（沿直立蜂巢鋼，底部）' : '繫桿最大水平間距';
     $('unitSet').hidden = !isWall; $('s2Rows').hidden = isWall; $('s2capRow').hidden = isWall;
-    $('braceFaceRow').hidden = isWall; $('bracePerRow').hidden = isWall; $('braceSideRow').hidden = !isWall; $('braceSpRow').hidden = !isWall;
+    $('braceFaceRow').hidden = isWall; $('bracePerRow').hidden = isWall; $('braceSideRow').hidden = !isWall; $('braceSpRow').hidden = !isWall; $('platSideRow').hidden = !isWall;
     $('s3Row').hidden = !(isWall || $('tieMode').value === 'inside');
     const mode = document.querySelector('input[name=rateMode]:checked').value;
     $('rateDirect').hidden = mode !== 'direct';
@@ -256,7 +256,7 @@
       }
       const Bmm = c.B * 1000;
       const arr = manual ? { list: manual, total: manual.reduce((a, b) => a + b, 0), gap: Bmm - manual.reduce((a, b) => a + b, 0) } : LY.uniformWallUnits(Bmm, uMain);
-      const sug = LY.arrangeWallUnits(Bmm, uMain, WU);
+      const sug = LY.arrangeWallUnits(Bmm, uMain, WU, 600, true); // 建議組合：足長、超出量最小
       const used = [...new Set(arr.list)].map((w) => M.WALL_UNITS.find((u) => u.w === w));
       const span = Math.max(...used.map((u) => (u.cfg[uType].n > 1 ? u.cfg[uType].s : 0)));
       const cant = Math.max(...used.map((u) => (u.tb - (u.cfg[uType].n - 1) * u.cfg[uType].s) / 2));
@@ -278,9 +278,9 @@
         + `直立蜂巢鋼間距 ${uType === 'scc' ? '0.85' : '1.7'} m；上頂樑列距 ≤ ${s1max}（合板 ${floor10(s1ply)}、上頂樑跨距 ${Math.round(span)} 時 ${floor10(sSpan)}、單元端懸臂 ${Math.round(cant)} 時 ${floor10(sCant)}，取小）。`
         + used.filter((u) => u.note).map((u) => `<br>⚠ ${u.note}`).join('')
         + (badU.length ? `<br>⚠ 單元組合「${badU.join('、')}」非制式單元寬（1.22／2.44／3.05／3.66 m），已略過。` : '')
-        + (Math.abs(arr.gap) > 300 || (!manual && arr.gap > 0 && sug.list.join() !== arr.list.join() && Math.abs(sug.gap) < arr.gap)
-          ? `<br>建議：可手動輸入單元組合 ${sug.list.map((w) => (w / 1000).toFixed(2)).join('+')} = ${(sug.total / 1000).toFixed(2)} m${sug.gap > 0 ? `（補板 ${Math.round(sug.gap)}）` : sug.gap < 0 ? `（超出 ${Math.round(-sug.gap)}）` : ''}` : '')
-        + (arr.gap < -300 ? '<br>⚠ 單元總長超出牆長逾 300 mm，請確認。' : '');
+        + (arr.gap > 0 ? `<br>⚠ 單元總長不足牆長 ${Math.round(arr.gap)} mm，請增加單元。` : '')
+        + (!manual && sug && sug.gap > arr.gap + 1 && sug.list.join() !== arr.list.join()
+          ? `<br>建議：如需減少超出量，可於「單元組合」手動輸入 ${sug.list.map((w) => (w / 1000).toFixed(2)).join('+')} = ${(sug.total / 1000).toFixed(2)} m${sug.gap < 0 ? `（超出 ${Math.round(-sug.gap)}）` : ''}。` : '');
       const aPriC = (pk, tw) => D.maxSpan(primary, (pk / 1000 * tw) / target, D.SUPPORT.cantilever, D.cantDefl(deflSteel));
       const tieLim = (pk, tw) => (tieCap > 0 ? (target * tieCap * 1000) / (pk / 1000 * tw) : Infinity);
       const priLim = (pk, tw) => Math.min(D.maxSpan(primary, (pk / 1000 * tw) / target, D.SUPPORT[$('support').value], deflSteel), tieLim(pk, tw));
@@ -526,6 +526,9 @@
       ply: [`${thkName} t=${t}`, `${size.w}×${size.l}（${orientName}）`],
       sec: [`次墊條 ${shortName(secondary)}`, `間距 ≤ ${Math.round(L.s1act)}，長 ${secPieces}`],
       pri: [`主墊條 ${shortName(primary)}`, `間距 ≤ ${Math.round(L.s2act)}，長 ${priPieces}`],
+      nut: o.tieOpt && o.tieOpt.plate ? [`盤帽 ${o.tieOpt.plate.code}`, `${o.tieOpt.thread} Ø${o.tieOpt.dia}，螺桿兩端各 1 個`] : ['盤帽／螺帽', '螺桿兩端各 1 個'],
+      base: ['斜撐底座 200×161×10t', '插銷 ×1，膨脹螺絲 by site'],
+      seat: ['90° 蜂巢鋼斜撐座', '六角插銷 ×2'],
       tie: [o.tieOpt ? `螺桿${o.tieOpt.code} Ø${o.tieOpt.dia}` : '繫桿', L.wall ? `每支蜂巢鋼 ${L.levels} 支，長約 ${Math.ceil(L.tieLen / 50) * 50}` : `每層 ${L.tiesPerLevel} 支，長約 ${Math.ceil(L.tieLen / 50) * 50}`],
     };
     const dc = {
@@ -659,6 +662,35 @@
       } else $('braceInfo').innerHTML = `無適用長度之主墊條層（${typeName}適用 ${fmt(minL / 1000, 2)}～${fmt(maxL / 1000, 2)} m），請調整夾角或水平距${dFix ? '（指定水平距時夾角限 30°～80°）' : ''}。`;
     } else $('braceInfo').innerHTML = '';
     dc.brace = brace;
+    // 施工平台：牆預設直立蜂巢鋼上端 1 層（托架以六角插銷 ×1 鎖蜂巢鋼小孔，每支蜂巢鋼 1 支）；柱預設不設（托架接水平蜂巢鋼，90° 斜撐座＋插銷 ×2）
+    let plat = null;
+    {
+      const PF = M.PLATFORM, lvSel = $('platLv').value, sp = num('platSp') || 1800;
+      const nLv = lvSel === 'auto' ? (c.isWall ? 1 : 0) : parseInt(lvSel, 10) || 0;
+      if (nLv > 0) {
+        const busy = [...(L.pipeZ || []), ...(L.pipeAlt || []), ...(brace ? [brace.z, brace.lower ? brace.lower.z : -1e9] : [])];
+        const cand = c.isWall
+          ? L.pinZ.filter((z) => z >= 600 && L.tieZ.every((t) => Math.abs(t - z) >= 150) && busy.every((b) => Math.abs(b - z) >= 100))
+          : (() => { const a = L.priZ.filter((z) => z >= 600); const b = a.filter((z) => !brace || (z !== brace.z && (!brace.lower || z !== brace.lower.z))); return b.length ? b : a; })(); // 柱：避開斜撐座所在層
+        const zs = [];
+        if (cand.length) {
+          const top = Math.max(...cand);
+          for (let k = 0; k < nLv; k++) {
+            const tgt = top - k * sp;
+            if (tgt < 600) break;
+            const z = cand.filter((v) => !zs.includes(v)).sort((a, b) => Math.abs(a - tgt) - Math.abs(b - tgt))[0];
+            if (z != null) zs.push(z);
+          }
+        }
+        const sides = c.isWall ? ($('platSides').value === '2' ? 2 : 1) : 1;
+        const perLv = c.isWall ? L.priX.length * sides : 4 * PF.colPerFace;
+        plat = { z: zs, sides, perLv, n: perLv * zs.length, sp, wall: c.isWall, arm: PF.arm, x: c.isWall ? L.priX : null };
+        $('platInfo').innerHTML = zs.length ? `${zs.length} 層，距底 ${zs.map(Math.round).join('、')}（層距約 ${sp / 1000} m）；${c.isWall
+          ? `每層每支直立蜂巢鋼 1 支${sides === 2 ? '（雙側）' : '（單側）'}，托架以六角插銷 ×1 鎖蜂巢鋼小孔（同蜂巢鋼緊結，避開螺桿、緊結、斜撐）`
+          : `每層 4 面 × ${PF.colPerFace} 支，托架接水平蜂巢鋼，以 90° 蜂巢鋼斜撐座＋六角插銷 ×2 固定（同斜撐上端）`}，共 ${plat.n} 支。平台板、護欄 by site。` : '⚠ 找不到可設置施工平台之高度。';
+      } else $('platInfo').innerHTML = '不設施工平台。';
+    }
+    dc.plat = plat;
     const ev = DR.elevation(L, { ...dc, title: c.isWall ? '牆模立面配置圖' : `柱模立面配置圖（X 向面，面寬 ${Math.round(L.faces[0].width)}）` });
     $('elev').innerHTML = WM.wrap(ev.svg, ev.vb, wmText()); zElev.setBase(...ev.vb);
     const pv = DR.plan(L, { ...dc, title: c.isWall ? '牆模平面配置圖' : '柱模平面配置圖' });
@@ -731,6 +763,12 @@
       if (!brace.wall) items.push({ key: 'braceSeat', name: P.topSeat, spec: '扁方管 80×40 + 二片鐵間距 50', qty: nAll, unit: '組', note: '斜撐上端' });
       items.push({ key: 'braceBase', name: '斜撐底座', spec: '200×161×10t 熱浸鍍鋅', qty: nAll, unit: '組', note: '斜撐下端，膨脹螺絲（Ø18 孔）by site' });
       items.push({ key: 'bracePin', name: P.pin, spec: '六角插銷', qty: nAll * (topPins + P.basePins), unit: '組', note: `上端 ${topPins}＋下端 ${P.basePins}／支${brace.wall ? '（牆模免 90° 斜撐座，上端直接插銷接蜂巢鋼）' : ''}` });
+    }
+    if (plat && plat.n) {
+      const PF = M.PLATFORM, lvTx = `${plat.z.length} 層（距底 ${plat.z.map(Math.round).join('、')}）`;
+      items.push({ key: 'plat', name: PF.name, spec: plat.wall ? '鎖直立蜂巢鋼小孔' : '接水平蜂巢鋼', qty: plat.n, unit: '支', note: `${lvTx} × 每層 ${plat.perLv} 支；平台板、護欄 by site` });
+      if (!plat.wall) items.push({ key: 'platSeat', name: `${PF.colSeat}（施工平台）`, spec: '扁方管 80×40 + 二片鐵間距 50', qty: plat.n, unit: '組', note: '每支托架 1 組' });
+      items.push({ key: 'platPin', name: `${M.BRACE_PARTS.pin}（施工平台）`, spec: '六角插銷', qty: plat.n * (plat.wall ? PF.wallPins : PF.colPins), unit: '組', note: `每支托架 ${plat.wall ? PF.wallPins : PF.colPins} 組` });
     }
     if (L.wall) {
       items.push({ key: 'pvc', name: 'PVC 套管（螺桿穿牆）', spec: `長 ${Math.round(c.D * 1000)} mm（＝牆厚）`, qty: 'by site', unit: '', note: `現場自備；參考每支螺桿 1 支（${L.quantities.ties} 支），兩端錐形止水塞，拆模後螺桿抽出回收` });

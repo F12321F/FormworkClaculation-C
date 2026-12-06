@@ -329,6 +329,10 @@ console.log('Layout tests passed');
   const LY2 = require('../layout.js'), M2 = require('../materials.js');
   const arr = LY2.arrangeWallUnits(7320, 2440, M2.WALL_UNITS.map((u) => u.w));
   assert.deepStrictEqual(arr.list, [2440, 2440, 2440]);
+  assert.deepStrictEqual(LY2.uniformWallUnits(6000, 2440).list, [2440, 2440, 2440]); // 預設全用 2.44 m，足長
+  assert.deepStrictEqual(LY2.uniformWallUnits(4880, 2440).list, [2440, 2440]);
+  assert.ok(LY2.arrangeWallUnits(6000, 2440, M2.WALL_UNITS.map((u) => u.w), 600, true).gap <= 0);
+  assert.strictEqual(M2.PLATFORM.wallPins, 1); assert.strictEqual(M2.PLATFORM.colPins, 2);
   const L = LY2.computeLayout({ element: 'wall', B: 7320, D: 300, H: 6000, sheet: { w: 1220, l: 2440 }, orient: 'vertical', tPly: 18, dSec: 135, dPri: 200, wPri: 160,
     s1max: 270, s3max: 1200, botMin: 300, botMax: 400, secLengths: M2.TOPBEAM_LENGTHS, priLengths: M2.BASEBEAM_LENGTHS, stiffeners: M2.BASEBEAM_STIFFENERS,
     wallUnits: M2.WALL_UNITS, mainUnit: 2440, unitType: 'rc', pipeMax: 2400 });
