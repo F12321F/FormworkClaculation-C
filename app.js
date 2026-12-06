@@ -98,7 +98,59 @@
   const zSect = Z.attachZoom($('sect'), $('sectTools'));
 
   // PDF
-  $('btnPdf').addEventListener('click', () => window.print());
+  // PDF 預覽：複製目前頁面（套用列印樣式）至可縮放視窗，確認後再列印輸出
+  const printCss = () => {
+    const out = [];
+    const walk = (rules, inPrint) => Array.from(rules).forEach((r) => {
+      if (r.type === CSSRule.MEDIA_RULE) walk(r.cssRules, inPrint || /print/.test(r.media.mediaText));
+      else if (inPrint && r.type !== CSSRule.PAGE_RULE) out.push(r.cssText);
+    });
+    Array.from(document.styleSheets).forEach((sh) => { try { walk(sh.cssRules, false); } catch (e) { /* 無法讀取之樣式表略過 */ } });
+    return out.join('\n');
+  };
+  let pvZoom = 1;
+  const pvDoc = () => $('pvFrame').contentDocument;
+  const pvSet = (z) => {
+    pvZoom = Math.min(4, Math.max(0.25, z));
+    const d = pvDoc(); if (d && d.body) d.body.style.zoom = pvZoom;
+    $('pvPct').textContent = `${Math.round(pvZoom * 100)}%`;
+  };
+  const pvFit = () => { const d = pvDoc(); if (!d || !d.body) return; d.body.style.zoom = 1; const w = d.body.offsetWidth + 24; pvSet(Math.min(1.5, $('pvFrame').clientWidth / w)); };
+  function openPreview() {
+    window.dispatchEvent(new Event('beforeprint'));
+    const clone = document.documentElement.cloneNode(true);
+    clone.querySelectorAll('script, #pvModal').forEach((e) => e.remove());
+    const head = clone.querySelector('head');
+    const base = document.createElement('base'); base.href = location.href; head.prepend(base);
+    const st = document.createElement('style');
+    st.textContent = `${printCss()}
+      html { background: #9ca3af; }
+      body { width: 190mm; margin: 4mm auto 12mm; padding: 10mm; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.35); box-sizing: content-box; position: relative; }
+      .wm-page { position: absolute; }
+      #elevBox { position: relative; margin-top: 9mm; }
+      #elevBox::before { content: '— 第 2 頁 —'; position: absolute; top: -7mm; left: 0; right: 0; border-top: 2px dashed #888; text-align: center; font-size: 9pt; color: #666; padding-top: 1mm; }`;
+    head.appendChild(st);
+    const f = $('pvFrame');
+    f.onload = () => {
+      pvFit();
+      // 雙指縮放
+      const d = pvDoc(); let d0 = 0, z0 = 1;
+      const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+      d.addEventListener('touchstart', (e) => { if (e.touches.length === 2) { d0 = dist(e.touches); z0 = pvZoom; } }, { passive: true });
+      d.addEventListener('touchmove', (e) => { if (e.touches.length === 2 && d0) { e.preventDefault(); pvSet(z0 * dist(e.touches) / d0); } }, { passive: false });
+      d.addEventListener('touchend', () => { d0 = 0; });
+    };
+    f.srcdoc = `<!DOCTYPE html>${clone.outerHTML}`;
+    $('pvModal').hidden = false;
+    document.body.style.overflow = 'hidden';
+  }
+  const closePreview = () => { $('pvModal').hidden = true; document.body.style.overflow = ''; };
+  $('btnPdf').addEventListener('click', openPreview);
+  $('pvIn').addEventListener('click', () => pvSet(pvZoom * 1.25));
+  $('pvOut').addEventListener('click', () => pvSet(pvZoom / 1.25));
+  $('pvFit').addEventListener('click', pvFit);
+  $('pvClose').addEventListener('click', closePreview);
+  $('pvPrint').addEventListener('click', () => { closePreview(); setTimeout(() => window.print(), 50); });
   window.addEventListener('beforeprint', () => {
     $('printDate').textContent = `列印日期：${new Date().toLocaleDateString('zh-TW')}　報告編號：${reportId()}`;
     const info = [['工程', 'projName'], ['客戶', 'projClient'], ['構件', 'projItem'], ['', 'projCompany']]
@@ -126,7 +178,7 @@
     $('planHead').textContent = isWall ? '平面圖（剖於螺桿高度）' : '平面圖（主墊條處）';
     $('s3Label').textContent = isWall ? '螺桿最大上下間距（沿直立蜂巢鋼，底部）' : '繫桿最大水平間距';
     $('unitSet').hidden = !isWall; $('s2Rows').hidden = isWall; $('s2capRow').hidden = isWall;
-    $('braceFaceRow').hidden = isWall; $('bracePerRow').hidden = isWall; $('braceSideRow').hidden = !isWall; $('braceSpRow').hidden = !isWall; $('platSideRow').hidden = !isWall;
+    $('braceFaceRow').hidden = isWall; $('bracePerRow').hidden = isWall; $('braceSideRow').hidden = !isWall; $('braceSpRow').hidden = !isWall; $('platSideRow').hidden = !isWall; $('platFaceRow').hidden = isWall; $('platRailRow').hidden = isWall;
     $('s3Row').hidden = !(isWall || $('tieMode').value === 'inside');
     const mode = document.querySelector('input[name=rateMode]:checked').value;
     $('rateDirect').hidden = mode !== 'direct';
@@ -683,11 +735,15 @@
           }
         }
         const sides = c.isWall ? ($('platSides').value === '2' ? 2 : 1) : 1;
-        const perLv = c.isWall ? L.priX.length * sides : 4 * PF.colPerFace;
-        plat = { z: zs, sides, perLv, n: perLv * zs.length, sp, wall: c.isWall, arm: PF.arm, x: c.isWall ? L.priX : null };
-        $('platInfo').innerHTML = zs.length ? `${zs.length} 層，距底 ${zs.map(Math.round).join('、')}（層距約 ${sp / 1000} m）；${c.isWall
-          ? `每層每支直立蜂巢鋼 1 支${sides === 2 ? '（雙側）' : '（單側）'}，托架以六角插銷 ×1 鎖蜂巢鋼小孔（同蜂巢鋼緊結，避開螺桿、緊結、斜撐）`
-          : `每層 4 面 × ${PF.colPerFace} 支，托架接水平蜂巢鋼，以 90° 蜂巢鋼斜撐座＋六角插銷 ×2 固定（同斜撐上端）`}，共 ${plat.n} 支。平台板、護欄 by site。` : '⚠ 找不到可設置施工平台之高度。';
+        const faces = c.isWall ? 0 : parseInt($('platFaces').value, 10) || 4;
+        const perLv = c.isWall ? L.priX.length * sides : faces * PF.colPerFace;
+        // 每段（牆：每單元每側；柱：每面）：立桿 ×2、扶手 ×2、萬向活扣 ×4、踏板 ×3；扶手、踏板長 = 單元寬（柱手動）
+        const segLens = c.isWall ? (L.units ? L.units.map((u) => u.w) : [Math.round(L.Bf || c.B * 1000)]).flatMap((w) => Array(sides).fill(w)) : Array(faces).fill(num('platRail') || 2000);
+        plat = { z: zs, sides, faces, perLv, n: perLv * zs.length, sp, wall: c.isWall, arm: PF.arm, x: c.isWall ? L.priX : null, segLens, segs: segLens.length * zs.length };
+        $('platInfo').innerHTML = zs.length ? `${PF.name}：${zs.length} 層，距底 ${zs.map(Math.round).join('、')}（層距約 ${sp / 1000} m）；${c.isWall
+          ? `每層每支直立蜂巢鋼 1 支${sides === 2 ? '（雙側）' : '（單側）'}，以六角頭插銷 ×${PF.pins} 鎖蜂巢鋼小孔（避開螺桿、緊結、斜撐）`
+          : `每層 ${faces} 面 × ${PF.colPerFace} 支，接水平蜂巢鋼，以 90° 蜂巢鋼斜撐座＋六角插銷 ×${PF.pins} 固定（同斜撐上端）`}，共 ${plat.n} 支。`
+          + `每${c.isWall ? '單元每側' : '面'}每層另配立桿 L${PF.post.len} ×${PF.post.n}、扶手 ×${PF.rail.n}、萬向活扣 ×${PF.swivel}、踏板 ${PF.plank.w} 寬 ×${PF.plank.n}（扶手、踏板長${c.isWall ? '同單元寬' : ` ${num('platRail') || 2000}（手動）`}）。` : '⚠ 找不到可設置施工平台之高度。';
       } else $('platInfo').innerHTML = '不設施工平台。';
     }
     dc.plat = plat;
@@ -765,10 +821,18 @@
       items.push({ key: 'bracePin', name: P.pin, spec: '六角插銷', qty: nAll * (topPins + P.basePins), unit: '組', note: `上端 ${topPins}＋下端 ${P.basePins}／支${brace.wall ? '（牆模免 90° 斜撐座，上端直接插銷接蜂巢鋼）' : ''}` });
     }
     if (plat && plat.n) {
-      const PF = M.PLATFORM, lvTx = `${plat.z.length} 層（距底 ${plat.z.map(Math.round).join('、')}）`;
-      items.push({ key: 'plat', name: PF.name, spec: plat.wall ? '鎖直立蜂巢鋼小孔' : '接水平蜂巢鋼', qty: plat.n, unit: '支', note: `${lvTx} × 每層 ${plat.perLv} 支；平台板、護欄 by site` });
-      if (!plat.wall) items.push({ key: 'platSeat', name: `${PF.colSeat}（施工平台）`, spec: '扁方管 80×40 + 二片鐵間距 50', qty: plat.n, unit: '組', note: '每支托架 1 組' });
-      items.push({ key: 'platPin', name: `${M.BRACE_PARTS.pin}（施工平台）`, spec: '六角插銷', qty: plat.n * (plat.wall ? PF.wallPins : PF.colPins), unit: '組', note: `每支托架 ${plat.wall ? PF.wallPins : PF.colPins} 組` });
+      const PF = M.PLATFORM, nz = plat.z.length, lvTx = `${nz} 層（距底 ${plat.z.map(Math.round).join('、')}）`;
+      items.push({ key: 'plat', name: PF.name, spec: PF.spec, qty: plat.n, unit: '支', note: `${lvTx} × 每層 ${plat.perLv} 支${plat.wall ? '，鎖直立蜂巢鋼小孔' : '，接水平蜂巢鋼'}` });
+      if (!plat.wall) items.push({ key: 'platSeat', name: `${PF.colSeat}（施工平台）`, spec: '扁方管 80×40 + 二片鐵間距 50', qty: plat.n, unit: '組', note: '每支平台 1 組' });
+      items.push({ key: 'platPin', name: `${M.BRACE_PARTS.pin}（施工平台）`, spec: '六角插銷', qty: plat.n * PF.pins, unit: '組', note: `每支平台 ${PF.pins} 組` });
+      const segTx = plat.wall ? '每單元每側每層' : '每面每層';
+      items.push({ key: 'platPost', name: '鋼管（施工平台立桿）', spec: `Ø48.6 L${PF.post.len}`, qty: plat.segs * PF.post.n, unit: '支', note: `${segTx} ${PF.post.n} 支` });
+      const byLen = {}; plat.segLens.forEach((l) => { byLen[l] = (byLen[l] || 0) + nz; });
+      Object.entries(byLen).forEach(([l, k]) => {
+        items.push({ key: `platRail-${l}`, name: '鋼管（施工平台扶手）', spec: `Ø48.6 L${l}`, qty: k * PF.rail.n, unit: '支', note: `${segTx} ${PF.rail.n} 支，長${plat.wall ? '同單元寬' : '（手動）'}` });
+        items.push({ key: `platPlank-${l}`, name: '踏板（施工平台）', spec: `${PF.plank.w} 寬 × ${l} 長`, qty: k * PF.plank.n, unit: '片', note: `${segTx} ${PF.plank.n} 片，長${plat.wall ? '同單元寬' : '同扶手'}` });
+      });
+      items.push({ key: 'platSwivel', name: `${M.WALL_UNIT_PARTS.swivel.name}（施工平台）`, spec: M.WALL_UNIT_PARTS.swivel.spec, qty: plat.segs * PF.swivel, unit: '個', note: `${segTx} ${PF.swivel} 個，固定立桿與扶手` });
     }
     if (L.wall) {
       items.push({ key: 'pvc', name: 'PVC 套管（螺桿穿牆）', spec: `長 ${Math.round(c.D * 1000)} mm（＝牆厚）`, qty: 'by site', unit: '', note: `現場自備；參考每支螺桿 1 支（${L.quantities.ties} 支），兩端錐形止水塞，拆模後螺桿抽出回收` });

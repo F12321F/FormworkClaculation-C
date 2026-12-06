@@ -190,6 +190,12 @@
             <option value="1" selected>單側</option>
             <option value="2">雙側</option>
           </select></label>
+          <label id="platFaceRow" hidden>設置面數（柱）<select id="platFaces">
+            <option value="4" selected>四面</option>
+            <option value="2">兩面</option>
+            <option value="1">一面</option>
+          </select></label>
+          <label id="platRailRow" hidden>扶手／踏板長（柱，mm）<input type="number" id="platRail" value="2000" step="100" min="500" /></label>
           <div id="platInfo" class="hint"></div>
         </fieldset>
 
@@ -320,6 +326,20 @@
     </section>
   </main>
 
+  <div id="pvModal" hidden>
+    <div class="pv-bar">
+      <strong>PDF 預覽</strong>
+      <button type="button" id="pvOut" title="縮小">－</button>
+      <span id="pvPct">100%</span>
+      <button type="button" id="pvIn" title="放大">＋</button>
+      <button type="button" id="pvFit">適寬</button>
+      <span class="pv-sp"></span>
+      <button type="button" id="pvPrint" class="primary-btn">輸出 PDF</button>
+      <button type="button" id="pvClose">關閉</button>
+    </div>
+    <div class="pv-hint">雙指縮放或按 ＋／－ 檢視；分頁以實際列印為準。</div>
+    <iframe id="pvFrame" title="PDF 預覽"></iframe>
+  </div>
   <script src="calc.js"></script>
   <script src="materials.js"></script>
   <script src="design.js"></script>

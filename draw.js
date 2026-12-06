@@ -192,6 +192,10 @@
     if (c.plat && c.plat.wall) c.plat.z.forEach((z) => {
       s += Ln(-100, Y(z + 60), W + 100, Y(z + 60), 'platboard');
       L.priX.forEach((x) => { s += R(x - 80, Y(z + 50), 160, 100, 'platb'); });
+      (L.units || [{ x0: 0, w: W }]).forEach((u) => { // 立桿（單元兩端）＋扶手 ×2
+        [u.x0 + 100, u.x0 + u.w - 100].forEach((xp) => { s += Ln(xp, Y(z), xp, Y(z + 1500), 'pipe'); });
+        [1100, 550].forEach((h) => { s += Ln(u.x0 + 50, Y(z + h), u.x0 + u.w - 50, Y(z + h), 'pipe'); });
+      });
     });
     // 尺寸：右側螺桿高度、上頂樑列距；上方模板寬；下方蜂巢鋼間距
     const right = secR;
@@ -202,7 +206,8 @@
     s += dimV(xd2, Y(0), Y(H), `模板高 ${Math.round(H)}`, fs);
     const xd3 = xd2 + fs * 2.4;
     s += dimV(xd3, Y(-c.prePour), Y(H), `全高 ${Math.round(c.Htotal)}`, fs);
-    const yt = Y(H) - fs * 1.5;
+    const zTopP = Math.max(H, ...(c.plat && c.plat.wall ? c.plat.z.map((z) => z + 1550) : []));
+    const yt = Y(zTopP) - fs * 1.5;
     s += dimH(0, W, yt - fs * 2, `模板面寬 ${Math.round(W)}`, fs, { ext: Y(H) });
     const xs = [0, ...L.priX, W];
     for (let i = 1; i < xs.length; i++) s += dimH(xs[i - 1], xs[i], yt, Math.round(xs[i] - xs[i - 1]), fs * 0.8);
@@ -239,7 +244,7 @@
       items.push({ x: bx + 60, y: Y(-c.prePour) - 15, lines: c.names.base, size: fs * 0.85 });
     }
     items.push({ x: L.priX[0], y: Y(L.tieZ[0]), lines: c.names.nut, size: fs * 0.85 });
-    if (c.plat && c.plat.wall && c.plat.z.length) items.push({ x: L.priX[0], y: Y(c.plat.z[0] + 50), lines: [`施工平台托架 ${c.plat.z.length} 層 × ${c.plat.perLv} 支`, `距底 ${c.plat.z.map(Math.round).join('／')}，插銷 ×1 鎖蜂巢鋼小孔`], size: fs * 0.85 });
+    if (c.plat && c.plat.wall && c.plat.z.length) items.push({ x: L.priX[0], y: Y(c.plat.z[0] + 50), lines: [`雙 C 平台 ${c.plat.z.length} 層 × ${c.plat.perLv} 支`, `距底 ${c.plat.z.map(Math.round).join('／')}，插銷 ×2 鎖蜂巢鋼小孔`], size: fs * 0.85 });
     if (L.sec.laps && L.sec.laps.length) {
       const lp = L.sec.laps[0];
       items.push({ x: (lp.z0 + lp.z1) / 2, y: Y(L.secZ[1]), lines: [`上頂樑並排搭接 ${Math.round(lp.len)}`, '（2 支直立蜂巢鋼壓住）'], size: fs * 0.85 });
@@ -412,7 +417,7 @@
       items.push({ x: seatPt[0], y: seatPt[1], lines: [c.brace.label, `L≈${(c.brace.len / 1000).toFixed(2)} m，${c.names.seat[0]}＋${c.names.seat[1]}`], size: fs * 0.85 });
       items.push({ x: basePt[0], y: basePt[1], lines: c.names.base, size: fs * 0.85 });
     }
-    if (c.plat && !c.plat.wall && c.plat.z.length) items.push({ x: bx0 + priLen * 0.25, y: Y(c.plat.z[0] + c.wPri / 2 + 50), lines: [`施工平台托架 ${c.plat.z.length} 層 × ${c.plat.perLv} 支`, '接水平蜂巢鋼，90° 斜撐座＋插銷 ×2'], size: fs * 0.85 });
+    if (c.plat && !c.plat.wall && c.plat.z.length) items.push({ x: bx0 + priLen * 0.25, y: Y(c.plat.z[0] + c.wPri / 2 + 50), lines: [`雙 C 平台 ${c.plat.z.length} 層 × ${c.plat.perLv} 支`, '接水平蜂巢鋼，90° 斜撐座＋插銷 ×2；立桿 1.5 m＋扶手'], size: fs * 0.85 });
     if (L.sec.laps && L.sec.laps.length) {
       const lp = L.sec.laps[0];
       items.push({ x: f.secX[0] + 25, y: Y(lp.z0 + lp.len * 0.5), lines: [`上頂樑並排搭接 ${Math.round(lp.len)}`, '（2 排蜂巢鋼壓住搭接段）'], size: fs * 0.85 });
@@ -669,7 +674,10 @@
     if (c.plat) (c.plat.wall ? (symP ? [1, -1] : [1]) : [1, -1]).forEach((g) => c.plat.z.forEach((z) => {
       const a = c.plat.arm, zz = c.plat.wall ? z : z + wP / 2;
       s += `<polyline points="${r1(g * xo)},${r1(Y(zz))} ${r1(g * (xo + a))},${r1(Y(zz))} ${r1(g * (xo + 120))},${r1(Y(zz - 700))} ${r1(g * xo)},${r1(Y(zz - 700))}" class="plat"/>`;
-      s += Ln(g * xo, Y(zz + 40), g * (xo + a + 100), Y(zz + 40), 'platboard');
+      s += Ln(g * xo, Y(zz + 40), g * (xo + a), Y(zz + 40), 'platboard');
+      const xpst = g * (xo + a + 25); // 立桿 1.5 m，扶手 ×2（萬向活扣）
+      s += Ln(xpst, Y(zz), xpst, Y(zz + 1500), 'pipe');
+      [1100, 550].forEach((h) => { s += `<circle cx="${r1(xpst + g * 30)}" cy="${r1(Y(zz + h))}" r="24.3" class="pipesec"/>`; });
     }));
     // 斜撐（右側；四面／雙側時左側對稱）
     let bR = xo;
@@ -700,7 +708,8 @@
     s += dimV(xd2, Y(0), Y(H), `模板高 ${Math.round(H)}`, fs);
     const xd3 = xd2 + fs * 2.4;
     s += dimV(xd3, Y(-c.prePour), Y(H), `全高 ${Math.round(c.Htotal)}`, fs);
-    const yt = Y(H) - fs * 1.5;
+    const zTopP = Math.max(H, ...(c.plat ? c.plat.z.map((z) => z + 1550 + (c.plat.wall ? 0 : wP / 2)) : []));
+    const yt = Y(zTopP) - fs * 1.5;
     s += dimH(-xc, xc, yt - fs * 1.8, `${c.isWall ? '牆厚' : '柱深'} ${Math.round(T0)}`, fs * 0.9, { ext: Y(H) });
     s += dimH(xc, xo, yt, `${t}+${ds}+${dp}`, fs * 0.7);
     // 標註（左側）
@@ -723,7 +732,7 @@
     }
     if (c.plat && c.plat.z.length) {
       const gP = c.plat.wall && !symP ? 1 : -1, zz = c.plat.wall ? c.plat.z[0] : c.plat.z[0] + wP / 2;
-      items.push({ x: gP * (xo + c.plat.arm / 2), y: Y(zz), lines: [`施工平台托架 ${c.plat.z.length} 層`, c.plat.wall ? '插銷 ×1 鎖直立蜂巢鋼小孔' : '90° 斜撐座＋插銷 ×2'], size: fs * 0.85 });
+      items.push({ x: gP * (xo + c.plat.arm / 2), y: Y(zz), lines: [`雙 C 平台（踏板寬 750）${c.plat.z.length} 層`, `${c.plat.wall ? '插銷 ×2 鎖直立蜂巢鋼小孔' : '90° 斜撐座＋插銷 ×2'}；立桿 1.5 m＋扶手 ×2`], size: fs * 0.85 });
     }
     if (bPts.up) {
       items.push({ x: bPts.up[0], y: bPts.up[1], lines: [`${c.brace.label}${c.brace.lower ? '（上支）' : ''}`, `L≈${(c.brace.len / 1000).toFixed(2)} m，夾角 ${c.brace.ang}°${c.isWall ? '，上端插銷接蜂巢鋼' : ''}`], size: fs * 0.85 });

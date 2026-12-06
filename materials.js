@@ -200,8 +200,11 @@
     pipeMax: 2400, pipeMin: 1500, couplerMargin: 100,
   };
   const BASEBEAM_SLOT = { width: 50, endPlate: 10, stiffT: 8, stiffNote: '加勁板厚 8 mm 暫定，待查證', margin: 10, pinPitch: 150 };
-  /** 施工平台托架：牆模以六角插銷 ×1 固定於直立蜂巢鋼小孔（同蜂巢鋼緊結）；柱模接水平蜂巢鋼，搭配 90° 蜂巢鋼斜撐座＋六角插銷 ×2（同斜撐上端）。平台板、護欄 by site */
-  const PLATFORM = { name: '施工平台托架', wallPins: 1, colSeat: '90°蜂巢鋼斜撐座', colPins: 2, colPerFace: 2, arm: 900 };
+  /** 施工平台：蜂巢鋼用雙 C 平台（模板型錄 p.5）：踏板放置寬度 750，護欄鋼管 Ø48.6／Ø42.7，以六角頭插銷組 ×2 固定於蜂巢鋼小孔。
+   *  柱模接水平蜂巢鋼時另配 90° 蜂巢鋼斜撐座（同斜撐上端）。每單元（柱每面）每層：立桿 1.5 m 鋼管 ×2、扶手鋼管 ×2（長同單元寬，柱手動）、
+   *  萬向活扣 ×4（立桿與扶手）、踏板 215 寬 ×3 片（長同單元寬，柱同扶手長） */
+  const PLATFORM = { name: '蜂巢鋼用雙 C 平台', spec: '踏板寬 750，護欄 Ø48.6／Ø42.7', pins: 2, colSeat: '90°蜂巢鋼斜撐座', colPerFace: 2, arm: 750,
+    post: { len: 1500, n: 2 }, rail: { n: 2 }, swivel: 4, plank: { w: 215, n: 3 } };
   const BRACE_PARTS = { topSeat: '90°蜂巢鋼斜撐座', topPins: 2, base: '斜撐底座 200×161×10t（熱浸鍍鋅）', basePins: 1, pin: '六角頭插銷組' };
 
   const BASEBEAM_SPLICE = { bolts: 4, spec: '5/8" × 1-3/4" A325（五分）' };
