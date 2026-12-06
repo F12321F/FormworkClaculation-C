@@ -273,7 +273,7 @@
     });
 
     // 柱角斜撐（Y 向面之斜撐，於 X 向立面呈斜線；繪於右側）
-    let braceR = 0;
+    let braceR = 0, braceL = 0;
     if (c.brace && c.brace.wall) {
       // 牆：斜撐垂直牆面，立面僅示上端接點（直立蜂巢鋼）
       c.brace.x.forEach((x) => { s += `<circle cx="${x}" cy="${Y(c.brace.z)}" r="70" class="braceseat"/>`; });
@@ -288,11 +288,19 @@
       s += T(mx + fs * 0.6, my - fs * 0.6, `${c.brace.label}  L≈${(c.brace.len / 1000).toFixed(2)} m`, { size: fs * 0.8, rot: c.brace.ang, cls: 'bracet' });
       s += dimH(bxA, xB, Y(-c.prePour) + fs * 1.2, `水平距 ${Math.round(c.brace.d)}`, fs * 0.75);
       braceR = xB + 150;
+      if ((c.brace.faces || 4) === 4) { // 撐四面：左側 Y 向面斜撐對稱
+        const aL = -(c.dSec + c.dPri), bL = aL - c.brace.d;
+        s += Ln(aL, Y(zA), bL, yB, 'brace');
+        s += R(aL - 50, Y(zA) - 40, 80, 80, 'braceseat');
+        s += R(bL - 100, Y(-c.prePour) - 30, 200, 30, 'bracebase');
+        s += dimH(bL, aL, Y(-c.prePour) + fs * 1.2, `水平距 ${Math.round(c.brace.d)}`, fs * 0.75);
+        braceL = bL - 150;
+      }
     }
 
     // ---- 尺寸 ----
     const right = Math.max(bx0 + priLen, W, braceR);
-    const left = Math.min(bx0, 0);
+    const left = Math.min(bx0, 0, braceL);
     // 主墊條間距
     const xd1 = right + fs * 2.2 + ((L.sec.laps || []).length ? fs * 1.6 : 0);
     const zs = [0, ...L.priZ, H];
@@ -533,7 +541,9 @@
     // 混凝土、地面
     s += R(-xc, Y(H), T0, H, 'concrete') + R(-xc, Y(H), T0, H, 'hatch');
     s += R(-xc, Y(0), T0, c.prePour, 'concrete') + R(-xc, Y(0), T0, c.prePour, 'hatch');
-    const gL = -xo - fs * 2, gR = xo + (c.brace ? c.brace.d + 300 : 0) + fs * 2;
+    // 斜撐兩側對稱：柱撐四面、牆撐雙側時左側也畫
+    const symB = !!c.brace && (c.isWall ? c.brace.sides === 2 : (c.brace.faces || 4) === 4);
+    const gL = -xo - (symB ? c.brace.d + 300 : 0) - fs * 2, gR = xo + (c.brace ? c.brace.d + 300 : 0) + fs * 2;
     s += Ln(gL, Y(-c.prePour), gR, Y(-c.prePour), 'ground');
     [-1, 1].forEach((g) => {
       const X = (a, b) => (g > 0 ? [a, b - a] : [-b, b - a]); // 回傳 [x, w]
@@ -565,16 +575,18 @@
       s += Ln(-rx, Y(z), rx, Y(z), c.isWall || inside ? 'rod' : 'rod other', c.isWall || inside ? '' : 'stroke-dasharray="14 8"');
       [-1, 1].forEach((g) => { s += R(g > 0 ? xo : xo * -1 - 14, Y(z) - 60, 14, 120, 'braceseat'); });
     });
-    // 斜撐（右側）
+    // 斜撐（右側；四面／雙側時左側對稱）
     let bR = xo;
     if (c.brace) {
-      const zA = c.brace.z, xB = xo + c.brace.d, yB = Y(-c.prePour + 100);
-      s += Ln(xo, Y(zA), xB, yB, 'brace');
-      if (!c.isWall) s += R(xo - 10, Y(zA) - 40, 80, 80, 'braceseat');
-      s += R(xB - 100, Y(-c.prePour) - 30, 200, 30, 'bracebase');
-      const sym = c.isWall ? c.brace.sides === 2 : (c.brace.faces || 4) === 4;
-      s += dimH(xo, xB, Y(-c.prePour) + fs * 1.4, `水平距 ${Math.round(c.brace.d)}${sym ? '（對側同，未繪）' : ''}`, fs * 0.75);
-      bR = xB + 150;
+      const zA = c.brace.z, yB = Y(-c.prePour + 100);
+      (symB ? [1, -1] : [1]).forEach((g) => {
+        const xA = g * xo, xB = g * (xo + c.brace.d);
+        s += Ln(xA, Y(zA), xB, yB, 'brace');
+        if (!c.isWall) s += R(g > 0 ? xo - 10 : -xo - 70, Y(zA) - 40, 80, 80, 'braceseat');
+        s += R(xB - 100, Y(-c.prePour) - 30, 200, 30, 'bracebase');
+        s += g > 0 ? dimH(xA, xB, Y(-c.prePour) + fs * 1.4, `水平距 ${Math.round(c.brace.d)}`, fs * 0.75) : dimH(xB, xA, Y(-c.prePour) + fs * 1.4, `水平距 ${Math.round(c.brace.d)}`, fs * 0.75);
+      });
+      bR = xo + c.brace.d + 150;
     }
     // 尺寸：右側繫桿高度鏈、模板高、全高；上方各層厚度
     const xd1 = bR + fs * 2;
@@ -588,7 +600,7 @@
     s += dimH(-xc, xc, yt - fs * 1.8, `${c.isWall ? '牆厚' : '柱深'} ${Math.round(T0)}`, fs * 0.9, { ext: Y(H) });
     s += dimH(xc, xo, yt, `${t}+${ds}+${dp}`, fs * 0.7);
     // 標註（左側）
-    const lx = -rx - fs * 1.5;
+    const lx = -(symB ? Math.max(rx, xo + c.brace.d + 150) : rx) - fs * 1.5;
     const k = Math.max(0, Math.floor((tz.length - 1) / 2));
     const zMid = tz[k];
     const between = (i) => (tz.length > i + 1 ? (tz[i] + tz[i + 1]) / 2 : H / 2); // 兩支繫桿／兩層之間（避開構件）

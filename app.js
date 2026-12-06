@@ -363,6 +363,23 @@
     return { secondary: sec, cantilever: cant, primary: pri, tie: pri };
   }
 
+  /** 牆斜撐位置：從直立蜂巢鋼位置挑選，兩端必取、間距 ≤ sp；先求支數最少，再使最大間距最小（較平均）。相鄰蜂巢鋼已超過 sp 時照取 */
+  function pickBraceX(px, sp) {
+    const n = px.length;
+    if (n <= 2) return px.slice();
+    const ok = (i, j) => j === i + 1 || px[j] - px[i] <= sp + 1e-6;
+    // best[j] = [支數, 最大間距, 前一支]
+    const best = Array(n).fill(null); best[0] = [1, 0, -1];
+    for (let j = 1; j < n; j++) for (let i = 0; i < j; i++) {
+      if (!best[i] || !ok(i, j)) continue;
+      const cand = [best[i][0] + 1, Math.max(best[i][1], px[j] - px[i]), i];
+      if (!best[j] || cand[0] < best[j][0] || (cand[0] === best[j][0] && cand[1] < best[j][1] - 1e-6)) best[j] = cand;
+    }
+    const out = [];
+    for (let k = n - 1; k >= 0; k = best[k][2]) out.unshift(px[k]);
+    return out;
+  }
+
   /** 斜撐軸壓檢核（AISC-ASD89），附加於檢核表 */
   function braceCheckRow(b, chk, warn) {
     const k = b.check, st = statusOf(k.ratio, warn);
@@ -484,8 +501,8 @@
       // 柱：撐 4 面或相鄰 2 面，每面 1 支（面中央）或 2 支（靠兩側，可抗扭轉）；牆：單側或雙側，每側依間距
       let nB, braceX = null, faces = 0, per = 0, sides = 0, nSide = 0;
       if (c.isWall) {
-        const e = Math.min(500, c.B * 250); // 距牆端 500
-        braceX = LY.distribute([e, c.B * 1000 - e], Math.max(600, num('braceSp') || 2400), 1).positions;
+        // 牆斜撐須以插銷接直立蜂巢鋼，位置只能取蜂巢鋼位置：含兩端蜂巢鋼，中間挑選使間距 ≤ 設定值
+        braceX = pickBraceX(L.priX, Math.max(600, num('braceSp') || 2400));
         sides = $('braceSides').value === '2' ? 2 : 1;
         nSide = braceX.length; nB = nSide * sides;
       } else {
@@ -520,13 +537,15 @@
         // 軸力：風壓 × 受風面寬 × 模板高，合力作用於模板中高，換算至斜撐上端水平力，再除以 cosθ
         // 保守：每方向只計一面（一側）斜撐受力，對面／另一側斜撐不分擔；柱每面 2 支時平分該面寬
         const wind = Math.max(0, num('braceWind') || 0), Fy = num('braceFy') || 235;
-        const bw = c.isWall ? (c.B * 1000) / nSide : (Math.max(c.B, c.D) * 1000 + 2 * t) / per; // 牆：每支斜撐負擔牆長（每側）
+        const Wl = c.B * 1000, bx = braceX || [];
+        const bw = c.isWall ? Math.max(...bx.map((x, i) => ((i + 1 < bx.length ? (x + bx[i + 1]) / 2 : Wl) - (i > 0 ? (bx[i - 1] + x) / 2 : 0)))) // 牆：每支斜撐負擔牆長取最大（每側）
+          : (Math.max(c.B, c.D) * 1000 + 2 * t) / per;
         const Fh = wind * bw * L.H / 1e6; // kN
         const arm = dc.prePour + L.H / 2;
         const Hb = Fh * arm / (top.h + base);
         const P = Hb / Math.cos(ang);
         let cap, label, info;
-        const head = `${c.isWall ? `${sides === 2 ? `雙側，每側 ${nSide} 支共 ${nB} 支` : `單側 ${nB} 支`}（間距 ≤ ${Math.round(num('braceSp') || 2400)}），` : `${faces === 4 ? '四面' : '相鄰兩面'}，每面 ${per} 支共 ${nB} 支；`}${where0(top.z)}${c.isWall ? '（' : '，'}模板高 ${fmt(top.z / L.H * 100, 0)}%），斜撐長 ${fmt(len / 1000, 2)} m、水平距 ${fmt(d / 1000, 2)} m${dFix ? '（指定）' : ''}、夾角 ${Math.round(ang * 180 / Math.PI)}° → `;
+        const head = `${c.isWall ? `${sides === 2 ? `雙側，每側 ${nSide} 支共 ${nB} 支` : `單側 ${nB} 支`}（取直立蜂巢鋼位置，距左端 ${braceX.map((x) => Math.round(x)).join('、')}，間距 ≤ ${Math.round(num('braceSp') || 2400)}），` : `${faces === 4 ? '四面' : '相鄰兩面'}，每面 ${per} 支共 ${nB} 支；`}${where0(top.z)}${c.isWall ? '（' : '，'}模板高 ${fmt(top.z / L.H * 100, 0)}%），斜撐長 ${fmt(len / 1000, 2)} m、水平距 ${fmt(d / 1000, 2)} m${dFix ? '（指定）' : ''}、夾角 ${Math.round(ang * 180 / Math.PI)}° → `;
         if (bType === 'bb') {
           // 蜂巢鋼 1～3 支（以 4 組 A325 續接），兩端調整器取接近行程中值
           const mid = AD.min + AD.max;
