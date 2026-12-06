@@ -505,7 +505,7 @@
     const plyPieces = [];
     const lens = (p.unitParts && p.unitParts.lens) || [1000, 1500, 2000, 2500, 3000, 3500, 4000];
     const warn = [];
-    const chanStd = (p.unitParts && p.unitParts.chanStd) || 2000, chanPitch = (p.unitParts && p.unitParts.chanPitch) || 850, chanShift = (p.unitParts && p.unitParts.chanShift) || 100;
+    const chanStd = (p.unitParts && p.unitParts.chanStd) || 2000, chanPitch = (p.unitParts && p.unitParts.chanPitch) || 850, chanShift = (p.unitParts && p.unitParts.chanShift) || 100; // 封板孔距 100 mm（已確認）
     arr.list.forEach((w, ui) => {
       const u = U.find((v) => v.w === w);
       const cfg = u.cfg[type];
@@ -534,7 +534,7 @@
           while (i1 + 1 < cfg.n && (i1 + 1 - i0) * cfg.s <= reach + 1e-6) i1++;
           const sp = (i1 - i0) * cfg.s;
           const len = !ov.chan && sp <= chanPitch + 1e-6 ? cStd / 2 : cStd;
-          // 伸出單元邊時，槽鋼往單元中心移一個封板孔距（約 100），各處改鎖 1 顆（封板 4 孔，上下兩列錯開）
+          // 伸出單元邊時，槽鋼往單元中心移一個封板孔距（100），各處改鎖 1 顆（封板 4 孔，上下兩列錯開）
           const mid0 = (bbX[i0] + bbX[i1]) / 2, ctr = x + w / 2;
           let off = 0;
           const outOf = (m) => Math.max(x - (m - len / 2), (m + len / 2) - (x + w));
