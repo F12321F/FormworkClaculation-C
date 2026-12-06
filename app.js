@@ -121,6 +121,7 @@
     $('depthLabel').textContent = isWall ? '牆厚 t (m)' : '柱深 D (m)';
     $('tieModeRow').hidden = isWall;
     $('braceLegend').textContent = isWall ? '牆模斜撐' : '柱角斜撐';
+    $('planHead').textContent = isWall ? '平面圖（剖於螺桿高度）' : '平面圖（主墊條處）';
     $('s3Label').textContent = isWall ? '螺桿最大上下間距（沿直立蜂巢鋼，底部）' : '繫桿最大水平間距';
     $('braceNRow').hidden = isWall; $('braceSpRow').hidden = !isWall;
     $('s3Row').hidden = !(isWall || $('tieMode').value === 'inside');
