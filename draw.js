@@ -483,6 +483,7 @@
       });
     });
     const yy = tw / 2 + t + ds + dp + 120;
+    px.forEach((x) => { s += R(x0 + x - 20, -tw / 2, 40, tw, 'sleeve'); }); // PVC 套管（穿牆段）
     px.forEach((x) => { s += Ln(x0 + x, -yy, x0 + x, yy, 'rod'); });
     if (px.length) s += T(x0 + px[0] + 90, -yy + fs * 0.2, '螺桿穿 50 縫', { size: fs * 0.7, cls: 'bracet', anchor: 'start' });
     let bExt = 0, tExt = 0;
@@ -560,6 +561,7 @@
     const tz = c.isWall ? L.tieZ : L.priZ;
     const rx = xo + 120;
     tz.forEach((z) => {
+      if (c.isWall || inside) s += R(-xc, Y(z) - 20, 2 * xc, 40, 'sleeve'); // PVC 套管（穿牆／穿柱段）
       s += Ln(-rx, Y(z), rx, Y(z), c.isWall || inside ? 'rod' : 'rod other', c.isWall || inside ? '' : 'stroke-dasharray="14 8"');
       [-1, 1].forEach((g) => { s += R(g > 0 ? xo : xo * -1 - 14, Y(z) - 60, 14, 120, 'braceseat'); });
     });
