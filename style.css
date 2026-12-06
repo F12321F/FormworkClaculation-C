@@ -211,10 +211,13 @@ code { font-size: .9em; }
   #inputs, .wide { grid-column: 1 / -1; }
   .card { border: 1px solid #bbb; border-radius: 3px; padding: 2.5mm 3mm; break-inside: avoid; }
   #layoutCard, #design, #formula { break-inside: auto; }
-  /* 行動版 PDF：第 1 頁側壓力、側壓力圖、立面圖、平面圖；第 2 頁斷面圖、材料數量表 */
+  /* 行動版 PDF：第 1 頁側壓力、側壓力圖、平面圖；第 2 頁立面圖＋斷面圖、材料數量表 */
   #inputs, #inputSummary, #design, #formula, #summary, #detail, #notes, #layoutCard h3:not(.keep), #layoutNotes, #layoutCard > .hint { display: none !important; }
-  #sectBox { grid-column: 1 / -1; break-before: page; }
-  #sectBox .zoombox.tall { height: 112mm; }
+  #planBox { order: -1; grid-column: 1 / -1; }
+  #planBox .zoombox.tall { height: 150mm; }
+  #elevBox { break-before: page; }
+  #elevBox .zoombox.tall, #sectBox .zoombox.tall { height: 128mm; }
+  .is-wall #elevBox .zoombox.tall, .is-wall #sectBox .zoombox.tall { height: 105mm; } /* 牆立面寬扁、數量表較長 */
   #bomHead { display: block !important; margin-top: 3mm; }
   #layoutCard .table-wrap { overflow: visible; }
   #bom { font-size: 7pt; width: 100%; }

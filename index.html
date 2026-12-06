@@ -186,17 +186,17 @@
       <h2>模板配置圖</h2>
       <p class="hint">點兩下圖面（手機連點兩下）啟用縮放：滾輪或兩指縮放、拖曳移動；再點兩下或點圖外結束。右上角按鈕可放大、縮小、重設或全螢幕檢視。</p>
       <div class="draw-grid">
-        <div class="drawbox">
+        <div class="drawbox" id="elevBox">
           <div class="card-head"><h3>立面圖</h3><div class="ztools" id="elevTools"></div></div>
           <div class="zoombox tall"><svg id="elev" class="zsvg drawing" preserveAspectRatio="xMidYMid meet"></svg></div>
-        </div>
-        <div class="drawbox">
-          <div class="card-head"><h3 id="planHead">平面圖（主墊條處）</h3><div class="ztools" id="planTools"></div></div>
-          <div class="zoombox tall"><svg id="plan" class="zsvg drawing" preserveAspectRatio="xMidYMid meet"></svg></div>
         </div>
         <div class="drawbox" id="sectBox">
           <div class="card-head"><h3 id="sectHead">斷面圖</h3><div class="ztools" id="sectTools"></div></div>
           <div class="zoombox tall"><svg id="sect" class="zsvg drawing" preserveAspectRatio="xMidYMid meet"></svg></div>
+        </div>
+        <div class="drawbox" id="planBox">
+          <div class="card-head"><h3 id="planHead">平面圖（主墊條處）</h3><div class="ztools" id="planTools"></div></div>
+          <div class="zoombox tall"><svg id="plan" class="zsvg drawing" preserveAspectRatio="xMidYMid meet"></svg></div>
         </div>
       </div>
       <div class="legend">
