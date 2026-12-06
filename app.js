@@ -95,6 +95,7 @@
   const zChart = Z.attachZoom($('chart'), $('chartTools'));
   const zElev = Z.attachZoom($('elev'), $('elevTools'));
   const zPlan = Z.attachZoom($('plan'), $('planTools'));
+  const zSect = Z.attachZoom($('sect'), $('sectTools'));
 
   // PDF
   $('btnPdf').addEventListener('click', () => window.print());
@@ -103,14 +104,14 @@
     const info = [['工程', 'projName'], ['客戶', 'projClient'], ['構件', 'projItem'], ['', 'projCompany']]
       .map(([k, id]) => ($(id).value.trim() ? (k ? `${k}：${$(id).value.trim()}` : $(id).value.trim()) : '')).filter(Boolean);
     $('printInfo').textContent = info.join('　');
-    [zChart, zElev, zPlan].forEach((z) => z.reset());
+    [zChart, zElev, zPlan, zSect].forEach((z) => z.reset());
   });
 
   // ------------------------------------------------------------ 主流程
   function clearAll(msg) {
     const e = $('errors'); e.hidden = false; e.innerHTML = msg;
     ['pmax', 'pmaxTf', 'governs', 'formulaUsed'].forEach((id) => { $(id).textContent = id.startsWith('pmax') ? '—' : ''; });
-    ['summary', 'detail', 'notes', 'chart', 'elev', 'plan', 'bom', 'layoutNotes', 'designRows', 'designNotes', 'sectionRows'].forEach((id) => { $(id).innerHTML = ''; });
+    ['summary', 'detail', 'notes', 'chart', 'elev', 'plan', 'sect', 'bom', 'layoutNotes', 'designRows', 'designNotes', 'sectionRows'].forEach((id) => { $(id).innerHTML = ''; });
     $('designBadge').textContent = ''; $('designBadge').className = 'badge';
   }
 
@@ -549,6 +550,8 @@
     $('elev').innerHTML = WM.wrap(ev.svg, ev.vb, wmText()); zElev.setBase(...ev.vb);
     const pv = DR.plan(L, { ...dc, title: c.isWall ? '牆模平面配置圖' : '柱模平面配置圖' });
     $('plan').innerHTML = WM.wrap(pv.svg, pv.vb, wmText()); zPlan.setBase(...pv.vb);
+    const sv = DR.section(L, { ...dc, title: c.isWall ? '牆模斷面圖（切於直立蜂巢鋼）' : '柱模斷面圖（切於 X 向面中央）' });
+    $('sect').innerHTML = WM.wrap(sv.svg, sv.vb, wmText()); zSect.setBase(...sv.vb);
 
     // 材料數量表
     const nQty = Math.max(1, Math.round(num('projQty') || 1));

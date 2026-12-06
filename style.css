@@ -211,11 +211,16 @@ code { font-size: .9em; }
   #inputs, .wide { grid-column: 1 / -1; }
   .card { border: 1px solid #bbb; border-radius: 3px; padding: 2.5mm 3mm; break-inside: avoid; }
   #layoutCard, #design, #formula { break-inside: auto; }
-  /* 行動版 PDF：只輸出側壓力、側壓力圖、立面圖、平面圖（一頁） */
-  #inputs, #inputSummary, #design, #formula, #summary, #detail, #notes, #bom, #layoutCard h3:not(.keep), #layoutNotes, #layoutCard > .hint,
-  .table-wrap { display: none !important; }
+  /* 行動版 PDF：第 1 頁側壓力、側壓力圖、立面圖、平面圖；第 2 頁斷面圖、材料數量表 */
+  #inputs, #inputSummary, #design, #formula, #summary, #detail, #notes, #layoutCard h3:not(.keep), #layoutNotes, #layoutCard > .hint { display: none !important; }
+  #sectBox { grid-column: 1 / -1; break-before: page; }
+  #sectBox .zoombox.tall { height: 112mm; }
+  #bomHead { display: block !important; margin-top: 3mm; }
+  #layoutCard .table-wrap { overflow: visible; }
+  #bom { font-size: 7pt; width: 100%; }
+  #bom td, #bom th { padding: .5mm 1mm; }
   #results, #chartCard { min-height: 0; }
-  #layoutCard { break-before: avoid; break-inside: avoid; }
+  #layoutCard { break-before: avoid; break-inside: auto; }
   #layoutCard h2 { margin: 0 0 1mm; }
   .legend { margin-top: 1mm; }
   .drawbox .card-head h3 { display: block !important; }

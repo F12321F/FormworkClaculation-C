@@ -182,13 +182,17 @@
           <div class="card-head"><h3 id="planHead">平面圖（主墊條處）</h3><div class="ztools" id="planTools"></div></div>
           <div class="zoombox tall"><svg id="plan" class="zsvg drawing" preserveAspectRatio="xMidYMid meet"></svg></div>
         </div>
+        <div class="drawbox" id="sectBox">
+          <div class="card-head"><h3 id="sectHead">斷面圖</h3><div class="ztools" id="sectTools"></div></div>
+          <div class="zoombox tall"><svg id="sect" class="zsvg drawing" preserveAspectRatio="xMidYMid meet"></svg></div>
+        </div>
       </div>
       <div class="legend">
         <span><i class="sw ply"></i>合板</span><span><i class="sw sec"></i>次墊條</span>
         <span><i class="sw pri"></i>主墊條</span><span><i class="sw tie"></i>繫桿</span>
         <span><i class="sw conc"></i>混凝土</span>
       </div>
-      <h3>材料數量表</h3>
+      <h3 class="keep" id="bomHead">材料數量表</h3>
       <div class="table-wrap"><table class="dtable" id="bom"></table></div>
       <ul id="layoutNotes" class="notes"></ul>
     </section>
