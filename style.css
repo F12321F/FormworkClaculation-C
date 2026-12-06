@@ -112,6 +112,9 @@ table { width: 100%; border-collapse: collapse; }
 .sw.ply { background: var(--ply); } .sw.sec { background: var(--sec); } .sw.pri { background: var(--pri); }
 .sw.tie { background: var(--tie); } .sw.conc { background: var(--conc); } .sw.chan { background: #0d9488; }
 body:not(.is-wall) #lgUnit { display: none; }
+.unit-ov { grid-column: 1 / -1; overflow-x: auto; }
+#unitOv select { min-width: 4.5rem; }
+#unitOv td, #unitOv th { padding: .2rem .3rem; }
 
 /* 圖面元件 */
 svg text { fill: var(--fg); font-family: system-ui, "Noto Sans TC", "Microsoft JhengHei", sans-serif; }

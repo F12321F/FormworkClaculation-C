@@ -118,6 +118,18 @@
             <option value="scc">SCC 自充填：0.85 m</option>
           </select></label>
           <label>鋼管緊結層距上限 (mm)<input type="number" id="pipeMax" value="2400" step="50" min="1000" /></label>
+          <label>底端槽鋼<select id="chanBottom">
+            <option value="0" selected>不鎖（僅頂端）</option>
+            <option value="1">鎖（頂端＋底端）</option>
+          </select></label>
+          <div class="unit-ov">
+          <table class="dtable" id="unitOv"><thead><tr><th>單元</th><th>槽鋼</th><th>水平鋼管</th><th>斜拉鋼管</th></tr></thead><tbody>
+            <tr id="uo1220"><td>1.22 m</td><td><select id="chan1220"><option value="0" selected>自動</option><option value="1000">1.0 m</option><option value="1500">1.5 m</option><option value="2000">2.0 m</option><option value="2500">2.5 m</option><option value="3000">3.0 m</option><option value="3500">3.5 m</option><option value="4000">4.0 m</option></select></td><td><select id="pipe1220"><option value="0" selected>自動</option><option value="1000">1.0 m</option><option value="1500">1.5 m</option><option value="2000">2.0 m</option><option value="2500">2.5 m</option><option value="3000">3.0 m</option><option value="3500">3.5 m</option><option value="4000">4.0 m</option></select></td><td><select id="diag1220"><option value="0" selected>自動</option><option value="1000">1.0 m</option><option value="1500">1.5 m</option><option value="2000">2.0 m</option><option value="2500">2.5 m</option><option value="3000">3.0 m</option><option value="3500">3.5 m</option><option value="4000">4.0 m</option></select></td></tr>
+            <tr id="uo2440"><td>2.44 m</td><td><select id="chan2440"><option value="0" selected>自動</option><option value="1000">1.0 m</option><option value="1500">1.5 m</option><option value="2000">2.0 m</option><option value="2500">2.5 m</option><option value="3000">3.0 m</option><option value="3500">3.5 m</option><option value="4000">4.0 m</option></select></td><td><select id="pipe2440"><option value="0" selected>自動</option><option value="1000">1.0 m</option><option value="1500">1.5 m</option><option value="2000">2.0 m</option><option value="2500">2.5 m</option><option value="3000">3.0 m</option><option value="3500">3.5 m</option><option value="4000">4.0 m</option></select></td><td><select id="diag2440"><option value="0" selected>自動</option><option value="1000">1.0 m</option><option value="1500">1.5 m</option><option value="2000">2.0 m</option><option value="2500">2.5 m</option><option value="3000">3.0 m</option><option value="3500">3.5 m</option><option value="4000">4.0 m</option></select></td></tr>
+            <tr id="uo3050"><td>3.05 m</td><td><select id="chan3050"><option value="0" selected>自動</option><option value="1000">1.0 m</option><option value="1500">1.5 m</option><option value="2000">2.0 m</option><option value="2500">2.5 m</option><option value="3000">3.0 m</option><option value="3500">3.5 m</option><option value="4000">4.0 m</option></select></td><td><select id="pipe3050"><option value="0" selected>自動</option><option value="1000">1.0 m</option><option value="1500">1.5 m</option><option value="2000">2.0 m</option><option value="2500">2.5 m</option><option value="3000">3.0 m</option><option value="3500">3.5 m</option><option value="4000">4.0 m</option></select></td><td><select id="diag3050"><option value="0" selected>自動</option><option value="1000">1.0 m</option><option value="1500">1.5 m</option><option value="2000">2.0 m</option><option value="2500">2.5 m</option><option value="3000">3.0 m</option><option value="3500">3.5 m</option><option value="4000">4.0 m</option></select></td></tr>
+            <tr id="uo3660"><td>3.66 m</td><td><select id="chan3660"><option value="0" selected>自動</option><option value="1000">1.0 m</option><option value="1500">1.5 m</option><option value="2000">2.0 m</option><option value="2500">2.5 m</option><option value="3000">3.0 m</option><option value="3500">3.5 m</option><option value="4000">4.0 m</option></select></td><td><select id="pipe3660"><option value="0" selected>自動</option><option value="1000">1.0 m</option><option value="1500">1.5 m</option><option value="2000">2.0 m</option><option value="2500">2.5 m</option><option value="3000">3.0 m</option><option value="3500">3.5 m</option><option value="4000">4.0 m</option></select></td><td><select id="diag3660"><option value="0" selected>自動</option><option value="1000">1.0 m</option><option value="1500">1.5 m</option><option value="2000">2.0 m</option><option value="2500">2.5 m</option><option value="3000">3.0 m</option><option value="3500">3.5 m</option><option value="4000">4.0 m</option></select></td></tr>
+          </tbody></table>
+          </div>
           <div id="unitInfo" class="hint"></div>
         </fieldset>
 
@@ -142,7 +154,11 @@
             <option value="1" selected>單側</option>
             <option value="2">雙側</option>
           </select></label>
-          <label id="braceSpRow" hidden>牆斜撐間距 (mm，每側)<input type="number" id="braceSp" value="2400" step="100" min="600" /></label>
+          <label id="braceSpRow" hidden>每排斜撐支數（每單元 2 排）<select id="braceRowN">
+            <option value="auto" selected>自動（1 支，檢核 NG 時 2 支）</option>
+            <option value="1">1 支</option>
+            <option value="2">2 支（上、下各 1）</option>
+          </select></label>
           <label>斜撐上端高度 ≥ 模板高 (%)<input type="number" id="braceHt" value="67" step="5" min="30" max="95" /></label>
           <label>斜撐與地面夾角 (°)<input type="number" id="braceAng" value="60" step="5" min="40" max="70" /></label>
           <label>斜撐水平距 (mm，空白＝依夾角)<input type="number" id="braceD" value="" step="100" min="0" placeholder="依夾角" /></label>

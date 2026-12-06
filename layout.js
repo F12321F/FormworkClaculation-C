@@ -503,6 +503,8 @@
     const cols = [], units = [], priX = [], trib = [];
     let rows = null, jointZ = [];
     const plyPieces = [];
+    const lens = (p.unitParts && p.unitParts.lens) || [1000, 1500, 2000, 2500, 3000, 3500, 4000];
+    const warn = [];
     arr.list.forEach((w, ui) => {
       const u = U.find((v) => v.w === w);
       const cfg = u.cfg[type];
@@ -512,13 +514,15 @@
       for (let k = 0; k < 2; k++) g.cols.forEach((cw) => g.rows.forEach((rh) => plyPieces.push([cw, rh])));
       const span = (cfg.n - 1) * cfg.s, e = (w - span) / 2;
       const bbX = Array.from({ length: cfg.n }, (_, i) => x + e + i * cfg.s);
-      // 槽鋼／鋼管分段：多段時平均分配蜂巢鋼（相鄰段共用中間一支）
-      const chans = u.chan[type], ns = chans.length;
-      const segs = chans.map((len, k) => {
-        const i0 = Math.round(k * (cfg.n - 1) / ns), i1 = Math.round((k + 1) * (cfg.n - 1) / ns);
-        const sp = bbX[i1] - bbX[i0];
-        return { i0, i1, chan: len, span: sp, pipe: sp <= 1700 + 1e-6 ? 2000 : 3000, nBB: i1 - i0 + 1 };
+      // 槽鋼、水平鋼管：預設取不超過單元寬之最長制式長度；可手動指定（0 = 自動）
+      const ov = (p.unitOverride && p.unitOverride[w]) || {};
+      const autoLen = lens.filter((l) => l <= w + 1e-6).pop() || lens[0];
+      const chan = ov.chan || autoLen, pipe = ov.pipe || autoLen;
+      [['槽鋼', chan], ['水平鋼管', pipe]].forEach(([nm, l]) => {
+        if (l > w + 1e-6) warn.push(`${w / 1000} m 單元${nm} ${l / 1000} m 超過單元寬`);
+        if (l < span + 100) warn.push(`${w / 1000} m 單元${nm} ${l / 1000} m 不足以連接蜂巢鋼（間距 ${span}）`);
       });
+      const segs = [{ i0: 0, i1: cfg.n - 1, chan, pipe, span, nBB: cfg.n, diagFix: ov.diag || 0 }];
       bbX.forEach((bx, i) => {
         const lo = i === 0 ? x : (bx + bbX[i - 1]) / 2, hi = i === cfg.n - 1 ? x + w : (bx + bbX[i + 1]) / 2;
         trib.push(hi - lo);
@@ -575,20 +579,38 @@
       }
     }
     const pipeGaps = pipeZ.slice(1).map((z, i) => z - pipeZ[i]).concat(pipeZ.length ? [H - pipeZ[pipeZ.length - 1]] : []);
-    const diagPairs = Math.floor(pipeZ.length / 2); // 每 2 層鋼管 1 支斜拉
+    const diagPairs = Math.max(0, pipeZ.length - 1); // 相鄰兩層鋼管間各 1 支斜拉
+    // 斜拉鋼管長度：預設 diagDef，須夠長（水平投影 ≥ 蜂巢鋼間距/2）且不超過模板寬（水平投影 ≤ 單元寬）；不符則依 0.5 m 加長／縮短
+    const dDef = (p.unitParts && p.unitParts.diagDef) || 3000, cm = (p.unitParts && p.unitParts.couplerMargin) || 100;
+    units.forEach((u) => u.segs.forEach((sg) => {
+      sg.diags = pipeZ.slice(1).map((z, i) => {
+        const h = z - pipeZ[i];
+        const lo = Math.hypot(sg.span / 2, h), hi = Math.hypot(u.w, h);
+        let L = sg.diagFix || dDef;
+        if (!sg.diagFix) {
+          if (L < lo) L = lens.find((l) => l >= lo) || lens[lens.length - 1];
+          else if (L > hi) L = [...lens].reverse().find((l) => l <= hi && l >= lo) || lens.find((l) => l >= lo) || lens[lens.length - 1];
+        }
+        if (L > hi + 1e-6) warn.push(`${u.w / 1000} m 單元斜拉鋼管 ${L / 1000} m 水平投影 ${Math.round(Math.sqrt(Math.max(0, L * L - h * h)))} 超過模板寬（層距 ${Math.round(h)}）`);
+        else if (L < lo - 1e-6) warn.push(`${u.w / 1000} m 單元斜拉鋼管 ${L / 1000} m 偏短（層距 ${Math.round(h)}）`);
+        return { z0: pipeZ[i], z1: z, h, len: L, run: Math.sqrt(Math.max(0, L * L - h * h)) };
+      });
+    }));
+    const chanSets = p.chanBottom ? 2 : 1; // 頂端必鎖，底端可選
 
     // 數量（雙面）
     const ply = packPlywood(plyPieces, p.sheet);
     const secCount = {}, priCount = {}, chanCount = {}, pipeCount = {};
     let chanBolts = 0, clamps = 0, diags = 0;
+    const diagCount = {};
     units.forEach((u) => {
       secCount[u.tb] = (secCount[u.tb] || 0) + secZ.length * 2;
       u.segs.forEach((sg) => {
-        chanCount[sg.chan] = (chanCount[sg.chan] || 0) + 2;
-        chanBolts += sg.nBB * (p.chanBoltsPer ?? 2) * 2;
+        chanCount[sg.chan] = (chanCount[sg.chan] || 0) + 2 * chanSets;
+        chanBolts += sg.nBB * (p.chanBoltsPer ?? 2) * 2 * chanSets;
         pipeCount[sg.pipe] = (pipeCount[sg.pipe] || 0) + pipeZ.length * 2;
         clamps += sg.nBB * pipeZ.length * 2;
-        diags += diagPairs * 2;
+        sg.diags.forEach((d) => { diagCount[d.len] = (diagCount[d.len] || 0) + 2; diags += 2; });
       });
     });
     pri.pieces.forEach((l) => { priCount[l] = (priCount[l] || 0) + priX.length * 2; });
@@ -602,9 +624,9 @@
       tieX: priX, tieY: null, tieWidth: tribMax, tiesPerLevel: priX.length, tieLen,
       priZ: [], levels: tieZ.length, secLines: secZ.length * 2,
       pri, priNeed, splicesPerBeam: pri.pieces.length - 1, beamsPerLevel: 2, splices: (pri.pieces.length - 1) * priX.length * 2,
-      pipeZ, pipeGaps, diagPairs, chanTop: 50 + pri.total,
+      pipeZ, pipeGaps, diagPairs, chanTop: 50 + pri.total, chanBottom: !!p.chanBottom, unitWarn: [...new Set(warn)],
       quantities: { plywood: ply, secondary: secCount, primary: priCount, ties: priX.length * tieZ.length,
-        channel: chanCount, chanBolts, clamps, pins: clamps * (p.clampPins ?? 1), pipe: pipeCount, diag: diags, swivel: diags * 2 },
+        channel: chanCount, chanBolts, clamps, pins: clamps * (p.clampPins ?? 1), pipe: pipeCount, diag: diagCount, diagTotal: diags, swivel: diags * 2 },
     };
   }
 

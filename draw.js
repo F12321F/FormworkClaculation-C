@@ -160,20 +160,21 @@
       const zc = L.chanTop;
       L.units.forEach((u) => u.segs.forEach((sg, k) => {
         const xa = u.bbX[sg.i0], xb = u.bbX[sg.i1], mid = (xa + xb) / 2;
-        s += R(mid - sg.chan / 2, Y(zc + 75 + k * 0), sg.chan, 75, 'chan');
+        s += R(mid - sg.chan / 2, Y(zc + 75), sg.chan, 75, 'chan');
+        if (L.chanBottom) s += R(mid - sg.chan / 2, Y(50), sg.chan, 75, 'chan');
         L.pipeZ.forEach((z) => {
           s += Ln(mid - sg.pipe / 2, Y(z), mid + sg.pipe / 2, Y(z), 'pipe');
           for (let i = sg.i0; i <= sg.i1; i++) s += R(u.bbX[i] - 45, Y(z) - 45, 90, 90, 'clamp');
         });
-        for (let j = 0; j + 1 < L.pipeZ.length; j += 2) {
-          const za = L.pipeZ[j], zb2 = L.pipeZ[j + 1];
-          s += Ln(xa + 60, Y(za), xb - 60, Y(zb2), 'pipe diag');
-        }
+        (sg.diags || []).forEach((dg, j) => { // 相鄰兩層間各 1 支，方向交替；水平投影依實際長度
+          const run = Math.min(dg.run, sg.pipe), x1 = mid - run / 2, x2 = mid + run / 2;
+          s += j % 2 ? Ln(x2, Y(dg.z0), x1, Y(dg.z1), 'pipe diag') : Ln(x1, Y(dg.z0), x2, Y(dg.z1), 'pipe diag');
+        });
       }));
       if (L.unitGap > 0) s += R(L.Bf, Y(H), L.unitGap, H, 'filler');
     }
     if (c.brace && c.brace.wall) {
-      c.brace.x.forEach((x) => { s += `<circle cx="${x}" cy="${Y(c.brace.z)}" r="70" class="braceseat"/>`; });
+      c.brace.x.forEach((x) => { s += `<circle cx="${x}" cy="${Y(c.brace.z)}" r="70" class="braceseat"/>`; if (c.brace.lower) s += `<circle cx="${x}" cy="${Y(c.brace.lower.z)}" r="70" class="braceseat"/>`; });
     }
     // 尺寸：右側螺桿高度、上頂樑列距；上方模板寬；下方蜂巢鋼間距
     const right = secR;
@@ -205,17 +206,17 @@
     if (L.units) {
       const u0 = L.units[0], sg = u0.segs[0];
       const zc = L.chanTop;
-      items.push({ x: (u0.bbX[sg.i0] + u0.bbX[sg.i1]) / 2 - sg.chan / 4, y: Y(zc + 37), lines: [`槽鋼 75×40 L${sg.chan}`, '鎖蜂巢鋼頂端封板，每處 2 組螺絲'], size: fs * 0.85 });
+      items.push({ x: (u0.bbX[sg.i0] + u0.bbX[sg.i1]) / 2 - sg.chan / 4, y: Y(zc + 37), lines: [`槽鋼 75×40 L${sg.chan}`, `鎖蜂巢鋼${L.chanBottom ? '頂、底端' : '頂端'}封板，每處 2 組螺絲`], size: fs * 0.85 });
       if (L.pipeZ.length) {
         const zp = L.pipeZ[L.pipeZ.length - 1];
         items.push({ x: (u0.bbX[sg.i0] + u0.bbX[sg.i1]) / 2, y: Y(zp), lines: [`蜂巢鋼緊結＋鋼管 L${sg.pipe}`, `${L.pipeZ.length} 層，插銷固定於小孔`], size: fs * 0.85 });
         if (L.pipeZ.length > 1) {
           const za = L.pipeZ[0], zb2 = L.pipeZ[1];
-          items.push({ x: (u0.bbX[sg.i0] + u0.bbX[sg.i1]) / 2, y: Y((za + zb2) / 2), lines: ['斜拉鋼管 L3000', '每 2 層 1 支，萬向活扣'], size: fs * 0.85 });
+          items.push({ x: (u0.bbX[sg.i0] + u0.bbX[sg.i1]) / 2, y: Y((za + zb2) / 2), lines: [`斜拉鋼管 L${sg.diags[0].len}`, '相鄰兩層間各 1 支，萬向活扣'], size: fs * 0.85 });
         }
       }
     }
-    if (c.brace && c.brace.wall) items.push({ x: c.brace.x[0], y: Y(c.brace.z), lines: [`斜撐上端 ×${c.brace.nSide || c.brace.n}（${c.brace.sides === 2 ? '每側，雙側對稱' : '單側'}）`, `距底 ${Math.round(c.brace.z)}，插銷接 Ø21 孔`], size: fs * 0.85 });
+    if (c.brace && c.brace.wall) items.push({ x: c.brace.x[0], y: Y(c.brace.z), lines: [`斜撐上端 ${c.brace.nSide || c.brace.n} 排 × ${c.brace.perRow || 1} 支（${c.brace.sides === 2 ? '每側，雙側對稱' : '單側'}）`, `距底 ${Math.round(c.brace.z)}${c.brace.lower ? `／${Math.round(c.brace.lower.z)}` : ''}，插銷接 Ø21 孔`], size: fs * 0.85 });
     if (L.sec.laps && L.sec.laps.length) {
       const lp = L.sec.laps[0];
       items.push({ x: (lp.z0 + lp.z1) / 2, y: Y(L.secZ[1]), lines: [`上頂樑並排搭接 ${Math.round(lp.len)}`, '（2 支直立蜂巢鋼壓住）'], size: fs * 0.85 });
@@ -534,7 +535,7 @@
         s += Ln(x0 + x, g * yA, x0 + x, g * (yA + ext), 'brace', 'stroke-dasharray="12 6"');
         s += R(x0 + x - 100, g > 0 ? yA + ext - 80 : -(yA + ext + 81), 200, 161, 'bracebase');
       }));
-      s += T(x0 + show / 2, yA + ext + 81 + fs * 1.4, `${c.brace.label}（${c.brace.sides === 2 ? `雙側，每側 ×${c.brace.nSide}，共 ${c.brace.n}` : `單側 ×${c.brace.n}`}，水平距 ${Math.round(c.brace.d)}${c.brace.d > 2500 ? '，示意縮短' : ''}）`, { size: fs * 0.75, cls: 'bracet' });
+      s += T(x0 + show / 2, yA + ext + 81 + fs * 1.4, `${c.brace.label}（${c.brace.sides === 2 ? '雙側' : '單側'}，每側 ${c.brace.nSide} 排 × ${c.brace.perRow || 1} 支，水平距 ${Math.round(c.brace.d)}${c.brace.d > 2500 ? '，示意縮短' : ''}）`, { size: fs * 0.75, cls: 'bracet' });
       bExt = ext + 200 + fs * 2;
       if (c.brace.sides === 2) tExt = ext + 200;
     }
@@ -614,6 +615,11 @@
       (symB ? [1, -1] : [1]).forEach((g) => {
         const xA = g * xo, xB = g * (xo + c.brace.d);
         s += Ln(xA, Y(zA), xB, yB, 'brace');
+        if (c.brace.lower) {
+          const lw = c.brace.lower, xL = g * (xo + lw.d);
+          s += Ln(xA, Y(lw.z), xL, yB, 'brace');
+          s += R(xL - 100, Y(-c.prePour) - 30, 200, 30, 'bracebase');
+        }
         if (!c.isWall) s += R(g > 0 ? xo - 10 : -xo - 70, Y(zA) - 40, 80, 80, 'braceseat');
         s += R(xB - 100, Y(-c.prePour) - 30, 200, 30, 'bracebase');
         s += g > 0 ? dimH(xA, xB, Y(-c.prePour) + fs * 1.4, `水平距 ${Math.round(c.brace.d)}`, fs * 0.75) : dimH(xB, xA, Y(-c.prePour) + fs * 1.4, `水平距 ${Math.round(c.brace.d)}`, fs * 0.75);
