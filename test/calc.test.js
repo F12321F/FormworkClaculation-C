@@ -342,7 +342,8 @@ console.log('Layout tests passed');
   assert.strictEqual(L.quantities.clamps, 2 * 3 * L.pipeZ.length * 2); // 每單元 2 支蜂巢鋼 × 3 單元 × 層數 × 雙面
   const S = LY2.computeLayout({ element: 'wall', B: 3050, D: 300, H: 3000, sheet: { w: 1220, l: 2440 }, orient: 'vertical', tPly: 18, dSec: 135, dPri: 200, wPri: 160,
     s1max: 270, s3max: 1200, secLengths: M2.TOPBEAM_LENGTHS, priLengths: M2.BASEBEAM_LENGTHS, wallUnits: M2.WALL_UNITS, mainUnit: 3050, unitType: 'scc' });
-  assert.strictEqual(S.priX.length, 4); assert.strictEqual(S.secSpan, 850); assert.deepStrictEqual(S.quantities.channel, { 3000: 2 });
+  assert.strictEqual(S.priX.length, 4); assert.strictEqual(S.secSpan, 850); assert.deepStrictEqual(S.quantities.channel, { 2000: 2, 1000: 2 }); // 4@850：L2.0 串接 L1.0（裁半）
+  assert.strictEqual(S.quantities.chanBolts, (3 + 2) * 2 * 2);
   // 1.22 → 槽鋼／鋼管 L1000、斜拉 L2000；3.66 → L3500；斜拉每相鄰兩層 1 支；底端槽鋼可選
   const base = { element: 'wall', D: 300, H: 6000, sheet: { w: 1220, l: 2440 }, orient: 'vertical', tPly: 18, dSec: 135, dPri: 200, wPri: 160,
     s1max: 270, s3max: 1200, secLengths: M2.TOPBEAM_LENGTHS, priLengths: M2.BASEBEAM_LENGTHS, wallUnits: M2.WALL_UNITS, unitType: 'rc', pipeMax: 2400 };
@@ -353,7 +354,8 @@ console.log('Layout tests passed');
   assert.strictEqual(sg.diags.length, U1.pipeZ.length - 1);
   sg.diags.forEach((d) => { assert.ok(d.len >= d.h); assert.ok(d.run <= 1220 + 1e-6); });
   const U3 = LY2.computeLayout({ ...base, B: 3660, mainUnit: 3660 });
-  assert.deepStrictEqual(U3.quantities.channel, { 3500: 2 });
+  assert.deepStrictEqual(U3.quantities.channel, { 2000: 4 }); // 3@1700：2 支 L2.0 串接
+  assert.deepStrictEqual(LY2.computeLayout({ ...base, B: 3050, mainUnit: 3050 }).quantities.channel, { 2000: 2 });
   const UB = LY2.computeLayout({ ...base, B: 7320, mainUnit: 2440, chanBottom: true });
   assert.deepStrictEqual(UB.quantities.channel, { 2000: 12 });
   assert.strictEqual(UB.quantities.diagTotal, 3 * (UB.pipeZ.length - 1) * 2);
