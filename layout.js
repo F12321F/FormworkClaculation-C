@@ -466,6 +466,12 @@
    * 牆模單元排列：主要單元寬優先，其餘以其他單元補足；單元總長可超出牆長 ≤ over（牆端封頭板置於模板內），
    * 不足時差額以補板（by site）補足。評分：差額（不足 ×1.5）→ 主要單元數多 → 單元數少
    */
+  /** 牆模單元預設：全用同一單元寬（超出牆長 ≤ over 時多排一片，否則不足處補板） */
+  function uniformWallUnits(B, w, over = 300) {
+    const n = Math.max(1, Math.floor((B + over) / w + 1e-9));
+    return { list: Array(n).fill(w), total: n * w, gap: B - n * w };
+  }
+
   function arrangeWallUnits(B, mainW, widths, over = 300) {
     const others = widths.filter((w) => w !== mainW).sort((a, b) => b - a);
     const combos = [[]];
@@ -496,7 +502,7 @@
     const ph = p.orient === 'horizontal' ? p.sheet.w : p.sheet.l;
     const B = p.B, H = p.H, type = p.unitType === 'scc' ? 'scc' : 'rc';
     const U = p.wallUnits;
-    const arr = arrangeWallUnits(B, p.mainUnit || 2440, U.map((u) => u.w), p.unitOver ?? 300);
+    const arr = p.unitList && p.unitList.length ? { list: p.unitList, total: p.unitList.reduce((a, b) => a + b, 0), gap: B - p.unitList.reduce((a, b) => a + b, 0) } : uniformWallUnits(B, p.mainUnit || 2440, p.unitOver ?? 300);
     const Bf = arr.total;
     // 夾板：各單元分別配置（單元內直放），列共用
     let x = 0;
@@ -516,7 +522,7 @@
       const span = (cfg.n - 1) * cfg.s, e = (w - span) / 2;
       const bbX = Array.from({ length: cfg.n }, (_, i) => x + e + i * cfg.s);
       // 水平鋼管：統一制式 L2.0 m 串接（同槽鋼分段：可連接範圍 = L − 2 × 100 活扣邊距），末段跨 ≤ 0.85 m 用 L1.0 m；
-      // 共用之蜂巢鋼處兩支鋼管並排搭接，緊結鎖其一，另一支以萬向活扣鎖於前一支。可手動指定長度（0 = 自動）
+      // 共用之蜂巢鋼處兩支鋼管各以蜂巢鋼緊結鎖住，錯開於相鄰小孔（偶數段在主層、奇數段在錯開層）。可手動指定長度（0 = 自動）
       const ov = (p.unitOverride && p.unitOverride[w]) || {};
       const pStd = ov.pipe || pipeStd, pReach = pStd - 150; // 緊結距管端 ≥ 75
       const pipes = [];
@@ -620,6 +626,11 @@
         if (pick != null && !pipeZ.includes(pick)) pipeZ.push(pick);
       }
     }
+    // 錯開層：串接之奇數段鋼管鎖於主層旁最近之小孔（避開螺桿 ±150）
+    const pipeAlt = pipeZ.map((z) => {
+      const c2 = cand.filter((v) => v !== z && !pipeZ.includes(v)).sort((a, b) => Math.abs(a - z) - Math.abs(b - z) || b - a);
+      return c2.length ? c2[0] : z + 150;
+    });
     const pipeGaps = pipeZ.slice(1).map((z, i) => z - pipeZ[i]).concat(pipeZ.length ? [H - pipeZ[pipeZ.length - 1]] : []);
     const diagPairs = Math.max(0, pipeZ.length - 1); // 相鄰兩層鋼管間各 1 支斜拉
     // 斜拉鋼管長度：預設 diagDef，須夠長（水平投影 ≥ 蜂巢鋼間距/2）且不超過模板寬（水平投影 ≤ 單元寬）；不符則依 0.5 m 加長／縮短
@@ -643,7 +654,7 @@
     // 數量（雙面）
     const ply = packPlywood(plyPieces, p.sheet);
     const secCount = {}, priCount = {}, chanCount = {}, pipeCount = {};
-    let chanBolts = 0, clamps = 0, diags = 0, pipeJoints = 0;
+    let chanBolts = 0, clamps = 0, diags = 0;
     const diagCount = {};
     units.forEach((u) => {
       secCount[u.tb] = (secCount[u.tb] || 0) + secZ.length * 2;
@@ -660,8 +671,7 @@
       });
       u.segs.forEach((sg) => {
         u.pipes.forEach((c) => { pipeCount[c.len] = (pipeCount[c.len] || 0) + pipeZ.length * 2; });
-        pipeJoints += Math.max(0, u.pipes.length - 1) * pipeZ.length * 2;
-        clamps += sg.nBB * pipeZ.length * 2;
+        u.pipes.forEach((c) => { clamps += (c.i1 - c.i0 + 1) * pipeZ.length * 2; }); // 共用蜂巢鋼處兩支各 1 個緊結
         sg.diags.forEach((d) => { diagCount[d.len] = (diagCount[d.len] || 0) + 2; diags += 2; });
       });
     });
@@ -676,9 +686,9 @@
       tieX: priX, tieY: null, tieWidth: tribMax, tiesPerLevel: priX.length, tieLen,
       priZ: [], levels: tieZ.length, secLines: secZ.length * 2,
       pri, priNeed, splicesPerBeam: pri.pieces.length - 1, beamsPerLevel: 2, splices: (pri.pieces.length - 1) * priX.length * 2,
-      pipeZ, pipeGaps, diagPairs, chanTop: 50 + pri.total, chanBottom: !!p.chanBottom, unitWarn: [...new Set(warn)],
+      pipeZ, pipeAlt, pipeGaps, diagPairs, chanTop: 50 + pri.total, chanBottom: !!p.chanBottom, unitWarn: [...new Set(warn)],
       quantities: { plywood: ply, secondary: secCount, primary: priCount, ties: priX.length * tieZ.length,
-        channel: chanCount, chanBolts, clamps, pins: clamps * (p.clampPins ?? 1), pipe: pipeCount, pipeJoints, diag: diagCount, diagTotal: diags, swivel: diags * 2 },
+        channel: chanCount, chanBolts, clamps, pins: clamps * (p.clampPins ?? 1), pipe: pipeCount, diag: diagCount, diagTotal: diags, swivel: diags * 2 },
     };
   }
 
@@ -798,7 +808,7 @@
     };
   }
 
-  const api = { arrangeWallUnits, packPlywood, distribute, priLevels, combineLengths, lapLengths, planSecondary, plywoodGrid, sheetsForPieces, computeLayout };
+  const api = { arrangeWallUnits, uniformWallUnits, packPlywood, distribute, priLevels, combineLengths, lapLengths, planSecondary, plywoodGrid, sheetsForPieces, computeLayout };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FormworkLayout = api;
 })(typeof self !== 'undefined' ? self : this);

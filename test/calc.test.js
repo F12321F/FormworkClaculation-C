@@ -296,8 +296,8 @@ console.log('Layout tests passed');
 // 斜撐軸壓（AISC-ASD89）
 {
   const D2 = require('../design.js'), M2 = require('../materials.js');
-  const a = D2.braceCapacity({ type: 'adj', L: 3270, model: M2.BRACES[3], Fy: 235 });
-  assert.ok(a.Pa > 50 && a.Pa < 80, 'adj brace Pa');
+  const a = D2.braceCapacity({ type: 'adj', L: 3270, model: M2.BRACES.find((b) => b.key === 'AB3'), Fy: 235 });
+  assert.ok(a.Pa > 30 && a.Pa < 45, 'adj brace Pa');
   const b = D2.braceCapacity({ type: 'bb', L: 3270, bb: M2.SUCOOT.BaseBeam, adj: M2.BB_ADJUSTER, adjLen: 400, Fy: 235 });
   assert.ok(b.Pa > a.Pa, 'bb brace stronger');
   assert.ok(Math.abs(D2.FaASD(250, 200000, 0) - 150) < 0.1, 'Fa at KL/r=0 = 0.6Fy');
@@ -358,7 +358,8 @@ console.log('Layout tests passed');
   assert.ok(U3.units[0].chans.every((c) => c.shifted)); // 端距 130 < 150：內移 100，各處 1 組
   assert.strictEqual(U3.quantities.chanBolts, 4 * 2);
   assert.deepStrictEqual(U3.quantities.pipe, { 2000: U3.pipeZ.length * 2 * 2 }); // 鋼管同樣 L2.0 × 2 串接
-  assert.strictEqual(U3.quantities.pipeJoints, U3.pipeZ.length * 2);
+  assert.strictEqual(U3.quantities.clamps, (2 + 2) * U3.pipeZ.length * 2); // 共用蜂巢鋼處兩支鋼管各 1 個緊結
+  U3.pipeAlt.forEach((z, k) => { assert.ok(U3.pinZ.includes(z) && z !== U3.pipeZ[k]); assert.ok(U3.tieZ.every((t) => Math.abs(t - z) >= 150)); });
   assert.ok(!U3.unitWarn.length);
   assert.ok(!U3.unitWarn.some((t) => t.includes('伸出')));
   assert.deepStrictEqual(LY2.computeLayout({ ...base, B: 3050, mainUnit: 3050 }).quantities.channel, { 2000: 2 });

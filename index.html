@@ -107,12 +107,13 @@
 
         <fieldset id="unitSet" hidden>
           <legend>牆模單元（系統模）</legend>
-          <label>主要單元寬<select id="unitW">
+          <label>單元寬（預設全用此單元）<select id="unitW">
             <option value="2440" selected>2.44 m（上頂樑 TB2400，預設）</option>
             <option value="1220">1.22 m（TB1200）</option>
             <option value="3050">3.05 m（TB3000）</option>
             <option value="3660">3.66 m（TB3600）</option>
           </select></label>
+          <label>單元組合（手動，空白 = 全用主要單元）<input type="text" id="unitList" placeholder="例：2.44+2.44+1.22" /></label>
           <label>混凝土／直立蜂巢鋼間距<select id="unitType">
             <option value="rc" selected>一般 RC：1.7 m</option>
             <option value="scc">SCC 自充填：0.85 m</option>

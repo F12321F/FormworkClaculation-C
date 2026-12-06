@@ -165,12 +165,12 @@
           s += R(cm - c.len / 2, Y(zc + 75 + dy), c.len, 75, 'chan');
           if (L.chanBottom) s += R(cm - c.len / 2, Y(50 + dy), c.len, 75, 'chan');
         });
-        L.pipeZ.forEach((z) => {
-          (u.pipes || []).forEach((c, ci) => { // 鋼管串接：共用蜂巢鋼處並排搭接，圖上錯開 30 示意
-            const cm = (u.bbX[c.i0] + u.bbX[c.i1]) / 2 + (c.off || 0), dy = ci % 2 ? 30 : 0;
-            s += Ln(cm - c.len / 2, Y(z + dy), cm + c.len / 2, Y(z + dy), 'pipe');
+        L.pipeZ.forEach((z, k) => {
+          (u.pipes || []).forEach((c, ci) => { // 串接：奇數段鎖於錯開層（相鄰小孔），各自以緊結鎖蜂巢鋼
+            const zz = ci % 2 ? L.pipeAlt[k] : z, cm = (u.bbX[c.i0] + u.bbX[c.i1]) / 2 + (c.off || 0);
+            s += Ln(cm - c.len / 2, Y(zz), cm + c.len / 2, Y(zz), 'pipe');
+            for (let i = c.i0; i <= c.i1; i++) s += R(u.bbX[i] - 45, Y(zz) - 45, 90, 90, 'clamp');
           });
-          for (let i = sg.i0; i <= sg.i1; i++) s += R(u.bbX[i] - 45, Y(z) - 45, 90, 90, 'clamp');
         });
         (sg.diags || []).forEach((dg, j) => { // 相鄰兩層間各 1 支，方向交替；水平投影依實際長度
           const pa = Math.min(...u.pipes.map((c) => (u.bbX[c.i0] + u.bbX[c.i1] - c.len) / 2 + (c.off || 0))), pb = Math.max(...u.pipes.map((c) => (u.bbX[c.i0] + u.bbX[c.i1] + c.len) / 2 + (c.off || 0)));
