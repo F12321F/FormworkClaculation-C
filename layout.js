@@ -505,7 +505,7 @@
     const plyPieces = [];
     const lens = (p.unitParts && p.unitParts.lens) || [1000, 1500, 2000, 2500, 3000, 3500, 4000];
     const warn = [];
-    const chanStd = (p.unitParts && p.unitParts.chanStd) || 2000, chanPitch = (p.unitParts && p.unitParts.chanPitch) || 850, chanShift = (p.unitParts && p.unitParts.chanShift) || 100; // 封板孔距 100 mm（已確認）
+    const chanStd = (p.unitParts && p.unitParts.chanStd) || 2000, chanPitch = (p.unitParts && p.unitParts.chanPitch) || 850, chanShift = (p.unitParts && p.unitParts.chanShift) || 100, pipeStd = (p.unitParts && p.unitParts.pipeStd) || 2000, cmg = (p.unitParts && p.unitParts.couplerMargin) || 100; // 封板孔距 100 mm（已確認）
     arr.list.forEach((w, ui) => {
       const u = U.find((v) => v.w === w);
       const cfg = u.cfg[type];
@@ -515,19 +515,37 @@
       for (let k = 0; k < 2; k++) g.cols.forEach((cw) => g.rows.forEach((rh) => plyPieces.push([cw, rh])));
       const span = (cfg.n - 1) * cfg.s, e = (w - span) / 2;
       const bbX = Array.from({ length: cfg.n }, (_, i) => x + e + i * cfg.s);
-      // 水平鋼管：預設取不超過單元寬之最長制式長度；可手動指定（0 = 自動）
+      // 水平鋼管：統一制式 L2.0 m 串接（同槽鋼分段：可連接範圍 = L − 2 × 100 活扣邊距），末段跨 ≤ 0.85 m 用 L1.0 m；
+      // 共用之蜂巢鋼處兩支鋼管並排搭接，緊結鎖其一，另一支以萬向活扣鎖於前一支。可手動指定長度（0 = 自動）
       const ov = (p.unitOverride && p.unitOverride[w]) || {};
-      const autoLen = lens.filter((l) => l <= w + 1e-6).pop() || lens[0];
-      const pipe = ov.pipe || autoLen;
-      if (pipe > w + 1e-6) warn.push(`${w / 1000} m 單元水平鋼管 ${pipe / 1000} m 超過單元寬`);
-      if (pipe < span + 100) warn.push(`${w / 1000} m 單元水平鋼管 ${pipe / 1000} m 不足以連接蜂巢鋼（間距 ${span}）`);
+      const pStd = ov.pipe || pipeStd, pReach = pStd - 150; // 緊結距管端 ≥ 75
+      const pipes = [];
+      if (cfg.n > 1) {
+        if (pReach < cfg.s) warn.push(`${w / 1000} m 單元水平鋼管 ${pStd / 1000} m 不足以連接蜂巢鋼（間距 ${cfg.s}）`);
+        let i0 = 0;
+        while (i0 < cfg.n - 1) {
+          let i1 = i0 + 1;
+          while (i1 + 1 < cfg.n && (i1 + 1 - i0) * cfg.s <= pReach + 1e-6) i1++;
+          const sp = (i1 - i0) * cfg.s;
+          const len = !ov.pipe && sp <= pStd / 2 - 150 + 1e-6 ? pStd / 2 : pStd;
+          // 鋼管以緊結夾持，可沿管身滑移：伸出單元邊時往單元中心移（緊結距管端仍 ≥ 75）
+          const m0 = (bbX[i0] + bbX[i1]) / 2;
+          const outL = x - (m0 - len / 2), outR = (m0 + len / 2) - (x + w);
+          const room = (len - sp) / 2 - 75;
+          const off = outL > 0 ? Math.min(outL, room) : outR > 0 ? -Math.min(outR, room) : 0;
+          const out = Math.max(outL - Math.max(0, off), outR + Math.min(0, off), 0);
+          if (out > 1) warn.push(`${w / 1000} m 單元水平鋼管 L${len} 伸出單元邊 ${Math.round(out)} mm`);
+          pipes.push({ i0, i1, span: sp, len, cut: len < pStd, off });
+          i0 = i1;
+        }
+      }
+      const pipe = pipes.length ? Math.max(...pipes.map((c) => c.len)) : 0;
       // 槽鋼：制式 L2.0 m（螺絲孔距 0.85 m）共用；可連接範圍 = floor((L − 150) / 850) × 850。
       // 各單元依序串接（相鄰槽鋼共用一支蜂巢鋼，於封板並排鎖固），末段跨 ≤ 0.85 m 時用 L1.0 m（L2.0 m 裁半）
       const cStd = ov.chan || chanStd, reach = Math.floor((cStd - 150 + 1e-6) / chanPitch) * chanPitch;
       const chans = [];
       if (cfg.n > 1) {
         if (reach < cfg.s) warn.push(`${w / 1000} m 單元槽鋼 ${cStd / 1000} m 不足以連接蜂巢鋼（間距 ${cfg.s}）`);
-        if (cStd > w + 1e-6) warn.push(`${w / 1000} m 單元槽鋼 ${cStd / 1000} m 超過單元寬`);
         let i0 = 0;
         while (i0 < cfg.n - 1) {
           let i1 = i0 + 1;
@@ -552,7 +570,7 @@
         trib.push(hi - lo);
       });
       priX.push(...bbX);
-      units.push({ x0: x, w, tb: u.tb, n: cfg.n, s: cfg.s, bbX, segs, chans, cant: (u.tb - span) / 2, tbX: x + (w - u.tb) / 2, note: u.note || '' });
+      units.push({ x0: x, w, tb: u.tb, n: cfg.n, s: cfg.s, bbX, segs, chans, pipes, cant: (u.tb - span) / 2, tbX: x + (w - u.tb) / 2, note: u.note || '' });
       x += w;
     });
     const tribMax = Math.max(...trib);
@@ -625,7 +643,7 @@
     // 數量（雙面）
     const ply = packPlywood(plyPieces, p.sheet);
     const secCount = {}, priCount = {}, chanCount = {}, pipeCount = {};
-    let chanBolts = 0, clamps = 0, diags = 0;
+    let chanBolts = 0, clamps = 0, diags = 0, pipeJoints = 0;
     const diagCount = {};
     units.forEach((u) => {
       secCount[u.tb] = (secCount[u.tb] || 0) + secZ.length * 2;
@@ -641,7 +659,8 @@
         chanBolts += nb * 2 * chanSets;
       });
       u.segs.forEach((sg) => {
-        pipeCount[sg.pipe] = (pipeCount[sg.pipe] || 0) + pipeZ.length * 2;
+        u.pipes.forEach((c) => { pipeCount[c.len] = (pipeCount[c.len] || 0) + pipeZ.length * 2; });
+        pipeJoints += Math.max(0, u.pipes.length - 1) * pipeZ.length * 2;
         clamps += sg.nBB * pipeZ.length * 2;
         sg.diags.forEach((d) => { diagCount[d.len] = (diagCount[d.len] || 0) + 2; diags += 2; });
       });
@@ -659,7 +678,7 @@
       pri, priNeed, splicesPerBeam: pri.pieces.length - 1, beamsPerLevel: 2, splices: (pri.pieces.length - 1) * priX.length * 2,
       pipeZ, pipeGaps, diagPairs, chanTop: 50 + pri.total, chanBottom: !!p.chanBottom, unitWarn: [...new Set(warn)],
       quantities: { plywood: ply, secondary: secCount, primary: priCount, ties: priX.length * tieZ.length,
-        channel: chanCount, chanBolts, clamps, pins: clamps * (p.clampPins ?? 1), pipe: pipeCount, diag: diagCount, diagTotal: diags, swivel: diags * 2 },
+        channel: chanCount, chanBolts, clamps, pins: clamps * (p.clampPins ?? 1), pipe: pipeCount, pipeJoints, diag: diagCount, diagTotal: diags, swivel: diags * 2 },
     };
   }
 

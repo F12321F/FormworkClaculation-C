@@ -357,6 +357,9 @@ console.log('Layout tests passed');
   assert.deepStrictEqual(U3.quantities.channel, { 2000: 4 }); // 3@1700：2 支 L2.0 串接
   assert.ok(U3.units[0].chans.every((c) => c.shifted)); // 端距 130 < 150：內移 100，各處 1 組
   assert.strictEqual(U3.quantities.chanBolts, 4 * 2);
+  assert.deepStrictEqual(U3.quantities.pipe, { 2000: U3.pipeZ.length * 2 * 2 }); // 鋼管同樣 L2.0 × 2 串接
+  assert.strictEqual(U3.quantities.pipeJoints, U3.pipeZ.length * 2);
+  assert.ok(!U3.unitWarn.length);
   assert.ok(!U3.unitWarn.some((t) => t.includes('伸出')));
   assert.deepStrictEqual(LY2.computeLayout({ ...base, B: 3050, mainUnit: 3050 }).quantities.channel, { 2000: 2 });
   const UB = LY2.computeLayout({ ...base, B: 7320, mainUnit: 2440, chanBottom: true });

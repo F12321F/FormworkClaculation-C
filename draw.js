@@ -166,11 +166,15 @@
           if (L.chanBottom) s += R(cm - c.len / 2, Y(50 + dy), c.len, 75, 'chan');
         });
         L.pipeZ.forEach((z) => {
-          s += Ln(mid - sg.pipe / 2, Y(z), mid + sg.pipe / 2, Y(z), 'pipe');
+          (u.pipes || []).forEach((c, ci) => { // 鋼管串接：共用蜂巢鋼處並排搭接，圖上錯開 30 示意
+            const cm = (u.bbX[c.i0] + u.bbX[c.i1]) / 2 + (c.off || 0), dy = ci % 2 ? 30 : 0;
+            s += Ln(cm - c.len / 2, Y(z + dy), cm + c.len / 2, Y(z + dy), 'pipe');
+          });
           for (let i = sg.i0; i <= sg.i1; i++) s += R(u.bbX[i] - 45, Y(z) - 45, 90, 90, 'clamp');
         });
         (sg.diags || []).forEach((dg, j) => { // 相鄰兩層間各 1 支，方向交替；水平投影依實際長度
-          const run = Math.min(dg.run, sg.pipe), x1 = mid - run / 2, x2 = mid + run / 2;
+          const pa = Math.min(...u.pipes.map((c) => (u.bbX[c.i0] + u.bbX[c.i1] - c.len) / 2 + (c.off || 0))), pb = Math.max(...u.pipes.map((c) => (u.bbX[c.i0] + u.bbX[c.i1] + c.len) / 2 + (c.off || 0)));
+          const run = Math.min(dg.run, pb - pa - 100), x1 = mid - run / 2, x2 = mid + run / 2;
           s += j % 2 ? Ln(x2, Y(dg.z0), x1, Y(dg.z1), 'pipe diag') : Ln(x1, Y(dg.z0), x2, Y(dg.z1), 'pipe diag');
         });
       }));
@@ -212,7 +216,7 @@
       items.push({ x: (u0.bbX[sg.i0] + u0.bbX[sg.i1]) / 2 - sg.chan / 4, y: Y(zc + 37), lines: [`槽鋼 75×40 ${[...new Set(L.units.flatMap((u) => u.chans.map((c) => `L${c.len}`)))].join('／')}`, `鎖${L.chanBottom ? '頂、底' : '頂'}端封板，每處 2 組${L.units.some((u) => u.chans.some((c) => c.shifted) || u.chans.length > 1) ? '（共用／內移 1 組）' : '螺絲'}`], size: fs * 0.85 });
       if (L.pipeZ.length) {
         const zp = L.pipeZ[L.pipeZ.length - 1];
-        items.push({ x: (u0.bbX[sg.i0] + u0.bbX[sg.i1]) / 2, y: Y(zp), lines: [`蜂巢鋼緊結＋鋼管 L${sg.pipe}`, `${L.pipeZ.length} 層，插銷固定於小孔`], size: fs * 0.85 });
+        items.push({ x: (u0.bbX[sg.i0] + u0.bbX[sg.i1]) / 2, y: Y(zp), lines: [`蜂巢鋼緊結＋鋼管 ${[...new Set(L.units.flatMap((u) => u.pipes.map((c) => `L${c.len}`)))].join('／')}`, `${L.pipeZ.length} 層，插銷固定於小孔`], size: fs * 0.85 });
         if (L.pipeZ.length > 1) {
           const za = L.pipeZ[0], zb2 = L.pipeZ[1];
           items.push({ x: (u0.bbX[sg.i0] + u0.bbX[sg.i1]) / 2, y: Y((za + zb2) / 2), lines: [`斜拉鋼管 L${sg.diags[0].len}`, '相鄰兩層間各 1 支，萬向活扣'], size: fs * 0.85 });
