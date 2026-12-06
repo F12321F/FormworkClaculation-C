@@ -112,7 +112,7 @@
     const fs = Math.max(W + 2000, c.Htotal) / 52;
     const Y = (z) => -z;
     let s = hatchDefs;
-    const secR = Math.max(W, L.sec.total);
+    const secR = Math.max(W, L.sec.total, L.units && L.unitGap > 0 ? W + L.unitGap : 0);
     s += R(0, Y(0), W, c.prePour, 'concrete') + R(0, Y(0), W, c.prePour, 'hatch');
     s += Ln(-fs * 2, Y(-c.prePour), secR + fs * 2, Y(-c.prePour), 'ground');
     // 合板
@@ -132,10 +132,10 @@
     L.secZ.forEach((z) => {
       const dir = z < H / 2 ? 1 : -1;
       L.sec.pieces.forEach((len, i) => {
-        const off = (i % 2) * 50 * dir;
-        s += R(starts[i], Y(z + off + 25), len, 50, i % 2 ? 'sec alt' : 'sec');
+        const off = L.units ? 0 : (i % 2) * 50 * dir;
+        s += R(starts[i], Y(z + off + 25), len, 50, !L.units && i % 2 ? 'sec alt' : 'sec');
       });
-      if (f.grid.jointZ.some((j) => Math.abs(j - z) < 30)) {
+      if (!L.units && f.grid.jointZ.some((j) => Math.abs(j - z) < 30)) {
         L.sec.pieces.forEach((len, i) => {
           if (i % 2 === 0) return;
           const x0 = starts[i - 1] + L.sec.pieces[i - 1];
@@ -154,6 +154,24 @@
       (L.priObst || []).forEach((o) => { s += Ln(x - c.wPri / 2, Y(o.z), x + c.wPri / 2, Y(o.z), 'splice', `stroke-width="${o.t}"`); });
       L.tieZ.forEach((z) => { s += `<circle cx="${r1(x)}" cy="${r1(Y(z))}" r="${r1(Math.max(28, fs * 0.25))}" class="tie"/>`; });
     });
+    // 系統模單元：單元分界、頂端槽鋼、蜂巢鋼緊結＋水平鋼管、斜拉鋼管、補板
+    if (L.units) {
+      L.units.slice(1).forEach((u) => { s += Ln(u.x0, Y(-60), u.x0, Y(H + 160), 'unitline'); });
+      const zc = L.chanTop;
+      L.units.forEach((u) => u.segs.forEach((sg, k) => {
+        const xa = u.bbX[sg.i0], xb = u.bbX[sg.i1], mid = (xa + xb) / 2;
+        s += R(mid - sg.chan / 2, Y(zc + 75 + k * 0), sg.chan, 75, 'chan');
+        L.pipeZ.forEach((z) => {
+          s += Ln(mid - sg.pipe / 2, Y(z), mid + sg.pipe / 2, Y(z), 'pipe');
+          for (let i = sg.i0; i <= sg.i1; i++) s += R(u.bbX[i] - 45, Y(z) - 45, 90, 90, 'clamp');
+        });
+        for (let j = 0; j + 1 < L.pipeZ.length; j += 2) {
+          const za = L.pipeZ[j], zb2 = L.pipeZ[j + 1];
+          s += Ln(xa + 60, Y(za), xb - 60, Y(zb2), 'pipe diag');
+        }
+      }));
+      if (L.unitGap > 0) s += R(L.Bf, Y(H), L.unitGap, H, 'filler');
+    }
     if (c.brace && c.brace.wall) {
       c.brace.x.forEach((x) => { s += `<circle cx="${x}" cy="${Y(c.brace.z)}" r="70" class="braceseat"/>`; });
     }
@@ -171,7 +189,8 @@
     const xs = [0, ...L.priX, W];
     for (let i = 1; i < xs.length; i++) s += dimH(xs[i - 1], xs[i], yt, Math.round(xs[i] - xs[i - 1]), fs * 0.8);
     const yb = Y(-c.prePour) + fs * 2.2;
-    s += dimH(0, L.sec.total, yb, `上頂樑長 ${L.sec.pieces.map((l) => 'TB' + l).join('+')}`, fs * 0.9);
+    if (L.units) L.units.forEach((u) => { s += dimH(u.x0, u.x0 + u.w, yb, `單元 ${u.w}（TB${u.tb}）`, fs * 0.8); });
+    else s += dimH(0, L.sec.total, yb, `上頂樑長 ${L.sec.pieces.map((l) => 'TB' + l).join('+')}`, fs * 0.9);
     (L.sec.laps || []).forEach((lp) => { s += dimH(lp.z0, lp.z1, yb + fs * 2.2, `搭接 ${Math.round(lp.len)}`, fs * 0.8); });
     // 標註
     const lx = -fs * 1.5;
@@ -183,6 +202,19 @@
       { x: Math.max(60, (L.priX[0] - c.wPri / 2) / 2), y: Y((L.secZ[2] + L.secZ[3]) / 2), lines: c.names.ply },
       { x: W / 2, y: Y(-c.prePour / 2), lines: ['預澆置混凝土'], size: fs * 0.85 },
     ];
+    if (L.units) {
+      const u0 = L.units[0], sg = u0.segs[0];
+      const zc = L.chanTop;
+      items.push({ x: (u0.bbX[sg.i0] + u0.bbX[sg.i1]) / 2 - sg.chan / 4, y: Y(zc + 37), lines: [`槽鋼 75×40 L${sg.chan}`, '鎖蜂巢鋼頂端封板，每處 2 組螺絲'], size: fs * 0.85 });
+      if (L.pipeZ.length) {
+        const zp = L.pipeZ[L.pipeZ.length - 1];
+        items.push({ x: (u0.bbX[sg.i0] + u0.bbX[sg.i1]) / 2, y: Y(zp), lines: [`蜂巢鋼緊結＋鋼管 L${sg.pipe}`, `${L.pipeZ.length} 層，插銷固定於小孔`], size: fs * 0.85 });
+        if (L.pipeZ.length > 1) {
+          const za = L.pipeZ[0], zb2 = L.pipeZ[1];
+          items.push({ x: (u0.bbX[sg.i0] + u0.bbX[sg.i1]) / 2, y: Y((za + zb2) / 2), lines: ['斜拉鋼管 L3000', '每 2 層 1 支，萬向活扣'], size: fs * 0.85 });
+        }
+      }
+    }
     if (c.brace && c.brace.wall) items.push({ x: c.brace.x[0], y: Y(c.brace.z), lines: [`斜撐上端 ×${c.brace.nSide || c.brace.n}（${c.brace.sides === 2 ? '每側，雙側對稱' : '單側'}）`, `距底 ${Math.round(c.brace.z)}，插銷接 Ø21 孔`], size: fs * 0.85 });
     if (L.sec.laps && L.sec.laps.length) {
       const lp = L.sec.laps[0];

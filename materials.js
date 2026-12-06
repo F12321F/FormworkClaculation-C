@@ -179,6 +179,27 @@
   };
   // 螺桿淨距：螺桿中心距加勁板／封板中心 ≥ 板厚/2 + 螺桿半徑 + 10 mm 施工餘裕
   // 加勁板厚暫取 8 mm（待查證）；封板 10 mm
+  /**
+   * 牆模系統單元（主打系統模）：單元寬配合 TopBeam 制式長度
+   * cfg：直立蜂巢鋼支數 n、間距 s（RC 1.7 m、SCC 0.85 m）；chan：頂端封板鎖槽鋼長度（每段一支，多段時平均分配蜂巢鋼）
+   * 2.44 m（預設）、3.05 m 依公司說明；1.22 m、3.66 m 之蜂巢鋼間距與槽鋼配置暫定，待確認
+   */
+  const WALL_UNITS = [
+    { w: 1220, tb: 1200, cfg: { rc: { s: 850, n: 2 }, scc: { s: 850, n: 2 } }, chan: { rc: [2000], scc: [2000] }, note: '1.22 m 單元蜂巢鋼間距 0.85 m、槽鋼 2.0 m 暫定，待確認' },
+    { w: 2440, tb: 2400, cfg: { rc: { s: 1700, n: 2 }, scc: { s: 850, n: 3 } }, chan: { rc: [2000], scc: [2000] } },
+    { w: 3050, tb: 3000, cfg: { rc: { s: 1700, n: 2 }, scc: { s: 850, n: 4 } }, chan: { rc: [3000], scc: [3000] } },
+    { w: 3660, tb: 3600, cfg: { rc: { s: 1700, n: 3 }, scc: { s: 850, n: 5 } }, chan: { rc: [2000, 2000], scc: [2000, 2000] }, note: '3.66 m 單元槽鋼 2.0 m × 2 段暫定，待確認' },
+  ];
+  /** 牆模單元固定件（型錄 p.5）：槽鋼鎖蜂巢鋼頂端封板；蜂巢鋼緊結以六角插銷固定於蜂巢鋼小孔，鎖鋼管；每 2 層鋼管以萬向活扣鎖 3.0 m 斜拉鋼管 */
+  const WALL_UNIT_PARTS = {
+    channel: { name: '槽鋼', spec: '75×40×5×7', bolt: 'Ø5/8" 螺絲螺母組', boltsPer: 2 },
+    clamp: { name: '蜂巢鋼緊結', spec: '方管插入蜂巢鋼，鎖 Ø1-1/4"～1-1/2" 鋼管', pins: 1 },
+    pin: { name: '六角頭插銷組', spec: '蜂巢鋼緊結固定' },
+    pipe: { name: '鋼管', spec: 'Ø48.6（1-1/2"）', lengths: [2000, 3000] },
+    diag: { name: '斜拉鋼管', spec: 'Ø48.6（1-1/2"）', len: 3000 },
+    swivel: { name: '萬向活扣', spec: 'Ø48.6 鋼管用' },
+    pipeMax: 2400, pipeMin: 1500,
+  };
   const BASEBEAM_SLOT = { width: 50, endPlate: 10, stiffT: 8, stiffNote: '加勁板厚 8 mm 暫定，待查證', margin: 10, pinPitch: 150 };
   const BRACE_PARTS = { topSeat: '90°蜂巢鋼斜撐座', topPins: 2, base: '斜撐底座 200×161×10t（熱浸鍍鋅）', basePins: 1, pin: '六角頭插銷組' };
 
@@ -241,7 +262,7 @@
 
   const api = {
     PLYWOOD_SIZES, PLYWOOD_THICKNESS, PLYWOOD_CODE, KGF, plywoodAllowable, plywoodSection,
-    SUCOOT, TIE_RODS, BRACES, BRACE_PARTS, BB_ADJUSTER, BASEBEAM_STIFFENERS, BASEBEAM_SLOT, PLATE_NUTS, PLATE_NUT_MODELS, tieWith, TOPBEAM_LENGTHS, BASEBEAM_LENGTHS, BASEBEAM_SPLICE,
+    SUCOOT, TIE_RODS, BRACES, BRACE_PARTS, BB_ADJUSTER, WALL_UNITS, WALL_UNIT_PARTS, BASEBEAM_STIFFENERS, BASEBEAM_SLOT, PLATE_NUTS, PLATE_NUT_MODELS, tieWith, TOPBEAM_LENGTHS, BASEBEAM_LENGTHS, BASEBEAM_SPLICE,
     TUBE_THICKNESS, squareTubeProps, CHANNELS,
     SECONDARY_OPTIONS, PRIMARY_OPTIONS, steelSection,
   };

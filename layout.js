@@ -461,8 +461,155 @@
     };
   }
 
+
+  /**
+   * 牆模單元排列：主要單元寬優先，其餘以其他單元補足；單元總長可超出牆長 ≤ over（牆端封頭板置於模板內），
+   * 不足時差額以補板（by site）補足。評分：差額（不足 ×1.5）→ 主要單元數多 → 單元數少
+   */
+  function arrangeWallUnits(B, mainW, widths, over = 300) {
+    const others = widths.filter((w) => w !== mainW).sort((a, b) => b - a);
+    const combos = [[]];
+    for (let k = 1; k <= 3; k++) {
+      const rec = (start, acc) => { if (acc.length === k) { combos.push(acc.slice()); return; } for (let i = start; i < others.length; i++) { acc.push(others[i]); rec(i, acc); acc.pop(); } };
+      rec(0, []);
+    }
+    let best = null;
+    const nMax = Math.floor((B + over) / mainW);
+    for (let n = nMax; n >= Math.max(0, nMax - 3); n--) {
+      combos.forEach((cb) => {
+        const tot = n * mainW + cb.reduce((a, b) => a + b, 0);
+        const gap = B - tot;
+        if (gap < -over || tot <= 0) return;
+        const cost = gap >= 0 ? gap * 1.5 : -gap;
+        const key = [Math.round(cost), -n, n + cb.length];
+        if (!best || key[0] < best.key[0] || (key[0] === best.key[0] && (key[1] < best.key[1] || (key[1] === best.key[1] && key[2] < best.key[2])))) {
+          best = { key, list: Array(n).fill(mainW).concat(cb), total: tot, gap };
+        }
+      });
+    }
+    return best || { list: [mainW], total: mainW, gap: B - mainW };
+  }
+
+  /** 牆模（系統模單元）：單元內上頂樑橫放、直立蜂巢鋼依制式間距、頂端槽鋼、蜂巢鋼緊結＋鋼管＋斜拉鋼管 */
+  function computeWallUnitLayout(p) {
+    const pw = p.orient === 'horizontal' ? p.sheet.l : p.sheet.w;
+    const ph = p.orient === 'horizontal' ? p.sheet.w : p.sheet.l;
+    const B = p.B, H = p.H, type = p.unitType === 'scc' ? 'scc' : 'rc';
+    const U = p.wallUnits;
+    const arr = arrangeWallUnits(B, p.mainUnit || 2440, U.map((u) => u.w), p.unitOver ?? 300);
+    const Bf = arr.total;
+    // 夾板：各單元分別配置（單元內直放），列共用
+    let x = 0;
+    const cols = [], units = [], priX = [], trib = [];
+    let rows = null, jointZ = [];
+    const plyPieces = [];
+    arr.list.forEach((w, ui) => {
+      const u = U.find((v) => v.w === w);
+      const cfg = u.cfg[type];
+      const g = plywoodGrid(w, H, pw, ph);
+      rows = g.rows; jointZ = g.jointZ;
+      cols.push(...g.cols);
+      for (let k = 0; k < 2; k++) g.cols.forEach((cw) => g.rows.forEach((rh) => plyPieces.push([cw, rh])));
+      const span = (cfg.n - 1) * cfg.s, e = (w - span) / 2;
+      const bbX = Array.from({ length: cfg.n }, (_, i) => x + e + i * cfg.s);
+      // 槽鋼／鋼管分段：多段時平均分配蜂巢鋼（相鄰段共用中間一支）
+      const chans = u.chan[type], ns = chans.length;
+      const segs = chans.map((len, k) => {
+        const i0 = Math.round(k * (cfg.n - 1) / ns), i1 = Math.round((k + 1) * (cfg.n - 1) / ns);
+        const sp = bbX[i1] - bbX[i0];
+        return { i0, i1, chan: len, span: sp, pipe: sp <= 1700 + 1e-6 ? 2000 : 3000, nBB: i1 - i0 + 1 };
+      });
+      bbX.forEach((bx, i) => {
+        const lo = i === 0 ? x : (bx + bbX[i - 1]) / 2, hi = i === cfg.n - 1 ? x + w : (bx + bbX[i + 1]) / 2;
+        trib.push(hi - lo);
+      });
+      priX.push(...bbX);
+      units.push({ x0: x, w, tb: u.tb, n: cfg.n, s: cfg.s, bbX, segs, cant: (u.tb - span) / 2, tbX: x + (w - u.tb) / 2, note: u.note || '' });
+      x += w;
+    });
+    const tribMax = Math.max(...trib);
+    const secSpan = Math.max(...units.map((u) => (u.n > 1 ? u.s : 0)));
+    const secCant = Math.max(...units.map((u) => u.cant));
+    const face = { key: 'W', label: '牆面', width: Bf, count: 2, grid: { cols, rows, jointX: [], jointZ } };
+    const dz = distribute([25, H - 25, ...jointZ], p.s1max, 60, jointZ);
+    const secZ = dz.positions, s1act = dz.maxGap;
+    face.secZ = secZ; face.secX = [];
+
+    // 螺桿高度（同一般牆模）：避開上頂樑列、加勁板、封板
+    const s3fn = p.s3fnFor ? p.s3fnFor(tribMax) : () => p.s3max || 1200;
+    const aPri = p.aPriFor ? p.aPriFor(tribMax) : { bot: 400, top: 400 };
+    const lv = priLevels(H, [], s3fn, aPri.bot, Math.max(150, p.botMin || 0), 150, p.botMax ?? Infinity, { aTop: aPri.top });
+    const priNeed = H - 100;
+    const pri = p.priLengths ? combineLengths(priNeed, p.priLengths) : { pieces: [priNeed], total: priNeed };
+    const obst = [], pinAll = [];
+    let zb = 50;
+    pri.pieces.forEach((l) => {
+      obst.push({ z: zb + 5, t: 10 }, { z: zb + l - 5, t: 10 });
+      ((p.stiffeners && p.stiffeners[l]) || []).forEach((d) => obst.push({ z: zb + d, t: p.stiffT ?? 8 }));
+      for (let d = 150; d < l; d += 150) pinAll.push(zb + d);
+      zb += l;
+    });
+    const rr = (p.tieDia ?? 17) / 2 + (p.slotMargin ?? 10);
+    const clash = (z) => secZ.some((sz) => Math.abs(sz - z) < 60) || obst.some((o) => Math.abs(o.z - z) < o.t / 2 + rr);
+    const tieZ = lv.positions.map((z) => { for (let d = 0; d < 300; d += 5) { if (!clash(z + d) && z + d < H - 60) return z + d; if (!clash(z - d) && z - d > 60) return z - d; } return z; });
+    const gaps = tieZ.slice(1).map((z, i) => z - tieZ[i]);
+    const s3act = gaps.length ? Math.max(...gaps) : H;
+    const tieTrib = tieZ.map((z, i) => (i === 0 ? z : (z - tieZ[i - 1]) / 2) + (i === tieZ.length - 1 ? H - z : (tieZ[i + 1] - z) / 2));
+    const pinZ = pinAll.filter((z) => obst.every((o) => Math.abs(o.z - z) >= o.t / 2 + 10.5 + 10));
+
+    // 蜂巢鋼緊結層（鋼管）：取蜂巢鋼小孔，避開螺桿盤帽（±150），自 pipeBot 起至頂端槽鋼，層距 ≤ pipeMax 平均分配
+    const pMax = p.pipeMax || 2400, pBot = p.pipeBot ?? 400;
+    const cand = pinZ.filter((z) => z >= 300 && z <= H - 300 && tieZ.every((t) => Math.abs(t - z) >= 150));
+    const pipeZ = [];
+    if (cand.length) {
+      const z0 = cand.find((z) => z >= pBot) ?? cand[0];
+      const k = Math.max(1, Math.ceil((H - z0) / pMax - 1e-9));
+      const step = (H - z0) / k;
+      for (let i = 0; i < k; i++) {
+        const tgt = z0 + i * step;
+        const prev = pipeZ.length ? pipeZ[pipeZ.length - 1] : -Infinity;
+        // 取不高於目標之最近小孔（間距不超過上限），找不到再往上取
+        const below = cand.filter((z) => z <= tgt + 1e-6 && z > prev + 300);
+        const pick = below.length ? below[below.length - 1] : cand.find((z) => z > prev + 300);
+        if (pick != null && !pipeZ.includes(pick)) pipeZ.push(pick);
+      }
+    }
+    const pipeGaps = pipeZ.slice(1).map((z, i) => z - pipeZ[i]).concat(pipeZ.length ? [H - pipeZ[pipeZ.length - 1]] : []);
+    const diagPairs = Math.floor(pipeZ.length / 2); // 每 2 層鋼管 1 支斜拉
+
+    // 數量（雙面）
+    const ply = packPlywood(plyPieces, p.sheet);
+    const secCount = {}, priCount = {}, chanCount = {}, pipeCount = {};
+    let chanBolts = 0, clamps = 0, diags = 0;
+    units.forEach((u) => {
+      secCount[u.tb] = (secCount[u.tb] || 0) + secZ.length * 2;
+      u.segs.forEach((sg) => {
+        chanCount[sg.chan] = (chanCount[sg.chan] || 0) + 2;
+        chanBolts += sg.nBB * (p.chanBoltsPer ?? 2) * 2;
+        pipeCount[sg.pipe] = (pipeCount[sg.pipe] || 0) + pipeZ.length * 2;
+        clamps += sg.nBB * pipeZ.length * 2;
+        diags += diagPairs * 2;
+      });
+    });
+    pri.pieces.forEach((l) => { priCount[l] = (priCount[l] || 0) + priX.length * 2; });
+    const tieLen = p.D + 2 * (p.tPly + p.dSec + p.dPri) + 2 * 150;
+    const sec = { pieces: units.map((u) => u.tb), starts: units.map((u) => u.tbX), total: Bf, laps: [] };
+    return {
+      wall: true, units, unitList: arr.list, unitGap: arr.gap, unitType: type, faces: [face], pw, ph, H, B, Bf, edge: 0, tieMode: 'wall',
+      secZ, s1act, sec, secJointX: [], priX, s2act: secSpan, secSpan, secCant, trib, tribMax,
+      bottomGap: secCant, topGap: secCant,
+      tieZ, tieTrib, s3act, priObst: obst, tieClear: rr, pinZ, tieSpan: s3act, tieGapBot: tieZ[0], tieGapTop: H - tieZ[tieZ.length - 1],
+      tieX: priX, tieY: null, tieWidth: tribMax, tiesPerLevel: priX.length, tieLen,
+      priZ: [], levels: tieZ.length, secLines: secZ.length * 2,
+      pri, priNeed, splicesPerBeam: pri.pieces.length - 1, beamsPerLevel: 2, splices: (pri.pieces.length - 1) * priX.length * 2,
+      pipeZ, pipeGaps, diagPairs, chanTop: 50 + pri.total,
+      quantities: { plywood: ply, secondary: secCount, primary: priCount, ties: priX.length * tieZ.length,
+        channel: chanCount, chanBolts, clamps, pins: clamps * (p.clampPins ?? 1), pipe: pipeCount, diag: diags, swivel: diags * 2 },
+    };
+  }
+
   function computeLayout(p) {
-    if (p.element === 'wall') return computeWallLayout(p);
+    if (p.element === 'wall') return p.wallUnits ? computeWallUnitLayout(p) : computeWallLayout(p);
     const edge = p.edge ?? 200;
     const tieClear = p.tieClear ?? 50;
     const over = p.tieOverhang ?? 100;
@@ -577,7 +724,7 @@
     };
   }
 
-  const api = { packPlywood, distribute, priLevels, combineLengths, lapLengths, planSecondary, plywoodGrid, sheetsForPieces, computeLayout };
+  const api = { arrangeWallUnits, packPlywood, distribute, priLevels, combineLengths, lapLengths, planSecondary, plywoodGrid, sheetsForPieces, computeLayout };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FormworkLayout = api;
 })(typeof self !== 'undefined' ? self : this);

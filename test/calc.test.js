@@ -323,3 +323,25 @@ console.log('Layout tests passed');
   assert.strictEqual(M2.TIE_RODS.find((x) => x.key === 'BS21').plate.safe, 12350);
   console.log('Plate nut tests passed');
 }
+
+// 牆模系統單元：2.44 m 單元（TB2400、蜂巢鋼 2 支 @1.7 m）、槽鋼、緊結、鋼管
+{
+  const LY2 = require('../layout.js'), M2 = require('../materials.js');
+  const arr = LY2.arrangeWallUnits(7320, 2440, M2.WALL_UNITS.map((u) => u.w));
+  assert.deepStrictEqual(arr.list, [2440, 2440, 2440]);
+  const L = LY2.computeLayout({ element: 'wall', B: 7320, D: 300, H: 6000, sheet: { w: 1220, l: 2440 }, orient: 'vertical', tPly: 18, dSec: 135, dPri: 200, wPri: 160,
+    s1max: 270, s3max: 1200, botMin: 300, botMax: 400, secLengths: M2.TOPBEAM_LENGTHS, priLengths: M2.BASEBEAM_LENGTHS, stiffeners: M2.BASEBEAM_STIFFENERS,
+    wallUnits: M2.WALL_UNITS, mainUnit: 2440, unitType: 'rc', pipeMax: 2400 });
+  assert.strictEqual(L.priX.length, 6);
+  assert.ok(Math.abs(L.priX[1] - L.priX[0] - 1700) < 1e-6 && Math.abs(L.priX[0] - 370) < 1e-6);
+  assert.deepStrictEqual(L.quantities.secondary, { 2400: L.secZ.length * 2 * 3 });
+  assert.deepStrictEqual(L.quantities.channel, { 2000: 6 });
+  assert.strictEqual(L.quantities.chanBolts, 6 * 2 * 2);
+  assert.ok(L.pipeGaps.every((g) => g <= 2400 + 1e-6));
+  L.pipeZ.forEach((z) => { assert.ok(L.pinZ.includes(z)); assert.ok(L.tieZ.every((t) => Math.abs(t - z) >= 150)); });
+  assert.strictEqual(L.quantities.clamps, 2 * 3 * L.pipeZ.length * 2); // 每單元 2 支蜂巢鋼 × 3 單元 × 層數 × 雙面
+  const S = LY2.computeLayout({ element: 'wall', B: 3050, D: 300, H: 3000, sheet: { w: 1220, l: 2440 }, orient: 'vertical', tPly: 18, dSec: 135, dPri: 200, wPri: 160,
+    s1max: 270, s3max: 1200, secLengths: M2.TOPBEAM_LENGTHS, priLengths: M2.BASEBEAM_LENGTHS, wallUnits: M2.WALL_UNITS, mainUnit: 3050, unitType: 'scc' });
+  assert.strictEqual(S.priX.length, 4); assert.strictEqual(S.secSpan, 850); assert.deepStrictEqual(S.quantities.channel, { 3000: 2 });
+  console.log('Wall unit tests passed');
+}

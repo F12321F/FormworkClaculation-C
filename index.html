@@ -91,16 +91,34 @@
         <fieldset>
           <legend>主墊條</legend>
           <label>斷面<select id="priType"></select></label>
+          <div id="s2Rows">
           <label class="inline check"><input type="checkbox" id="s2auto" checked /> 依檢核自動決定最大間距</label>
           <label>自動間距取整 (mm)<select id="s2round">
             <option value="50">50</option><option value="100" selected>100</option>
             <option value="250">250</option><option value="500">500</option>
           </select></label>
           <label>最大間距 s<sub>2</sub> (mm)<input type="number" id="s2" value="1500" step="50" min="100" /></label>
+          </div>
           <label class="inline check"><input type="checkbox" id="pDist" checked /> 依實際側壓分佈配置（上段壓力小，間距放大）</label>
-          <label>間距絕對上限 (mm)<input type="number" id="s2cap" value="2000" step="100" min="300" /></label>
+          <label id="s2capRow">間距絕對上限 (mm)<input type="number" id="s2cap" value="2000" step="100" min="300" /></label>
           <label><span>最底層距模板底 (mm)</span><span class="pair"><input type="number" id="botMin" value="300" step="10" min="100" /> ～ <input type="number" id="botMax" value="400" step="10" min="100" /></span></label>
           <div id="priHint" class="hint"></div>
+        </fieldset>
+
+        <fieldset id="unitSet" hidden>
+          <legend>牆模單元（系統模）</legend>
+          <label>主要單元寬<select id="unitW">
+            <option value="2440" selected>2.44 m（上頂樑 TB2400，預設）</option>
+            <option value="1220">1.22 m（TB1200）</option>
+            <option value="3050">3.05 m（TB3000）</option>
+            <option value="3660">3.66 m（TB3600）</option>
+          </select></label>
+          <label>混凝土／直立蜂巢鋼間距<select id="unitType">
+            <option value="rc" selected>一般 RC：1.7 m</option>
+            <option value="scc">SCC 自充填：0.85 m</option>
+          </select></label>
+          <label>鋼管緊結層距上限 (mm)<input type="number" id="pipeMax" value="2400" step="50" min="1000" /></label>
+          <div id="unitInfo" class="hint"></div>
         </fieldset>
 
         <fieldset id="braceSet">
@@ -202,7 +220,7 @@
       <div class="legend">
         <span><i class="sw ply"></i>合板</span><span><i class="sw sec"></i>次墊條</span>
         <span><i class="sw pri"></i>主墊條</span><span><i class="sw tie"></i>繫桿</span>
-        <span><i class="sw conc"></i>混凝土</span>
+        <span><i class="sw conc"></i>混凝土</span><span id="lgUnit"><i class="sw chan"></i>槽鋼／緊結鋼管</span>
       </div>
       <h3 class="keep" id="bomHead">材料數量表</h3>
       <div class="table-wrap"><table class="dtable" id="bom"></table></div>
