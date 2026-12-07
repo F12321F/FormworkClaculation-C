@@ -43,7 +43,10 @@
           <label><span id="depthLabel">柱深 D (m)</span><input type="number" id="depth" value="1.3" step="0.05" min="0" /></label>
           <label>全高度 (m)<input type="number" id="htotal" value="8.5" step="0.1" min="0" /></label>
           <label>最底層預澆置高度 (m)<input type="number" id="prepour" value="0.2" step="0.05" min="0" /></label>
-          <div class="derived">淨澆置高度 h = <b id="hnet">—</b> m</div>
+          <label>模板下搭預澆置段 (m)<input type="number" id="prelap" value="0" step="0.05" min="0" /></label>
+          <label>模板頂高出混凝土頂 (m)<input type="number" id="freeboard" value="0" step="0.05" min="0" /></label>
+          <div class="derived">淨澆置高度 h = <b id="hnet">—</b> m　模板高 = <b id="hform">—</b> m</div>
+          <div class="hint">淨澆置高度 = 全高度 − 預澆置 − 模板頂高出；模板高 = 淨澆置高度 + 模板頂高出 + 下搭。例：模板 4.35 m 下搭 0.15 m、頂高出 0.20 m → 澆置 4.00 m。</div>
         </fieldset>
 
         <fieldset>
@@ -102,6 +105,7 @@
           <label class="inline check"><input type="checkbox" id="pDist" checked /> 依實際側壓分佈配置（上段壓力小，間距放大）</label>
           <label id="s2capRow">間距絕對上限 (mm)<input type="number" id="s2cap" value="2000" step="100" min="300" /></label>
           <label><span>最底層距模板底 (mm)</span><span class="pair"><input type="number" id="botMin" value="300" step="10" min="100" /> ～ <input type="number" id="botMax" value="400" step="10" min="100" /></span></label>
+          <div class="hint">最底層距離自<b>模板底</b>起算；有「模板下搭預澆置段」時，距預澆置面 = 此值 − 下搭（例：下搭 0.15 m，填 350～350 → 距預澆置面 200）。牆模螺桿須避開上頂樑列及蜂巢鋼加勁板，會自動微調至最近可行位置。</div>
           <div id="priHint" class="hint"></div>
         </fieldset>
 
@@ -232,8 +236,8 @@
       <h2>側壓力計算結果</h2>
       <div class="big">
         <div>最大側壓力 P<sub>max</sub></div>
-        <div class="value"><span id="pmax">—</span> <small>kPa</small></div>
-        <div class="tf"><span id="pmaxTf">—</span> tf/m²</div>
+        <div class="value"><span id="pmaxTf">—</span> <small>ton/m²</small></div>
+        <div class="tf"><span id="pmax">—</span> kPa</div>
         <div id="governs" class="badge"></div>
         <div id="formulaUsed" class="formula-used"></div>
       </div>

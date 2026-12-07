@@ -189,11 +189,15 @@
 
     const B = num('width'), Dd = num('depth');
     const Htot = num('htotal'), pre = num('prepour') || 0;
-    const h = Htot - pre;
+    const free = Math.max(0, num('freeboard') || 0);
+    const lap = Math.min(pre, Math.max(0, num('prelap') || 0)); // 模板往下搭接預澆置段（不超過預澆置高度）
+    const h = Htot - pre - free;
     $('hnet').textContent = fmt(h, 2);
+    $('hform').textContent = fmt(h + free + lap, 2);
     const errs = [];
     if (!(B > 0) || !(Dd > 0)) errs.push('結構尺寸須大於 0');
-    if (!(h > 0)) errs.push('淨澆置高度須大於 0（全高度須大於預澆置高度）');
+    if (!(h > 0)) errs.push('淨澆置高度須大於 0（全高度須大於預澆置高度＋模板頂高出）');
+    if ((num('prelap') || 0) > pre + 1e-9) errs.push('模板下搭不可大於預澆置高度');
     if (errs.length) return clearAll(errs.map((e) => `• ${e}`).join('<br>'));
 
     const rate = mode === 'direct' ? num('rate') : C.rateFromTime(h, num('minutes'));
@@ -206,7 +210,7 @@
     $('errors').hidden = true;
 
     renderPressure(r, { rate, factor, B, D: Dd, h, isWall });
-    renderDesign(r, { factor, B, D: Dd, h, Htot, pre, isWall, element });
+    renderDesign(r, { factor, B, D: Dd, h, Htot, pre, free, lap, isWall, element });
   }
 
   // ------------------------------------------------------------ 側壓力
@@ -280,9 +284,11 @@
     if ($('s1auto').checked) $('s1').value = s1max;
 
     // 實際側壓分佈 p(z)（kPa，z 距模板底 mm）：自頂部依液壓增加至 Pmax
-    const Hmm = Math.round(c.h * 1000);
+    // 模板高 = 淨澆置高度 + 頂高出 + 下搭；z 自模板底起算，混凝土頂在 z = 下搭 + h
+    const Hmm = Math.round((c.h + c.free + c.lap) * 1000);
+    const zTop = Math.round((c.lap + c.h) * 1000);
     const pDist = $('pDist').checked;
-    const pz = (z) => (pDist ? Math.min(r.gamma * Math.max(0, Hmm - z) / 1000, r.pmax) : r.pmax) * c.factor;
+    const pz = (z) => (pDist ? Math.min(r.gamma * Math.max(0, zTop - z) / 1000, r.pmax) : r.pmax) * c.factor;
     const s2cap = num('s2cap') || 2000;
     const aCant = (pk, s1) => D.maxSpan(secondary, (pk / 1000 * s1) / target, D.SUPPORT.cantilever, D.cantDefl(deflSteel));
 
@@ -584,7 +590,7 @@
       tie: [o.tieOpt ? `螺桿${o.tieOpt.code} Ø${o.tieOpt.dia}` : '繫桿', L.wall ? `每支蜂巢鋼 ${L.levels} 支，長約 ${Math.ceil(L.tieLen / 50) * 50}` : `每層 ${L.tiesPerLevel} 支，長約 ${Math.ceil(L.tieLen / 50) * 50}`],
     };
     const dc = {
-      isWall: c.isWall, B: c.B * 1000, D: c.D * 1000, prePour: Math.round(c.pre * 1000), Htotal: c.Htot * 1000,
+      isWall: c.isWall, B: c.B * 1000, D: c.D * 1000, prePour: Math.round((c.pre - c.lap) * 1000), Htotal: c.Htot * 1000,
       tPly: t, dSec: secondary.depth, dPri: primary.depth, wPri: primary.width, names,
     };
     // 斜撐：上端接「距底 ≥ 模板高 × 比例」之最低一層主墊條；撐不到則取可達之最高層並提示
@@ -923,7 +929,7 @@
         rows.push([el.type === 'checkbox' ? lb.textContent.trim() : text, v]);
       });
       const der = fs.querySelector('.derived');
-      if (der) rows.push(['淨澆置高度 h (m)', $('hnet').textContent]);
+      if (der) rows.push(['淨澆置高度 h (m)', $('hnet').textContent], ['模板高 (m)', $('hform').textContent]);
       return `<div class="sum-group"><div class="sum-title">${fs.querySelector('legend').textContent}</div>
         <table>${rows.map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join('')}</table></div>`;
     });
