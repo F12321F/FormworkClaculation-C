@@ -457,7 +457,7 @@
       tieX: priX, tieY: null, tieWidth: tribMax, tiesPerLevel: priX.length, tieLen,
       priZ: [], levels: tieZ.length, secLines: rows,
       pri, priNeed, splicesPerBeam, beamsPerLevel: 2, splices: splicesPerBeam * priX.length * 2,
-      quantities: { plywood: ply, secondary: secCount, primary: priCount, ties: priX.length * tieZ.length },
+      quantities: { plywood: ply, secondary: secCount, primary: priCount, ties: priX.length * tieZ.length, beamClips: secZ.length * priX.length * 2 * 2 },
     };
   }
 
@@ -705,7 +705,7 @@
       priZ: [], levels: tieZ.length, secLines: secZ.length * NS,
       pri, priNeed, splicesPerBeam: pri.pieces.length - 1, beamsPerLevel: NS, splices: (pri.pieces.length - 1) * priX.length * NS,
       linkZ, joints, pipeZ, pipeAlt, pipeGaps, diagPairs, chanTop: 50 + pri.total, chanBottom: !!p.chanBottom, unitWarn: [...new Set(warn)],
-      quantities: { plywood: ply, secondary: secCount, primary: priCount, ties: priX.length * tieZ.length,
+      quantities: { plywood: ply, secondary: secCount, primary: priCount, ties: priX.length * tieZ.length, beamClips: secZ.length * priX.length * NS * 2,
         jointRods: joints.reduce((a, j) => { a[j.len] = (a[j.len] || 0) + linkZ.length * NS; return a; }, {}),
         channel: chanCount, chanBolts, clamps, pins: clamps * (p.clampPins ?? 1), pipe: pipeCount, diag: diagCount, diagTotal: diags, swivel: diags * 2 },
     };
