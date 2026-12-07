@@ -82,13 +82,14 @@
   $('secType').addEventListener('change', syncTube);
 
   const elementType = () => document.querySelector('input[name=element]:checked').value;
-  const dims = { column: { width: '1.3', depth: '1.3' }, wall: { width: '6.0', depth: '0.3' } };
+  const dims = { column: { width: '1.3', depth: '1.3', orient: 'vertical' }, wall: { width: '6.0', depth: '0.3', orient: 'horizontal' } }; // 合板預設：柱直放、牆橫放
   let lastElement = elementType();
   document.querySelectorAll('input[name=element]').forEach((el) => el.addEventListener('change', () => {
-    dims[lastElement] = { width: $('width').value, depth: $('depth').value };
+    dims[lastElement] = { width: $('width').value, depth: $('depth').value, orient: $('plyOrient').value };
     lastElement = elementType();
     $('width').value = dims[lastElement].width;
     $('depth').value = dims[lastElement].depth;
+    $('plyOrient').value = dims[lastElement].orient;
   }));
 
   // 縮放
@@ -158,10 +159,6 @@
       .map(([k, id]) => ($(id).value.trim() ? (k ? `${k}：${$(id).value.trim()}` : $(id).value.trim()) : '')).filter(Boolean);
     $('printInfo').textContent = info.join('　');
     [zChart, zElev, zPlan, zSect].forEach((z) => z.reset());
-    // 第 2 頁（立面＋斷面＋數量表）：數量表列數多時縮小圖高，維持 2 頁（以每列約 4.6 mm 估算）
-    const rows = document.querySelectorAll('#bom tbody tr').length;
-    const base = document.body.classList.contains('is-wall') ? 84 : 128, ref = document.body.classList.contains('is-wall') ? 28 : 22;
-    document.body.style.setProperty('--drawH', `${Math.max(50, base - Math.max(0, rows - ref) * 4.6)}mm`);
   });
 
   // ------------------------------------------------------------ 主流程
@@ -274,7 +271,8 @@
     // 合板
     const t = parseFloat($('plyThk').value);
     const orient = $('plyOrient').value;
-    const dir = orient === 'vertical' ? '90' : '0';
+    // 跨距方向：柱（次墊條直立）合板水平跨；牆（上頂樑橫放）合板垂直跨。跨距與面板長邊（纖維）垂直時為弱向
+    const dir = (orient === 'vertical') !== c.isWall ? '90' : '0';
     const allow = M.plywoodAllowable(t, $('plyGrade').value, dir, $('plyTerm').value);
     const plywood = M.plywoodSection(t, allow);
     $('plyAllow').innerHTML = `跨距與面板纖維${dir === '90' ? '垂直（弱向）' : '平行（強向）'}；
@@ -744,23 +742,41 @@
     // 施工平台：牆預設直立蜂巢鋼上端 1 層（托架以六角插銷 ×1 鎖蜂巢鋼小孔，每支蜂巢鋼 1 支）；柱預設不設（托架接水平蜂巢鋼，90° 斜撐座＋插銷 ×2）
     let plat = null;
     {
-      const PF = M.PLATFORM, lvSel = $('platLv').value, sp = num('platSp') || 1800;
+      const PF = M.PLATFORM, lvSel = $('platLv').value;
       const nLv = lvSel === 'auto' ? (c.isWall ? 1 : 0) : parseInt(lvSel, 10) || 0;
+      const platWarn = [];
       if (nLv > 0) {
         const busy = [...(L.pipeZ || []), ...(L.pipeAlt || []), ...(brace ? [brace.z, brace.lower ? brace.lower.z : -1e9] : [])];
         const cand = c.isWall
           ? L.pinZ.filter((z) => z >= 600 && L.tieZ.every((t) => Math.abs(t - z) >= 150) && busy.every((b) => Math.abs(b - z) >= 100))
           : (() => { const a = L.priZ.filter((z) => z >= 600); const b = a.filter((z) => !brace || (z !== brace.z && (!brace.lower || z !== brace.lower.z))); return b.length ? b : a; })(); // 柱：避開斜撐座所在層
-        const zs = [];
-        if (cand.length) {
-          const top = Math.max(...cand);
-          for (let k = 0; k < nLv; k++) {
-            const tgt = top - k * sp;
-            if (tgt < 600) break;
-            const z = cand.filter((v) => !zs.includes(v)).sort((a, b) => Math.abs(a - tgt) - Math.abs(b - tgt))[0];
-            if (z != null) zs.push(z);
-          }
-        }
+        // 平台與斜撐同一排蜂巢鋼：斜撐在托架範圍（距模板 0～臂長＋50）內的高度，不可落在平台占用高度（托架下 300～立桿頂 1500）
+        const deck = (z) => (c.isWall ? z : z + primary.width / 2);
+        const braces = brace ? [brace, ...(brace.lower ? [brace.lower] : [])] : [];
+        const clash = (z) => braces.some((b) => {
+          const hi = b.z, lo = b.z - (PF.arm + 50) * (b.h / b.d), zd = deck(z);
+          return hi >= zd - 300 && lo <= zd + PF.post.len;
+        });
+        const okZ = cand.filter((z) => !clash(z)).sort((a, b) => b - a);
+        const top = cand.length ? Math.max(...cand) : 0;
+        // 最上層：直立蜂巢鋼（柱：主墊條）頂部可行位置，最多下移 900；層距 1.8～2.1 m（可站立、舉手可施工），找不到時放寬至 2.4 m
+        const next = (last, lo, hi) => okZ.filter((z) => z >= 600 && last - z >= lo && last - z <= hi);
+        let zs = [];
+        let relax = false;
+        const dfs = (list) => {
+          if (list.length > zs.length) zs = list.slice();
+          if (list.length >= nLv) return true;
+          const last = list[list.length - 1];
+          const opts = relax ? next(last, 1800, 2400) : next(last, 1800, 2100);
+          return opts.some((z) => dfs([...list, z]));
+        };
+        const tops = okZ.filter((z) => z >= top - 900);
+        // 先以層距 1.8～2.1 m 試所有頂層位置；都不成才放寬
+        let done = tops.some((z) => dfs([z]));
+        if (!done && nLv > 1) { const strict = zs; zs = []; relax = true; done = tops.some((z) => dfs([z])); if (!done && strict.length >= zs.length) zs = strict; }
+        if (!done && !zs.length && okZ.length) { dfs([okZ[0]]); platWarn.push(`頂部 0.9 m 內無可設平台之高度（避開螺桿、緊結、斜撐），改設於距底 ${Math.round(zs[0])}。`); }
+        if (!okZ.length) platWarn.push('找不到可設置施工平台之高度（與斜撐、螺桿或緊結衝突）。');
+        else if (zs.length < nLv) platWarn.push(`只能設 ${zs.length} 層：層距須 1.8～2.4 m，且平台不可與斜撐、螺桿、緊結衝突。`);
         const sides = c.isWall && !L.oneSide ? ($('platSides').value === '2' ? 2 : 1) : 1;
         const faces = c.isWall ? 0 : parseInt($('platFaces').value, 10) || 4;
         const perLv = c.isWall ? L.priX.length * sides : faces * PF.colPerFace;
@@ -770,12 +786,9 @@
         const segPosts = c.isWall ? uList.flatMap((u) => Array(sides).fill(Math.max(PF.post.n, u.n || 0))) : Array(faces).fill(Math.max(PF.post.n, PF.colPerFace));
         const postsLv = segPosts.reduce((a, b) => a + b, 0);
         const pMin = Math.min(...segPosts), pMax = Math.max(...segPosts), postTx = pMin === pMax ? `${pMin}` : `${pMin}～${pMax}`;
-        plat = { z: zs, sides, faces, perLv, n: perLv * zs.length, sp, wall: c.isWall, arm: PF.arm, x: c.isWall ? L.priX : null, segLens, segs: segLens.length * zs.length, posts: postsLv * zs.length, postTx };
-        $('platInfo').innerHTML = zs.length ? `${PF.name}：${zs.length} 層，距底 ${zs.map(Math.round).join('、')}（層距約 ${sp / 1000} m）；${c.isWall
-          ? `每層每支直立蜂巢鋼 1 支${sides === 2 ? '（雙側）' : '（單側）'}，以六角頭插銷 ×${PF.pins} 鎖蜂巢鋼小孔（避開螺桿、緊結、斜撐）`
-          : `每層 ${faces} 面 × ${PF.colPerFace} 支，接水平蜂巢鋼，以 90° 蜂巢鋼斜撐座＋六角插銷 ×${PF.pins} 固定（同斜撐上端）`}，共 ${plat.n} 支。`
-          + `每${c.isWall ? '單元每側' : '面'}每層另配立桿 L${PF.post.len} ×${postTx}（每支托架 1 支）、扶手 ×${PF.rail.n}、萬向活扣 ×${pMin === pMax ? pMin * PF.rail.n : postTx + '×' + PF.rail.n}、踏板 ${PF.plank.w} 寬 ×${PF.plank.n}（扶手、踏板長${c.isWall ? '同單元寬' : ` ${num('platRail') || 2000}（手動）`}）。` : '⚠ 找不到可設置施工平台之高度。';
-      } else $('platInfo').innerHTML = '不設施工平台。';
+        plat = { z: zs, sides, faces, perLv, n: perLv * zs.length, wall: c.isWall, arm: PF.arm, x: c.isWall ? L.priX : null, segLens, segs: segLens.length * zs.length, posts: postsLv * zs.length, postTx };
+        $('platInfo').innerHTML = platWarn.map((w) => `⚠ ${w}`).join('<br>'); // 行動版只顯示警示
+      } else $('platInfo').innerHTML = '';
     }
     dc.plat = plat;
     const ev = DR.elevation(L, { ...dc, title: c.isWall ? '牆模立面配置圖' : `柱模立面配置圖（X 向面，面寬 ${Math.round(L.faces[0].width)}）` });

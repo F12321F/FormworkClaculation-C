@@ -37,7 +37,8 @@ h3 { font-size: 1rem; margin: 1rem 0 .4rem; }
 .card-head h2, .card-head h3 { margin: 0 0 .5rem; }
 
 /* ---------- 輸入（橫向排列） ---------- */
-.input-grid { display: grid; gap: .8rem; grid-template-columns: repeat(auto-fit, minmax(255px, 1fr)); align-items: start; }
+.input-grid { columns: 3 270px; column-gap: .8rem; } /* 依欄位由上往下排，各欄高度不同時不留空白 */
+.input-grid > fieldset { break-inside: avoid; margin: 0 0 .8rem; display: block; width: 100%; box-sizing: border-box; }
 fieldset { border: 1px solid var(--border); border-radius: 8px; margin: 0; padding: .5rem .7rem .6rem; min-width: 0; }
 legend { font-weight: 700; padding: 0 .3rem; }
 label { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin: .3rem 0; font-size: .92rem; }
@@ -45,9 +46,10 @@ label > span { flex: 1; }
 label.inline { display: inline-flex; justify-content: flex-start; }
 label.check { display: flex; justify-content: flex-start; align-items: flex-start; font-size: .85rem; gap: .35rem; }
 .radio-row { display: flex; gap: 1rem; flex-wrap: wrap; }
-input[type=number], select { width: 7.5rem; padding: .3rem .45rem; font-size: .95rem;
+input[type=number], input[type=text], select { width: 8.5rem; padding: .3rem .45rem; font-size: .95rem;
   border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--fg); }
-select { width: 9.5rem; }
+select { width: 8.5rem; text-overflow: ellipsis; }
+label > input, label > select { flex: none; }
 input:disabled { opacity: .75; font-weight: 700; color: var(--accent); }
 .derived { margin-top: .3rem; font-size: .92rem; padding: .25rem .5rem; background: var(--accent-soft); border-radius: 6px; }
 .segmented { display: flex; border: 1px solid var(--accent); border-radius: 8px; overflow: hidden; margin: .2rem 0 .4rem; }
@@ -230,12 +232,13 @@ code { font-size: .9em; }
   #planBox { order: -1; grid-column: 1 / -1; }
   #planBox .zoombox.tall { height: 150mm; }
   #elevBox { break-before: page; }
-  #elevBox .zoombox.tall, #sectBox .zoombox.tall { height: var(--drawH, 128mm); }
-  .is-wall #elevBox .zoombox.tall, .is-wall #sectBox .zoombox.tall { height: var(--drawH, 84mm); } /* 牆立面寬扁、數量表較長 */
+  #elevBox .zoombox.tall, #sectBox .zoombox.tall { height: 128mm; }
+  .is-wall #elevBox .zoombox.tall, .is-wall #sectBox .zoombox.tall { height: 92mm; } /* 牆立面寬扁；數量表放不下時接續第 3 頁，不縮圖 */
   #bomHead { display: block !important; margin-top: 3mm; }
   #layoutCard .table-wrap { overflow: visible; }
   #bom { font-size: 7pt; width: 100%; }
   #bom td, #bom th { padding: .3mm 1mm; line-height: 1.25; }
+  #bom tr { break-inside: avoid; } #bom thead { display: table-header-group; } /* 跨頁時表頭重複 */
   #results, #chartCard { min-height: 0; }
   #layoutCard { break-before: avoid; break-inside: auto; }
   #layoutCard h2 { margin: 0 0 1mm; }
@@ -279,3 +282,9 @@ code { font-size: .9em; }
 .bot-fig .hint { margin: 0; }
 .concrete.exist { fill: #c9c4bb; }
 .weld { fill: #fff; stroke: #c0392b; stroke-width: 6; }
+
+/* 側壓力分佈圖與計算結果同高 */
+@media screen and (min-width: 900px) {
+  #chartCard { display: flex; flex-direction: column; }
+  #chartCard .zoombox { flex: 1; height: auto; min-height: 360px; }
+}
