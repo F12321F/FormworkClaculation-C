@@ -139,6 +139,8 @@ svg text { fill: var(--fg); font-family: system-ui, "Noto Sans TC", "Microsoft J
 .drawing .rod { stroke: var(--tie); stroke-width: 3; vector-effect: non-scaling-stroke; }
 .drawing .rod.other { stroke-dasharray: 8 5; opacity: .7; }
 .drawing .nut { fill: var(--tie); }
+.drawing .conn { fill: #475569; stroke: #111; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.drawing .diagseat { fill: #94a3b8; stroke: #111; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .drawing .concrete { fill: var(--conc); }
 .drawing .hatch { fill: url(#hatch); }
 .drawing .hatchline { stroke: var(--muted); stroke-width: 6; }

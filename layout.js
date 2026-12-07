@@ -779,6 +779,12 @@
       priNeed = Math.max(p.B, p.D) + p.tPly + 2 * over;
       tiesPerLevel = tieX.length + tieY.length;
       tieWidth = Math.max((p.B + p.tPly) / tieX.length, (p.D + p.tPly) / tieY.length);
+    } else if (isCol && p.corner) {
+      // L 型柱模：兩組 L（2 支蜂巢鋼以矩形連接器直角相接），另兩角以斜拉桿座＋五分螺桿斜向對鎖；蜂巢鋼支承於相鄰面蜂巢鋼中心
+      tieSpan = Math.max(p.B, p.D) + 2 * assembly + p.dPri;
+      priNeed = tieSpan;
+      tiesPerLevel = 0; // 不穿柱；角隅斜拉螺桿另計
+      s3act = tieSpan;
     } else if (isCol) {
       tieSpan = Math.max(p.B, p.D) + 2 * (assembly + tieClear);
       priNeed = tieSpan + 2 * over;
@@ -791,6 +797,24 @@
       tieSpan = s3act;
       priNeed = p.B + 2 * over;
       tiesPerLevel = tieX.length;
+    }
+    // L 型（含不足時加穿柱螺桿）：每層 4 支蜂巢鋼；Y 向 2 支涵蓋角隅（長 = 面寬＋2×(合板＋次墊條)＋蜂巢鋼深），X 向 2 支止於角隅（面寬＋2×(合板＋次墊條)）
+    let corner = null;
+    if (isCol && p.corner) {
+      const comb = (n) => (p.priLengths ? combineLengths(n, p.priLengths) : { pieces: [n], total: n });
+      const needs = [p.B + 2 * assembly, p.B + 2 * assembly, p.D + 2 * assembly + p.dPri, p.D + 2 * assembly + p.dPri]; // X 向 2 支止於角隅、Y 向 2 支涵蓋角隅
+      // 止於角隅（接連接器）者取不超過需求之最長組合（最多 3 支），涵蓋角隅者取 ≥ 需求
+      const fit = (n) => {
+        if (!p.priLengths) return { pieces: [n], total: n };
+        const Ls = [...p.priLengths].sort((x, y) => y - x);
+        let best = null;
+        const tryC = (arr) => { const t = arr.reduce((a, v) => a + v, 0); if (t <= n && (!best || t > best.total || (t === best.total && arr.length < best.pieces.length))) best = { pieces: arr, total: t }; };
+        Ls.forEach((a1) => { tryC([a1]); Ls.forEach((a2) => { if (a2 <= a1) { tryC([a1, a2]); Ls.forEach((a3) => { if (a3 <= a2) tryC([a1, a2, a3]); }); } }); });
+        return best || comb(n);
+      };
+      const beams = needs.map((n, i) => (i < 2 ? fit(n) : comb(n)));
+      corner = { needs, beams, rods: 2, seats: 4, connectors: 2, bolts: 16, pins: 4, nuts: 4, rodLen: p.cornerRodLen || 1200 };
+      priNeed = Math.max(...needs);
     }
     const pri = p.priLengths ? combineLengths(priNeed, p.priLengths) : { pieces: [priNeed], total: priNeed };
     const splicesPerBeam = pri.pieces.length - 1;
@@ -809,7 +833,9 @@
     const secCount = {};
     sec.pieces.forEach((l) => { secCount[l] = (secCount[l] || 0) + secLines; });
     const priCount = {};
-    pri.pieces.forEach((l) => { priCount[l] = (priCount[l] || 0) + levels * beamsPerLevel; });
+    if (corner) corner.beams.forEach((b) => b.pieces.forEach((l) => { priCount[l] = (priCount[l] || 0) + levels; }));
+    else pri.pieces.forEach((l) => { priCount[l] = (priCount[l] || 0) + levels * beamsPerLevel; });
+    const splicesAll = corner ? corner.beams.reduce((a, b) => a + b.pieces.length - 1, 0) * levels : splicesPerBeam * beamsPerLevel * levels;
 
     return {
       faces, pw, ph, H: p.H, edge,
@@ -817,7 +843,7 @@
       s1act, s2act, s3act, trib, tribMax, bottomGap: pz.bottomGap, topGap: pz.topGap, tieSpan, tieX, tiesPerLevel, tieLen,
       sec, secJointZ, secLines, priZ, levels,
       pri, priNeed, splicesPerBeam, beamsPerLevel,
-      splices: splicesPerBeam * beamsPerLevel * levels,
+      splices: splicesAll, corner,
       quantities: {
         plywood: ply,
         secondary: secCount,

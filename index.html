@@ -221,7 +221,9 @@
           <label id="tieModeRow">柱箍繫桿位置<select id="tieMode">
             <option value="outside">柱外（螺桿走柱外）</option>
             <option value="inside">柱內（螺桿穿柱，加 PVC 套管）</option>
+            <option value="corner">L 型（角隅斜拉，螺桿不穿柱）</option>
           </select></label>
+          <div class="hint" id="cornerHint" hidden></div>
           <label id="s3Row" hidden><span id="s3Label">繫桿最大水平間距</span> s<sub>3</sub> (mm)<input type="number" id="s3" value="1200" step="50" min="100" /></label>
           <div class="hint" id="s3Hint" hidden></div>
           <label>繫桿（螺桿）<select id="tieType"></select></label>
