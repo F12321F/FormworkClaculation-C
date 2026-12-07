@@ -806,9 +806,11 @@
     // PDF 第 2 頁：立面、斷面上下同框同比例（同一 y 範圍，地面線對齊）
     {
       const A = 190 / 128, y0 = Math.min(ev.vb[1], sv.vb[1]), y1 = Math.max(ev.vb[1] + ev.vb[3], sv.vb[1] + sv.vb[3]);
-      const Hc = Math.max(y1 - y0, ev.vb[2] / A, sv.vb[2] / A), Wc = Hc * A, yc = (y0 + y1) / 2;
-      const fit = (vb) => [vb[0] + vb[2] / 2 - Wc / 2, yc - Hc / 2, Wc, Hc].map((v) => Math.round(v)).join(' ');
-      printVb = { elev: fit(ev.vb), sect: fit(sv.vb) };
+      // 構件中心對齊於頁面中線（上下兩圖的柱／牆中心在同一垂直線上）
+      const half = (r) => Math.max(r.cx - r.vb[0], r.vb[0] + r.vb[2] - r.cx);
+      const Hc = Math.max(y1 - y0, 2 * half(ev) / A, 2 * half(sv) / A), Wc = Hc * A, yc = (y0 + y1) / 2;
+      const fit = (r) => [r.cx - Wc / 2, yc - Hc / 2, Wc, Hc].map((v) => Math.round(v)).join(' ');
+      printVb = { elev: fit(ev), sect: fit(sv) };
     }
 
     // 材料數量表
