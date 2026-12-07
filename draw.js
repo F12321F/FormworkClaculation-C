@@ -67,14 +67,15 @@
   function pressureChart(r, h, factor) {
     const W = 380, H = 440, L = 54, Rm = 24, Tm = 34, Bm = 46;
     const pw = W - L - Rm, ph = H - Tm - Bm;
-    const hydroMax = r.hydro * factor;
-    const raw = Math.max(hydroMax, r.pmax * factor) || 1;
+    const TF = 1 / 9.80665; // kPa（kN/m²）→ ton/m²（tf/m²）
+    const hydroMax = r.hydro * factor * TF;
+    const raw = Math.max(hydroMax, r.pmax * factor * TF) || 1;
     const mag = Math.pow(10, Math.floor(Math.log10(raw / 4)));
     const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((v) => v * 4 >= raw);
     const pScale = step * 4;
     const x = (p) => L + (p / pScale) * pw;
     const y = (z) => Tm + (z / h) * ph;
-    const pd = r.pmax * factor;
+    const pd = r.pmax * factor * TF;
     let s = '';
     for (let i = 0; i <= 4; i++) {
       const p = step * i;
@@ -90,12 +91,12 @@
     s += `<polygon class="area" points="${x(0)},${y(0)} ${x(pd)},${y(r.hc)} ${x(pd)},${y(h)} ${x(0)},${y(h)}"/>`;
     s += `<line class="axis" x1="${L}" y1="${Tm}" x2="${L}" y2="${Tm + ph}"/>`;
     s += `<line class="axis" x1="${L}" y1="${Tm}" x2="${L + pw}" y2="${Tm}"/>`;
-    s += `<text x="${L + pw / 2}" y="${H - 14}" text-anchor="middle" font-size="12">側壓力 (kPa)　虛線：全液壓</text>`;
+    s += `<text x="${L + pw / 2}" y="${H - 14}" text-anchor="middle" font-size="12">側壓力 (ton/m²)　虛線：全液壓</text>`;
     s += `<text x="14" y="${Tm + ph / 2}" text-anchor="middle" font-size="12" transform="rotate(-90 14 ${Tm + ph / 2})">自澆置頂面深度 (m)</text>`;
-    const right = x(pd) <= W - 110;
+    const right = x(pd) <= W - 190;
     const lx = right ? x(pd) + 6 : x(pd) - 6;
     const an = right ? 'start' : 'end';
-    s += `<text x="${lx}" y="${y(r.hc) - 4}" text-anchor="${an}" font-size="12" font-weight="700">Pmax = ${pd.toFixed(1)} kPa</text>`;
+    s += `<text x="${lx}" y="${y(r.hc) - 4}" text-anchor="${an}" font-size="12" font-weight="700">Pmax = ${pd.toFixed(2)} ton/m²（${(r.pmax * factor).toFixed(1)} kN/m²）</text>`;
     if (r.hc < h) s += `<text x="${lx}" y="${y(r.hc) + 14}" text-anchor="${an}" font-size="12">hc = ${r.hc.toFixed(2)} m</text>`;
     return { svg: s, vb: [0, 0, W, H] };
   }
@@ -673,7 +674,9 @@
     });
     if (c.plat) (c.plat.wall ? (symP ? [1, -1] : [1]) : [1, -1]).forEach((g) => c.plat.z.forEach((z) => {
       const a = c.plat.arm, zz = c.plat.wall ? z : z + wP / 2;
-      s += `<polyline points="${r1(g * xo)},${r1(Y(zz))} ${r1(g * (xo + a))},${r1(Y(zz))} ${r1(g * (xo + 120))},${r1(Y(zz - 700))} ${r1(g * xo)},${r1(Y(zz - 700))}" class="plat"/>`;
+      // 雙 C 平台托架（型錄 p.5）：水平托架＋貼蜂巢鋼之插銷段（插銷 ×2），無下方斜桿
+      s += `<polyline points="${r1(g * (xo + a))},${r1(Y(zz))} ${r1(g * xo)},${r1(Y(zz))} ${r1(g * xo)},${r1(Y(zz - 300))}" class="plat"/>`;
+      [75, 225].forEach((d) => { s += `<circle cx="${r1(g * (xo + 15))}" cy="${r1(Y(zz - d))}" r="12" class="plat"/>`; });
       s += Ln(g * xo, Y(zz + 40), g * (xo + a), Y(zz + 40), 'platboard');
       const xpst = g * (xo + a + 25); // 立桿 1.5 m，扶手 ×2（萬向活扣）
       s += Ln(xpst, Y(zz), xpst, Y(zz + 1500), 'pipe');
