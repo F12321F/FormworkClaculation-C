@@ -117,6 +117,7 @@
   };
   const pvFit = () => { const d = pvDoc(); if (!d || !d.body) return; d.body.style.zoom = 1; const w = d.body.offsetWidth + 24; pvSet(Math.min(1.5, $('pvFrame').clientWidth / w)); };
   function openPreview() {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // 觸發 change，先完成延遲中的重算
     window.dispatchEvent(new Event('beforeprint'));
     const clone = document.documentElement.cloneNode(true);
     clone.querySelectorAll('script, #pvModal').forEach((e) => e.remove());
@@ -963,9 +964,13 @@
   }
   window.addEventListener('beforeprint', buildInputSummary);
 
+  // 打字時延遲重算（停止輸入 400 ms 後才計算、重繪），避免每按一鍵就重算全部圖面造成卡頓；選單、勾選、離開欄位立即計算
+  let tUpd = 0;
+  const updNow = () => { clearTimeout(tUpd); update(); };
   document.querySelectorAll('#inputs input, #inputs select').forEach((el) => {
-    el.addEventListener('input', update);
-    el.addEventListener('change', update);
+    const typing = el.tagName === 'INPUT' && el.type !== 'checkbox' && el.type !== 'radio';
+    el.addEventListener('input', typing ? () => { clearTimeout(tUpd); tUpd = setTimeout(update, 400); } : updNow);
+    el.addEventListener('change', updNow);
   });
   update();
 })();
