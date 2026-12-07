@@ -296,7 +296,7 @@ console.log('Layout tests passed');
 // 斜撐軸壓（AISC-ASD89）
 {
   const D2 = require('../design.js'), M2 = require('../materials.js');
-  const a = D2.braceCapacity({ type: 'adj', L: 3270, model: M2.BRACES.find((b) => b.key === 'AB3'), Fy: 235 });
+  const a = D2.braceCapacity({ type: 'adj', L: 3270, model: M2.BRACES.find((b) => b.key === 'AB4'), Fy: 235 });
   assert.ok(a.Pa > 30 && a.Pa < 45, 'adj brace Pa');
   const b = D2.braceCapacity({ type: 'bb', L: 3270, bb: M2.SUCOOT.BaseBeam, adj: M2.BB_ADJUSTER, adjLen: 400, Fy: 235 });
   assert.ok(b.Pa > a.Pa, 'bb brace stronger');

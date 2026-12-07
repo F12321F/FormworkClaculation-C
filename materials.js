@@ -156,12 +156,14 @@
   }
   TIE_RODS.forEach((t, i) => { TIE_RODS[i] = tieWith(t); });
 
-  // 實固可調斜撐桿：Ø60×4.0t 1.0～2.5 m、Ø76×4.5t 2.5～3.5 m（產品調整範圍，已確認）；超過或檢核不過改用蜂巢鋼斜撐
+  // 實固可調斜撐桿（Push Pull）：Ø60 1.0～1.7、1.7～2.5 m；Ø76×4.5t 2.5～3.2、3.2～3.9、3.9～4.5 m；超過或檢核不過改用蜂巢鋼斜撐
   const BRACES = [
     // 外管 D×t、牙管 Ø1.9"（48.3）×5.0t
     { key: 'AB1', tube: 'Ø60×4.0t', screw: 'Ø1.9"×5.0t', min: 1000, max: 1700 },
     { key: 'AB2', tube: 'Ø60×4.0t', screw: 'Ø1.9"×5.0t', min: 1700, max: 2500 },
-    { key: 'AB3', tube: 'Ø76×4.5t', screw: 'Ø1.9"×5.0t', min: 2500, max: 3500 },
+    { key: 'AB3', tube: 'Ø76×4.5t', screw: 'Ø1.9"×5.0t', min: 2500, max: 3200 },
+    { key: 'AB4', tube: 'Ø76×4.5t', screw: 'Ø1.9"×5.0t', min: 3200, max: 3900 },
+    { key: 'AB5', tube: 'Ø76×4.5t', screw: 'Ø1.9"×5.0t', min: 3900, max: 4500 },
   ];
   // 斜撐上端：90° 蜂巢鋼斜撐座＋六角插銷 ×2；下端：斜撐底座（200×161×10t 熱浸鍍鋅，膨脹螺絲孔 Ø18）＋六角插銷 ×1
   BRACES.forEach((b) => { const m = b.tube.match(/Ø(\d+)×([\d.]+)t/); b.D = +m[1]; b.t = +m[2]; b.screwD = 48.3; b.screwT = 5.0; });
@@ -204,7 +206,20 @@
    *  柱模接水平蜂巢鋼時另配 90° 蜂巢鋼斜撐座（同斜撐上端）。每單元（柱每面）每層：立桿 1.5 m 鋼管 ×2、扶手鋼管 ×2（長同單元寬，柱手動）、
    *  萬向活扣 ×4（立桿與扶手）、踏板 215 寬 ×3 片（長同單元寬，柱同扶手長） */
   const PLATFORM = { name: '蜂巢鋼用雙 C 平台', spec: '踏板寬 750，護欄 Ø48.6／Ø42.7', pins: 2, colSeat: '90°蜂巢鋼斜撐座', colPerFace: 2, arm: 750,
-    post: { len: 1500, n: 2 }, rail: { n: 2 }, swivel: 4, plank: { w: 215, n: 3 } };
+    post: { len: 1500, n: 2, spec: 'Ø48.6×1.8t' }, rail: { n: 2, spec: 'Ø48.6×1.8t', lens: [2400, 3000] }, swivel: 4,
+    plank: { w: 215, t: 1.2, n: 3, lens: [2420, 3000] } };
+  /** 以制式長度組合覆蓋長度 L（支數最少，其次總長最短；容許短少 tol） */
+  function stdCombo(L, lens, tol = 100) {
+    for (let n = 1; n <= 40; n++) {
+      let best = null;
+      for (let b = 0; b <= n; b++) {
+        const tot = (n - b) * lens[0] + b * lens[1];
+        if (tot >= L - tol && (!best || tot < best.tot)) best = { tot, cnt: { [lens[0]]: n - b, [lens[1]]: b } };
+      }
+      if (best) return best.cnt;
+    }
+    return { [lens[1]]: Math.ceil(L / lens[1]) };
+  }
   const BRACE_PARTS = { topSeat: '90°蜂巢鋼斜撐座', topPins: 2, base: '斜撐底座 200×161×10t（熱浸鍍鋅）', basePins: 1, pin: '六角頭插銷組' };
 
   const BASEBEAM_SPLICE = { bolts: 4, spec: '5/8" × 1-3/4" A325（五分）' };
@@ -266,7 +281,7 @@
 
   const api = {
     PLYWOOD_SIZES, PLYWOOD_THICKNESS, PLYWOOD_CODE, KGF, plywoodAllowable, plywoodSection,
-    SUCOOT, TIE_RODS, BRACES, BRACE_PARTS, PLATFORM, BB_ADJUSTER, WALL_UNITS, WALL_UNIT_PARTS, BASEBEAM_STIFFENERS, BASEBEAM_SLOT, PLATE_NUTS, PLATE_NUT_MODELS, tieWith, TOPBEAM_LENGTHS, BASEBEAM_LENGTHS, BASEBEAM_SPLICE,
+    SUCOOT, TIE_RODS, BRACES, BRACE_PARTS, PLATFORM, stdCombo, BB_ADJUSTER, WALL_UNITS, WALL_UNIT_PARTS, BASEBEAM_STIFFENERS, BASEBEAM_SLOT, PLATE_NUTS, PLATE_NUT_MODELS, tieWith, TOPBEAM_LENGTHS, BASEBEAM_LENGTHS, BASEBEAM_SPLICE,
     TUBE_THICKNESS, squareTubeProps, CHANNELS,
     SECONDARY_OPTIONS, PRIMARY_OPTIONS, steelSection,
   };
