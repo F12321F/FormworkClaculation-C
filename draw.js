@@ -193,8 +193,8 @@
     if (c.plat && c.plat.wall) c.plat.z.forEach((z) => {
       s += Ln(-100, Y(z + 60), W + 100, Y(z + 60), 'platboard');
       L.priX.forEach((x) => { s += R(x - 80, Y(z + 50), 160, 100, 'platb'); });
-      (L.units || [{ x0: 0, w: W }]).forEach((u) => { // 立桿（單元兩端）＋扶手 ×2
-        [u.x0 + 100, u.x0 + u.w - 100].forEach((xp) => { s += Ln(xp, Y(z), xp, Y(z + 1500), 'pipe'); });
+      (L.units || [{ x0: 0, w: W, bbX: L.priX }]).forEach((u) => { // 立桿（每支托架 1 支）＋扶手 ×2
+        (u.bbX && u.bbX.length >= 2 ? u.bbX.map((x) => x + 110) : [u.x0 + 100, u.x0 + u.w - 100]).forEach((xp) => { s += Ln(xp, Y(z), xp, Y(z + 1500), 'pipe'); });
         [1100, 550].forEach((h) => { s += Ln(u.x0 + 50, Y(z + h), u.x0 + u.w - 50, Y(z + h), 'pipe'); });
       });
     });
