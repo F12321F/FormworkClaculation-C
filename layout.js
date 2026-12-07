@@ -594,12 +594,13 @@
     const lv = priLevels(H, [], s3fn, aPri.bot, Math.max(150, p.botMin || 0), 150, p.botMax ?? Infinity, { aTop: aPri.top });
     const priNeed = H - 100;
     const pri = p.priLengths ? combineLengths(priNeed, p.priLengths) : { pieces: [priNeed], total: priNeed };
-    const obst = [], pinAll = [];
+    const obst = [], pinAll = [], bigAll = [];
     let zb = 50;
     pri.pieces.forEach((l) => {
       obst.push({ z: zb + 5, t: 10 }, { z: zb + l - 5, t: 10 });
       ((p.stiffeners && p.stiffeners[l]) || []).forEach((d) => obst.push({ z: zb + d, t: p.stiffT ?? 8 }));
       for (let d = 150; d < l; d += 150) pinAll.push(zb + d);
+      for (let d = p.bigFirst ?? 75; d < l; d += p.bigPitch ?? 150) bigAll.push(zb + d);
       zb += l;
     });
     const rr = (p.tieDia ?? 17) / 2 + (p.slotMargin ?? 10);
@@ -634,8 +635,9 @@
     });
     // 單元續接螺桿：相鄰兩單元交界之兩支直立蜂巢鋼，以螺桿穿兩排蜂巢鋼小孔、兩端鎖盤帽（約每 2 m 一處，至少 2 處）
     const jn = Math.max(2, Math.round(H / 2000));
-    const jCand = pinZ.filter((z) => z >= 300 && z <= H - 300 && tieZ.every((t) => Math.abs(t - z) >= 150)
-      && pipeZ.concat(pipeAlt).every((q) => Math.abs(q - z) >= 150));
+    // 螺桿穿蜂巢鋼大孔（Ø90，距端 75 起每 150），避開螺桿（穿中央縫）、緊結、加勁板、封板
+    const jCand = bigAll.filter((z) => z >= 300 && z <= H - 300 && tieZ.every((t) => Math.abs(t - z) >= 100)
+      && pipeZ.concat(pipeAlt).every((q) => Math.abs(q - z) >= 100) && obst.every((o) => Math.abs(o.z - z) >= 45 + o.t / 2 + 5));
     const linkZ = [];
     for (let k = 1; k <= jn; k++) {
       const tgt = (H * k) / (jn + 1);

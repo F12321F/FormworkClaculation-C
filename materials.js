@@ -201,7 +201,7 @@
     lens: [1000, 1500, 2000, 2500, 3000, 3500, 4000], // 制式長度（取整數 0.5 m）
     pipeMax: 2400, pipeMin: 1500, couplerMargin: 100,
   };
-  const BASEBEAM_SLOT = { width: 50, endPlate: 10, stiffT: 8, stiffNote: '加勁板厚 8 mm 暫定，待查證', margin: 10, pinPitch: 150 };
+  const BASEBEAM_SLOT = { width: 50, endPlate: 10, stiffT: 8, stiffNote: '加勁板厚 8 mm 暫定，待查證', margin: 10, pinPitch: 150, bigDia: 90, bigFirst: 75, bigPitch: 150 }; // 大孔 Ø90：距端 75 起每 150（介於 Ø21 小孔之間，型錄 p.4）
   /** 施工平台：蜂巢鋼用雙 C 平台（模板型錄 p.5）：踏板放置寬度 750，護欄鋼管 Ø48.6／Ø42.7，以六角頭插銷組 ×2 固定於蜂巢鋼小孔。
    *  柱模接水平蜂巢鋼時另配 90° 蜂巢鋼斜撐座（同斜撐上端）。每單元（柱每面）每層：立桿 1.5 m 鋼管 ×2、扶手鋼管 ×2（長同單元寬，柱手動）、
    *  萬向活扣 ×4（立桿與扶手）、踏板 215 寬 ×3 片（長同單元寬，柱同扶手長） */

@@ -612,7 +612,7 @@
       nut: o.tieOpt && o.tieOpt.plate ? [`盤帽 ${o.tieOpt.plate.code}`, `${o.tieOpt.thread} Ø${o.tieOpt.dia}，${L.oneSide ? "螺桿外端 1 個" : "螺桿兩端各 1 個"}`] : ['盤帽／螺帽', L.oneSide ? "螺桿外端 1 個" : "螺桿兩端各 1 個"],
       base: ['斜撐底座 200×161×10t', '插銷 ×1，膨脹螺絲 by site'],
       seat: ['90° 蜂巢鋼斜撐座', '六角插銷 ×2'],
-      joint: L.joints && L.joints.length ? [`單元續接螺桿${o.tieOpt ? ` ${o.tieOpt.code}` : ''} L${L.joints[0].len}`, `每交界 ${L.linkZ.length} 處，穿兩排蜂巢鋼小孔，兩端${o.tieOpt && o.tieOpt.plate ? `盤帽 ${o.tieOpt.plate.code}` : '盤帽'}`] : null,
+      joint: L.joints && L.joints.length ? [`單元續接螺桿${o.tieOpt ? ` ${o.tieOpt.code}` : ''}（長度不拘）`, `每交界 ${L.linkZ.length} 處，穿兩排蜂巢鋼大孔，兩端${o.tieOpt && o.tieOpt.plate ? `盤帽 ${o.tieOpt.plate.code}` : '盤帽'}`] : null,
       tie: [o.tieOpt ? `螺桿${o.tieOpt.code} Ø${o.tieOpt.dia}` : '繫桿', L.wall ? `每支蜂巢鋼 ${L.levels} 支，長${L.oneSide ? '' : '約'} ${Math.ceil(L.tieLen / 50) * 50}${L.oneSide ? '，內端焊牆內鋼筋' : ''}` : `每層 ${L.tiesPerLevel} 支，長約 ${Math.ceil(L.tieLen / 50) * 50}`],
     };
     const dc = {
@@ -912,8 +912,8 @@
     // 單元續接螺桿＋盤帽（系統模相鄰單元交界）
     if (L.quantities.jointRods) {
       const jr = L.quantities.jointRods, nJ = Object.values(jr).reduce((a, b) => a + b, 0);
-      Object.entries(jr).forEach(([l, n]) => items.push({ key: `jointRod-${l}`, name: `單元續接螺桿${o.tieOpt ? ` ${o.tieOpt.code} ${o.tieOpt.thread} Ø${o.tieOpt.dia}` : ''}`, spec: `長 ${l} mm`, qty: n, unit: '支',
-        note: `相鄰單元交界 ${L.joints.length} 處${L.sides === 2 ? ' × 兩面' : ''} × 每處 ${L.linkZ.length} 支（距底 ${L.linkZ.map(Math.round).join('、')}），穿交界兩支直立蜂巢鋼小孔` }));
+      if (nJ) items.push({ key: 'jointRod', name: `單元續接螺桿${o.tieOpt ? ` ${o.tieOpt.code} ${o.tieOpt.thread} Ø${o.tieOpt.dia}` : ''}`, spec: `長度不拘，夠長可鎖即可（約 ${Math.max(...Object.keys(jr).map(Number))} mm 以上）`, qty: nJ, unit: '支',
+        note: `相鄰單元交界 ${L.joints.length} 處${L.sides === 2 ? ' × 兩面' : ''} × 每處 ${L.linkZ.length} 支（距底 ${L.linkZ.map(Math.round).join('、')}），穿交界兩支直立蜂巢鋼大孔` });
       if (nJ) items.push({ key: 'jointNut', name: `${nutName}（單元續接）`, spec: o.tieOpt ? `${o.tieOpt.thread} Ø${o.tieOpt.dia}（與螺桿同牙型）` : '配螺桿', qty: nJ * 2, unit: '個', note: '每支續接螺桿兩端各 1' });
     }
 
