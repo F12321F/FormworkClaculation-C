@@ -176,6 +176,8 @@
     $('tieModeRow').hidden = isWall;
     $('braceLegend').textContent = isWall ? '牆模斜撐' : '柱角斜撐';
     $('planHead').textContent = isWall ? '平面圖（剖於螺桿高度）' : '平面圖（主墊條處）';
+    $('botLabel').textContent = isWall ? '最下一支螺桿距模板底 (mm)' : '最下一支水平蜂巢鋼距模板底 (mm)';
+    $('botFigTxt').textContent = isWall ? '最下一支螺桿' : '最下一支水平蜂巢鋼';
     $('s3Label').textContent = isWall ? '螺桿最大上下間距（沿直立蜂巢鋼，底部）' : '繫桿最大水平間距';
     $('unitSet').hidden = !isWall; $('s2Rows').hidden = isWall; $('s2capRow').hidden = isWall;
     $('braceFaceRow').hidden = isWall; $('bracePerRow').hidden = isWall; $('braceSideRow').hidden = !isWall; $('braceSpRow').hidden = !isWall; $('platSideRow').hidden = !isWall; $('platFaceRow').hidden = isWall; $('platRailRow').hidden = isWall;
@@ -342,6 +344,7 @@
       const aPriC = (pk, tw) => D.maxSpan(primary, (pk / 1000 * tw) / target, D.SUPPORT.cantilever, D.cantDefl(deflSteel));
       const tieLim = (pk, tw) => (tieCap > 0 ? (target * tieCap * 1000) / (pk / 1000 * tw) : Infinity);
       const priLim = (pk, tw) => Math.min(D.maxSpan(primary, (pk / 1000 * tw) / target, D.SUPPORT[$('support').value], deflSteel), tieLim(pk, tw));
+      base.limAt = (pk, tw) => ({ pri: D.maxSpan(primary, (pk / 1000 * tw) / target, D.SUPPORT[$('support').value], deflSteel), tie: tieLim(pk, tw) });
       // 螺桿間距：底部 ≤ s3，上段依實際側壓放大（≤ 1.5 s3）
       base.s3fnFor = (tw) => (z) => Math.min(pDist ? 1.5 * s3in : s3in, priLim(Math.max(pz(z), 0.5), tw));
       base.aPriFor = (tw) => {
@@ -410,9 +413,13 @@
       + (variable ? `上段依實際側壓放大間距（上限 ${s2cap} mm）。` : `間距上限 ${s2max} mm，實際依配置等分。`)
       + `端部容許懸臂：底部 ${aBot} mm、頂部 ${aTop} mm（懸臂檢核反算）。`;
     if (c.isWall && L.unitWarn && L.unitWarn.length) $('unitInfo').innerHTML += L.unitWarn.map((w) => `<br>⚠ ${w}`).join('');
+    $('s3Hint').hidden = !c.isWall;
     if (c.isWall) {
       $('priHint').innerHTML = `牆模（系統模單元）：直立蜂巢鋼間距依單元制式（見「牆模單元」），上頂樑跨距 ${Math.round(L.secSpan)}、單元端懸臂 ${Math.round(L.secCant)} mm 以檢核表確認。`
-        + `螺桿沿蜂巢鋼上下排列，底部間距 ≤ ${s3in}${pDist ? '，上段依實際側壓放大（≤ 1.5 s₃）' : ''}，最下支距底 ${num('botMin') || 0}～${num('botMax') || '—'} mm。`;
+        + `螺桿沿蜂巢鋼上下排列，底部間距 ≤ ${s3in}${pDist ? '，上段依實際側壓放大（≤ 1.5 s₃）' : ''}，最下支距底 ${num('botMin') || 0}～${num('botMax') || '—'} mm（實際 ${Math.round(L.tieZ[0])}）。`;
+      const lw = base.limAt(pz(0), L.tribMax), gov = Math.min(lw.pri, lw.tie);
+      $('s3Hint').innerHTML = `s₃ 是螺桿上下間距的<b>上限</b>，實際間距取「s₃、蜂巢鋼容許跨距、螺桿容許荷重」三者最小值。底部側壓下：蜂巢鋼容許 ${Math.floor(lw.pri)}、螺桿容許 ${Math.floor(lw.tie)} mm（每支蜂巢鋼負擔寬度 ${Math.round(L.tribMax)}）。`
+        + (gov < s3in ? `目前由<b>${lw.pri <= lw.tie ? '蜂巢鋼' : '螺桿'}</b>控制（${Math.floor(gov)} mm），s₃ 再加大不會改變配置；要減少螺桿須改用較強螺桿或縮小直立蜂巢鋼間距。` : '目前由 s₃ 控制，調小可加密螺桿。');
     }
 
     const res = D.designFormwork({

@@ -214,14 +214,14 @@
     { key: 'SHS50', label: '方管 □50×50', tube: 50 },
     { key: 'SHS100', label: '方管 □100×100', tube: 100 },
     { key: 'C75', label: '槽鋼 C75×40', channel: 'C75' },
-    { key: 'TopBeam', label: '實固 上頂樑 TopBeam 135×50', sucoot: 'TopBeam' },
+    { key: 'TopBeam', label: '上頂樑 TopBeam 135×50', sucoot: 'TopBeam' },
   ];
   const PRIMARY_OPTIONS = [
     { key: '2C75', label: '雙 C 槽鋼 2C75×40', channel: 'C75', count: 2 },
     { key: '2C100', label: '雙 C 槽鋼 2C100×50', channel: 'C100', count: 2 },
     { key: '2C125', label: '雙 C 槽鋼 2C125×65', channel: 'C125', count: 2 },
     { key: '2C150', label: '雙 C 槽鋼 2C150×75', channel: 'C150', count: 2 },
-    { key: 'BaseBeam', label: '實固 蜂巢鋼 BaseBeam 160×200', sucoot: 'BaseBeam' },
+    { key: 'BaseBeam', label: '蜂巢鋼 BaseBeam 160×200', sucoot: 'BaseBeam' },
   ];
 
   /**

@@ -104,15 +104,29 @@
           </div>
           <label class="inline check"><input type="checkbox" id="pDist" checked /> 依實際側壓分佈配置（上段壓力小，間距放大）</label>
           <label id="s2capRow">間距絕對上限 (mm)<input type="number" id="s2cap" value="2000" step="100" min="300" /></label>
-          <label><span>最底層距模板底 (mm)</span><span class="pair"><input type="number" id="botMin" value="300" step="10" min="100" /> ～ <input type="number" id="botMax" value="400" step="10" min="100" /></span></label>
-          <div class="hint">最底層距離自<b>模板底</b>起算；有「模板下搭預澆置段」時，距預澆置面 = 此值 − 下搭（例：下搭 0.15 m，填 350～350 → 距預澆置面 200）。牆模螺桿須避開上頂樑列及蜂巢鋼加勁板，會自動微調至最近可行位置。</div>
+          <label><span id="botLabel">最下一支螺桿距模板底 (mm)</span><span class="pair"><input type="number" id="botMin" value="300" step="10" min="100" /> ～ <input type="number" id="botMax" value="400" step="10" min="100" /></span></label>
+          <div class="bot-fig">
+            <svg viewBox="0 0 150 96" width="150" height="96" aria-hidden="true">
+              <rect x="40" y="6" width="16" height="76" fill="#f3dfb4" stroke="#b5874a"/>
+              <rect x="56" y="6" width="10" height="76" fill="#8a8f99"/>
+              <line x1="20" y1="82" x2="140" y2="82" stroke="#333" stroke-width="1.5"/>
+              <line x1="30" y1="52" x2="100" y2="52" stroke="#d2552b" stroke-width="3"/>
+              <circle cx="61" cy="52" r="4" fill="#d2552b"/>
+              <line x1="112" y1="52" x2="112" y2="82" stroke="#1f6fd1"/>
+              <path d="M108 57 L112 52 L116 57 M108 77 L112 82 L116 77" fill="none" stroke="#1f6fd1"/>
+              <text x="118" y="70" font-size="11" fill="#1f6fd1">此值</text>
+              <text x="20" y="94" font-size="10" fill="#555">模板底</text>
+              <text x="70" y="46" font-size="10" fill="#d2552b" id="botFigTxt">最下一支螺桿</text>
+            </svg>
+            <div class="hint" id="botHint">填一個範圍，程式會在範圍內自動找可行的位置；兩格填同一個數字就是固定該高度（例 300～300）。一律從<b>模板底邊</b>量起（有下搭預澆置段時也一樣）。</div>
+          </div>
           <div id="priHint" class="hint"></div>
         </fieldset>
 
         <fieldset id="unitSet" hidden>
           <legend>牆模單元（系統模）</legend>
           <label>單元寬（預設全用此單元）<select id="unitW">
-            <option value="2440" selected>2.44 m（上頂樑 TB2400，預設）</option>
+            <option value="2440" selected>2.44 m（TB2400）</option>
             <option value="1220">1.22 m（TB1200）</option>
             <option value="3050">3.05 m（TB3000）</option>
             <option value="3660">3.66 m（TB3600）</option>
@@ -124,8 +138,8 @@
           </select></label>
           <label>鋼管緊結層距上限 (mm)<input type="number" id="pipeMax" value="2400" step="50" min="1000" /></label>
           <label>底端槽鋼<select id="chanBottom">
-            <option value="0" selected>不鎖（僅頂端）</option>
-            <option value="1">鎖（頂端＋底端）</option>
+            <option value="0" selected>不鎖</option>
+            <option value="1">鎖</option>
           </select></label>
           <div class="unit-ov">
           <table class="dtable" id="unitOv"><thead><tr><th>單元</th><th>槽鋼</th><th>水平鋼管</th><th>斜拉鋼管</th></tr></thead><tbody>
@@ -160,9 +174,9 @@
             <option value="2">雙側</option>
           </select></label>
           <label id="braceSpRow" hidden>每排斜撐支數（每單元 2 排）<select id="braceRowN">
-            <option value="auto" selected>自動（1 支，檢核 NG 時 2 支）</option>
+            <option value="auto" selected>自動</option>
             <option value="1">1 支</option>
-            <option value="2">2 支（上、下各 1）</option>
+            <option value="2">2 支</option>
           </select></label>
           <label>斜撐上端高度 ≥ 模板高 (%)<input type="number" id="braceHt" value="67" step="5" min="30" max="95" /></label>
           <label>斜撐與地面夾角 (°)<input type="number" id="braceAng" value="60" step="5" min="40" max="70" /></label>
@@ -210,8 +224,9 @@
             <option value="inside">柱內（螺桿穿柱，加 PVC 套管）</option>
           </select></label>
           <label id="s3Row" hidden><span id="s3Label">繫桿最大水平間距</span> s<sub>3</sub> (mm)<input type="number" id="s3" value="1200" step="50" min="100" /></label>
-          <label>繫桿（實固螺桿）<select id="tieType"></select></label>
-          <label>盤帽<select id="nutType"><option value="WN-92P" selected>WN-92P（底板 118×118）</option><option value="WN-94">WN-94（底板 100）</option></select></label>
+          <div class="hint" id="s3Hint" hidden></div>
+          <label>繫桿（螺桿）<select id="tieType"></select></label>
+          <label>盤帽<select id="nutType"><option value="WN-92P" selected>WN-92P</option><option value="WN-94">WN-94</option></select></label>
           <label id="tieCapRow" hidden>自訂容許拉力 (kN)<input type="number" id="tieCap" step="1" min="0" placeholder="空白 = 不檢核" /></label>
           <div id="tieInfo" class="hint"></div>
           <label>合板／次墊條支承<select id="support">

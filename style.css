@@ -273,3 +273,7 @@ code { font-size: .9em; }
 .pv-hint { font-size: .8rem; color: #e5e7eb; padding: .2rem .7rem; }
 #pvFrame { flex: 1; width: 100%; border: 0; background: #9ca3af; }
 @media print { #pvModal { display: none !important; } }
+
+.bot-fig { display: flex; gap: 10px; align-items: center; margin: 4px 0 8px; }
+.bot-fig svg { flex: none; }
+.bot-fig .hint { margin: 0; }
