@@ -612,6 +612,7 @@
       nut: o.tieOpt && o.tieOpt.plate ? [`盤帽 ${o.tieOpt.plate.code}`, `${o.tieOpt.thread} Ø${o.tieOpt.dia}，${L.oneSide ? "螺桿外端 1 個" : "螺桿兩端各 1 個"}`] : ['盤帽／螺帽', L.oneSide ? "螺桿外端 1 個" : "螺桿兩端各 1 個"],
       base: ['斜撐底座 200×161×10t', '插銷 ×1，膨脹螺絲 by site'],
       seat: ['90° 蜂巢鋼斜撐座', '六角插銷 ×2'],
+      joint: L.joints && L.joints.length ? [`單元續接螺桿${o.tieOpt ? ` ${o.tieOpt.code}` : ''} L${L.joints[0].len}`, `每交界 ${L.linkZ.length} 處，穿兩排蜂巢鋼小孔，兩端${o.tieOpt && o.tieOpt.plate ? `盤帽 ${o.tieOpt.plate.code}` : '盤帽'}`] : null,
       tie: [o.tieOpt ? `螺桿${o.tieOpt.code} Ø${o.tieOpt.dia}` : '繫桿', L.wall ? `每支蜂巢鋼 ${L.levels} 支，長${L.oneSide ? '' : '約'} ${Math.ceil(L.tieLen / 50) * 50}${L.oneSide ? '，內端焊牆內鋼筋' : ''}` : `每層 ${L.tiesPerLevel} 支，長約 ${Math.ceil(L.tieLen / 50) * 50}`],
     };
     const dc = {
@@ -908,12 +909,19 @@
     items.push({ key: `tie-${$('tieType').value}`, name: o.tieOpt ? `螺桿${o.tieOpt.code} ${o.tieOpt.thread} Ø${o.tieOpt.dia}` : '繫桿（含螺帽、墊板）', spec: `長${L.oneSide ? '' : '約'} ${tieLenR} mm`, qty: L.quantities.ties, unit: '支', note: L.wall ? `直立蜂巢鋼 ${L.tiesPerLevel} 支 × 每支 ${L.levels} 支${L.oneSide ? '；外端盤帽、內端焊牆內鋼筋' : ''}` : `${L.levels} 層 × ${L.tiesPerLevel} 支` });
     if (o.tieOpt && !plate && o.tieOpt.nutAlt) items.push({ key: `nut-${o.tieOpt.key}`, name: '螺母＋墊板', spec: o.tieOpt.nutAlt, qty: L.quantities.ties * (L.oneSide ? 1 : 2), unit: '組', note: `${L.oneSide ? '每支螺桿外端 1' : '每支螺桿兩端各 1'}，墊板 by site` });
     else items.push({ key: `platenut-${plate ? plate.code : ''}-${o.tieOpt ? o.tieOpt.thread : ''}`, name: `${nutName}（墊板＋螺帽）`, spec: o.tieOpt ? `${o.tieOpt.thread} Ø${o.tieOpt.dia}（與螺桿${o.tieOpt.code}同牙型）${plate ? `，底板 ${plate.base}` : ''}` : '配繫桿', qty: L.quantities.ties * (L.oneSide ? 1 : 2), unit: '個', note: `${L.oneSide ? '每支螺桿外端 1' : '每支螺桿兩端各 1'}${plate ? `，安全荷重 ${plate.safe.toLocaleString()} kgf` : '，規格另洽'}${L.wall ? '，壓於蜂巢鋼 50 mm 縫外側' : ''}` });
+    // 單元續接螺桿＋盤帽（系統模相鄰單元交界）
+    if (L.quantities.jointRods) {
+      const jr = L.quantities.jointRods, nJ = Object.values(jr).reduce((a, b) => a + b, 0);
+      Object.entries(jr).forEach(([l, n]) => items.push({ key: `jointRod-${l}`, name: `單元續接螺桿${o.tieOpt ? ` ${o.tieOpt.code} ${o.tieOpt.thread} Ø${o.tieOpt.dia}` : ''}`, spec: `長 ${l} mm`, qty: n, unit: '支',
+        note: `相鄰單元交界 ${L.joints.length} 處${L.sides === 2 ? ' × 兩面' : ''} × 每處 ${L.linkZ.length} 支（距底 ${L.linkZ.map(Math.round).join('、')}），穿交界兩支直立蜂巢鋼小孔` }));
+      if (nJ) items.push({ key: 'jointNut', name: `${nutName}（單元續接）`, spec: o.tieOpt ? `${o.tieOpt.thread} Ø${o.tieOpt.dia}（與螺桿同牙型）` : '配螺桿', qty: nJ * 2, unit: '個', note: '每支續接螺桿兩端各 1' });
+    }
 
     $('bom').innerHTML = `<thead><tr><th>材料</th><th>規格</th><th>每座數量</th><th>總數量<br>（× ${nQty} 座）</th>
-      <th>備註</th></tr></thead><tbody>${
+      <th class="bom-note">備註</th></tr></thead><tbody>${
       items.map((it) => `<tr>
         <td>${it.name}</td><td>${it.spec}</td><td>${it.qty} ${it.unit}</td><td>${typeof it.qty === 'number' ? `<b>${it.qty * nQty}</b> ${it.unit}` : it.qty}</td>
-        <td>${it.note}</td></tr>`).join('')}</tbody>`;
+        <td class="bom-note">${it.note}</td></tr>`).join('')}</tbody>`;
 
     const f0 = L.faces[0];
     const notes = L.units ? [

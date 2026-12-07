@@ -238,6 +238,7 @@ code { font-size: .9em; }
   #layoutCard .table-wrap { overflow: visible; }
   #bom { font-size: 7pt; width: 100%; }
   #bom td, #bom th { padding: .3mm 1mm; line-height: 1.25; }
+  #bom .bom-note { display: none; } /* PDF 數量表不輸出備註（App 畫面保留） */
   #bom tr { break-inside: avoid; } #bom thead { display: table-header-group; } /* 跨頁時表頭重複 */
   #results, #chartCard { min-height: 0; }
   #layoutCard { break-before: avoid; break-inside: auto; }

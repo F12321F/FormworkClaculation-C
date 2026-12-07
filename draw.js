@@ -221,6 +221,12 @@
         s += R(x + 60 - 100, Y(-c.prePour) - 30, 200, 30, 'bracebase');
       });
     }
+    // 單元續接螺桿：穿交界兩支直立蜂巢鋼小孔，兩端盤帽
+    (L.joints || []).forEach((j) => (L.linkZ || []).forEach((z) => {
+      const xa = j.xa - c.wPri / 2 - 60, xb = j.xb + c.wPri / 2 + 60;
+      s += Ln(xa, Y(z), xb, Y(z), 'rod');
+      s += R(xa - 30, Y(z) - 45, 30, 90, 'nut') + R(xb, Y(z) - 45, 30, 90, 'nut');
+    }));
     // 施工平台：托架以插銷鎖直立蜂巢鋼小孔，平台板 by site
     if (c.plat && c.plat.wall) c.plat.z.forEach((z) => {
       s += Ln(-100, Y(z + 60), W + 100, Y(z + 60), 'platboard');
@@ -265,6 +271,10 @@
           items.push({ x: (u0.bbX[sg.i0] + u0.bbX[sg.i1]) / 2, y: Y((za + zb2) / 2), lines: [`斜拉鋼管 L${sg.diags[0].len}`, '相鄰兩層間各 1 支，萬向活扣'], size: fs * 0.85 });
         }
       }
+    }
+    if (c.names.joint && L.joints.length && L.linkZ.length) {
+      const j = L.joints[0];
+      items.push({ x: (j.xa + j.xb) / 2, y: Y(L.linkZ[0]), lines: c.names.joint, size: fs * 0.85 });
     }
     if (c.brace && c.brace.wall) {
       const bx = c.brace.x[0];
@@ -391,6 +401,7 @@
         s += R(bL - 100, Y(-c.prePour) - 30, 200, 30, 'bracebase');
         s += dimH(bL, aL, Y(-c.prePour) + fs * 1.2, `水平距 ${Math.round(c.brace.d)}`, fs * 0.75);
         braceL = bL - 150;
+        seatPt = [aL + (bL - aL) * 0.12, Y(zA) + (yB - Y(zA)) * 0.12]; basePt = [bL, Y(-c.prePour) - 15]; // 標註同斷面圖：取左側斜撐
       }
     }
 
@@ -427,20 +438,20 @@
     const zMid = L.priZ[Math.floor(L.priZ.length / 2)];
     const secZ = (L.priZ[0] + L.priZ[1]) / 2;
     const zt = L.priZ[L.priZ.length - 1];
-    const tR = tiesX[tiesX.length - 1]; // 右欄標註目標
+    const tL = tiesX[0]; // 標註全部在左側（同斷面圖）
     const items = [
-      { x: tR, y: Y(zt), lines: c.names.tie, size: fs * 0.9, side: 'R' },
+      { x: tL, y: Y(zt), lines: c.names.tie, size: fs * 0.9 },
       { x: bx0 + fs, y: Y(zMid), lines: c.names.pri },
       { x: f.secX[0], y: Y(secZ + fs * 3), lines: c.names.sec },
       { x: f.grid.cols[0] / 2, y: Y(f.grid.rows[0] / 3), lines: c.names.ply },
       { x: Math.min(300, W / 4), y: Y(-c.prePour / 2), lines: ['預澆置混凝土'], size: fs * 0.85 },
     ];
-    if (L.priZ.length > 1) items.push({ x: tR, y: Y(L.priZ[0]), lines: c.names.nut, size: fs * 0.85, side: 'R' });
+    if (L.priZ.length > 1) items.push({ x: tL, y: Y(L.priZ[0]), lines: c.names.nut, size: fs * 0.85 });
     if (seatPt) {
-      items.push({ x: seatPt[0], y: seatPt[1], lines: [c.brace.label, `L≈${(c.brace.len / 1000).toFixed(2)} m，${c.names.seat[0]}＋${c.names.seat[1]}`], size: fs * 0.85 });
+      items.push({ x: seatPt[0], y: seatPt[1], lines: [c.brace.label, `L≈${(c.brace.len / 1000).toFixed(2)} m，夾角 ${c.brace.ang}°`, '90° 斜撐座＋六角插銷 ×2'], size: fs * 0.85 });
       items.push({ x: basePt[0], y: basePt[1], lines: c.names.base, size: fs * 0.85 });
     }
-    if (c.plat && !c.plat.wall && c.plat.z.length) items.push({ side: 'R', x: bx0 + priLen * 0.75, y: Y(c.plat.z[0] + c.wPri / 2 + 50), lines: [`雙 C 平台 ${c.plat.z.length} 層 × ${c.plat.perLv} 支`, '接水平蜂巢鋼，90° 斜撐座＋插銷 ×2；立桿 1.5 m＋扶手'], size: fs * 0.85 });
+    if (c.plat && !c.plat.wall && c.plat.z.length) items.push({ x: bx0 + priLen * 0.25, y: Y(c.plat.z[0] + c.wPri / 2 + 50), lines: [`雙 C 平台 ${c.plat.z.length} 層 × ${c.plat.perLv} 支`, '接水平蜂巢鋼，90° 斜撐座＋插銷 ×2；立桿 1.5 m＋扶手'], size: fs * 0.85 });
     if (L.sec.laps && L.sec.laps.length) {
       const lp = L.sec.laps[0];
       items.push({ x: f.secX[0] + 25, y: Y(lp.z0 + lp.len * 0.5), lines: [`上頂樑並排搭接 ${Math.round(lp.len)}`, '（2 排蜂巢鋼壓住搭接段）'], size: fs * 0.85 });
@@ -449,22 +460,13 @@
       const [tx, t0, t1] = timber[0];
       items.push({ x: tx, y: Y((t0 + t1) / 2), lines: ['角木補強（by site）', '夾板接縫處'], size: fs * 0.85 });
     }
-    const rxC = right + fs * 2.5; // 右欄標註緊靠構件，尺寸線移到標註外側
-    const strR = Math.max(bx0 + priLen, W);
-    const clearC = (y) => Math.max(
-      y >= Y(Math.max(H, secTop)) - 50 && y <= Y(0) ? strR : -Infinity,
-      ...(c.plat && !c.plat.wall ? c.plat.z.map((z) => (Math.abs(y - Y(z + c.wPri / 2 + 60)) < 120 ? bx0 + priLen + 100 : -Infinity)) : []),
-      ...(seatPt ? [lineXAt(seatPt[0], seatPt[1], basePt[0], Y(-c.prePour + 100), y) + 60, y > basePt[1] - 80 ? basePt[0] + 110 : -Infinity] : []));
-    s += labelColumn(items, lx, fs, { rx: rxC, clearAt: clearC });
-    // 主墊條間距、搭接、總高（標註外側）
-    const xd0 = Math.max(right + fs * 2.2, lastSpanR ? rxC + lastSpanR + fs * 1.2 : 0);
-    (L.sec.laps || []).forEach((lp) => { s += dimV(xd0, Y(lp.z0), Y(lp.z1), `搭接 ${Math.round(lp.len)}`, fs * 0.75); });
-    const xd1 = xd0 + ((L.sec.laps || []).length ? fs * 2 : 0);
+    s += labelColumn(items, lx, fs);
+    // 尺寸同斷面圖：右側主墊條（螺桿）高度鏈、模板高、全高
+    const xd1 = right + fs * 2;
     const zs = [0, ...L.priZ, H];
-    for (let i = 1; i < zs.length; i++) s += dimV(xd1, Y(zs[i - 1]), Y(zs[i]), Math.round(zs[i] - zs[i - 1]), fs * 0.85);
+    for (let i = 1; i < zs.length; i++) s += dimV(xd1, Y(zs[i - 1]), Y(zs[i]), Math.round(zs[i] - zs[i - 1]), fs * 0.8);
     const xd2 = xd1 + fs * 2.4;
-    s += dimV(xd2, Y(0), Y(H), `淨高 ${H}`, fs);
-    s += dimV(xd2, Y(-c.prePour), Y(0), c.prePour, fs * 0.8);
+    s += dimV(xd2, Y(0), Y(H), `模板高 ${Math.round(H)}`, fs);
     const xd3 = xd2 + fs * 2.4;
     s += dimV(xd3, Y(-c.prePour), Y(H), `全高 ${Math.round(c.Htotal)}`, fs);
 

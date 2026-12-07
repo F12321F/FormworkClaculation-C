@@ -632,6 +632,21 @@
       const c2 = cand.filter((v) => v !== z && !pipeZ.includes(v)).sort((a, b) => Math.abs(a - z) - Math.abs(b - z) || b - a);
       return c2.length ? c2[0] : z + 150;
     });
+    // 單元續接螺桿：相鄰兩單元交界之兩支直立蜂巢鋼，以螺桿穿兩排蜂巢鋼小孔、兩端鎖盤帽（約每 2 m 一處，至少 2 處）
+    const jn = Math.max(2, Math.round(H / 2000));
+    const jCand = pinZ.filter((z) => z >= 300 && z <= H - 300 && tieZ.every((t) => Math.abs(t - z) >= 150)
+      && pipeZ.concat(pipeAlt).every((q) => Math.abs(q - z) >= 150));
+    const linkZ = [];
+    for (let k = 1; k <= jn; k++) {
+      const tgt = (H * k) / (jn + 1);
+      const c = jCand.filter((z) => !linkZ.includes(z)).sort((a, b) => Math.abs(a - tgt) - Math.abs(b - tgt))[0];
+      if (c != null) linkZ.push(c);
+    }
+    linkZ.sort((a, b) => a - b);
+    const joints = units.slice(1).map((u, i) => {
+      const xa = units[i].bbX[units[i].bbX.length - 1], xb = u.bbX[0];
+      return { xa, xb, len: Math.ceil((xb - xa + (p.wPri || 160) + 200) / 100) * 100 };
+    });
     const pipeGaps = pipeZ.slice(1).map((z, i) => z - pipeZ[i]).concat(pipeZ.length ? [H - pipeZ[pipeZ.length - 1]] : []);
     const diagPairs = Math.max(0, pipeZ.length - 1); // 相鄰兩層鋼管間各 1 支斜拉
     // 斜拉鋼管長度：預設 diagDef，須夠長（水平投影 ≥ 蜂巢鋼間距/2）且不超過模板寬（水平投影 ≤ 單元寬）；不符則依 0.5 m 加長／縮短
@@ -687,8 +702,9 @@
       tieX: priX, tieY: null, tieWidth: tribMax, tiesPerLevel: priX.length, tieLen,
       priZ: [], levels: tieZ.length, secLines: secZ.length * NS,
       pri, priNeed, splicesPerBeam: pri.pieces.length - 1, beamsPerLevel: NS, splices: (pri.pieces.length - 1) * priX.length * NS,
-      pipeZ, pipeAlt, pipeGaps, diagPairs, chanTop: 50 + pri.total, chanBottom: !!p.chanBottom, unitWarn: [...new Set(warn)],
+      linkZ, joints, pipeZ, pipeAlt, pipeGaps, diagPairs, chanTop: 50 + pri.total, chanBottom: !!p.chanBottom, unitWarn: [...new Set(warn)],
       quantities: { plywood: ply, secondary: secCount, primary: priCount, ties: priX.length * tieZ.length,
+        jointRods: joints.reduce((a, j) => { a[j.len] = (a[j.len] || 0) + linkZ.length * NS; return a; }, {}),
         channel: chanCount, chanBolts, clamps, pins: clamps * (p.clampPins ?? 1), pipe: pipeCount, diag: diagCount, diagTotal: diags, swivel: diags * 2 },
     };
   }
