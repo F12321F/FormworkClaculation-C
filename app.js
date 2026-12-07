@@ -117,10 +117,12 @@
     $('pvPct').textContent = `${Math.round(pvZoom * 100)}%`;
   };
   const pvFit = () => { const d = pvDoc(); if (!d || !d.body) return; d.body.style.zoom = 1; const w = d.body.offsetWidth + 24; pvSet(Math.min(1.5, $('pvFrame').clientWidth / w)); };
+  let printVb = null;
   function openPreview() {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // 觸發 change，先完成延遲中的重算
     window.dispatchEvent(new Event('beforeprint'));
     const clone = document.documentElement.cloneNode(true);
+    [zElev, zSect].forEach((z) => z.reset()); // 畫面上恢復原視框
     clone.querySelectorAll('script, #pvModal').forEach((e) => e.remove());
     const head = clone.querySelector('head');
     const base = document.createElement('base'); base.href = location.href; head.prepend(base);
@@ -130,7 +132,9 @@
       body { width: 190mm; margin: 4mm auto 12mm; padding: 10mm; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.35); box-sizing: content-box; position: relative; }
       .wm-page { position: absolute; }
       #elevBox { position: relative; margin-top: 9mm; }
-      #elevBox::before { content: '— 第 2 頁 —'; position: absolute; top: -7mm; left: 0; right: 0; border-top: 2px dashed #888; text-align: center; font-size: 9pt; color: #666; padding-top: 1mm; }`;
+      #elevBox::before { content: '— 第 2 頁 —'; position: absolute; top: -7mm; left: 0; right: 0; border-top: 2px dashed #888; text-align: center; font-size: 9pt; color: #666; padding-top: 1mm; }
+      #bomHead { position: relative; margin-top: 12mm; }
+      #bomHead::before { content: '— 第 3 頁 —'; position: absolute; top: -8mm; left: 0; right: 0; border-top: 2px dashed #888; text-align: center; font-size: 9pt; color: #666; padding-top: 1mm; font-weight: normal; }`;
     head.appendChild(st);
     const f = $('pvFrame');
     f.onload = () => {
@@ -159,7 +163,9 @@
       .map(([k, id]) => ($(id).value.trim() ? (k ? `${k}：${$(id).value.trim()}` : $(id).value.trim()) : '')).filter(Boolean);
     $('printInfo').textContent = info.join('　');
     [zChart, zElev, zPlan, zSect].forEach((z) => z.reset());
+    if (printVb) Object.entries(printVb).forEach(([id, v]) => $(id).setAttribute('viewBox', v));
   });
+  window.addEventListener('afterprint', () => [zElev, zSect].forEach((z) => z.reset()));
 
   // ------------------------------------------------------------ 主流程
   function clearAll(msg) {
@@ -797,6 +803,13 @@
     $('plan').innerHTML = WM.wrap(pv.svg, pv.vb, wmText()); zPlan.setBase(...pv.vb);
     const sv = DR.section(L, { ...dc, title: c.isWall ? '牆模斷面圖（切於直立蜂巢鋼）' : '柱模斷面圖（切於 X 向面中央）' });
     $('sect').innerHTML = WM.wrap(sv.svg, sv.vb, wmText()); zSect.setBase(...sv.vb);
+    // PDF 第 2 頁：立面、斷面上下同框同比例（同一 y 範圍，地面線對齊）
+    {
+      const A = 190 / 128, y0 = Math.min(ev.vb[1], sv.vb[1]), y1 = Math.max(ev.vb[1] + ev.vb[3], sv.vb[1] + sv.vb[3]);
+      const Hc = Math.max(y1 - y0, ev.vb[2] / A, sv.vb[2] / A), Wc = Hc * A, yc = (y0 + y1) / 2;
+      const fit = (vb) => [vb[0] + vb[2] / 2 - Wc / 2, yc - Hc / 2, Wc, Hc].map((v) => Math.round(v)).join(' ');
+      printVb = { elev: fit(ev.vb), sect: fit(sv.vb) };
+    }
 
     // 材料數量表
     const nQty = Math.max(1, Math.round(num('projQty') || 1));

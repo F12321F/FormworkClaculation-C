@@ -227,14 +227,14 @@ code { font-size: .9em; }
   #inputs, .wide { grid-column: 1 / -1; }
   .card { border: 1px solid #bbb; border-radius: 3px; padding: 2.5mm 3mm; break-inside: avoid; }
   #layoutCard, #design, #formula { break-inside: auto; }
-  /* 行動版 PDF：第 1 頁側壓力、側壓力圖、平面圖；第 2 頁立面圖＋斷面圖、材料數量表 */
+  /* 行動版 PDF：第 1 頁側壓力、側壓力圖、平面圖；第 2 頁立面圖＋斷面圖；第 3 頁材料數量表 */
   #inputs, #inputSummary, #design, #formula, #summary, #detail, #notes, #layoutCard h3:not(.keep), #layoutNotes, #layoutCard > .hint { display: none !important; }
   #planBox { order: -1; grid-column: 1 / -1; }
   #planBox .zoombox.tall { height: 150mm; }
   #elevBox { break-before: page; }
-  #elevBox .zoombox.tall, #sectBox .zoombox.tall { height: 128mm; }
-  .is-wall #elevBox .zoombox.tall, .is-wall #sectBox .zoombox.tall { height: 92mm; } /* 牆立面寬扁；數量表放不下時接續第 3 頁，不縮圖 */
-  #bomHead { display: block !important; margin-top: 3mm; }
+  #elevBox, #sectBox { grid-column: 1 / -1; }
+  #elevBox .zoombox.tall, #sectBox .zoombox.tall { height: 128mm; } /* 第 2 頁上立面、下斷面，同框同比例 */
+  #bomHead { display: block !important; margin-top: 0; break-before: page; } /* 數量表固定由第 3 頁開始 */
   #layoutCard .table-wrap { overflow: visible; }
   #bom { font-size: 7pt; width: 100%; }
   #bom td, #bom th { padding: .3mm 1mm; line-height: 1.25; }
