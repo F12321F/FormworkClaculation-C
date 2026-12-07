@@ -48,7 +48,9 @@
    * 左側標註欄：依目標點高度排序，確保相鄰標註間距 ≥ gap，再畫引出線
    * items: [{ x, y, lines, size }]
    */
+  let lastSpan = 0; // 最近一次標註欄寬度
   function labelColumn(items, lx, fs) {
+    lastSpan = labelSpan(items, fs);
     const list = items.map((it) => ({ ...it, ty: it.ty ?? it.y })).sort((a, b) => a.ty - b.ty);
     for (let i = 1; i < list.length; i++) {
       const prev = list[i - 1];
@@ -56,6 +58,12 @@
       if (list[i].ty - prev.ty < gap) list[i].ty = prev.ty + gap;
     }
     return list.map((it) => leader(it.x, it.y, lx, it.ty, it.lines, it.size || fs, 'end')).join('');
+  }
+
+  /** 標註欄所需寬度（全形字約 1 em、半形約 0.58 em），供 viewBox 左界避免文字被裁切 */
+  function labelSpan(items, fs) {
+    const tw = (t) => [...String(t)].reduce((a, ch) => a + (/[\u2e80-\uffef]/.test(ch) ? 1 : 0.58), 0);
+    return items.reduce((m, it) => Math.max(m, ...it.lines.map((l) => tw(l) * (it.size || fs))), 0) + fs * 0.8;
   }
 
   const hatchDefs = `<defs>
@@ -256,7 +264,7 @@
     }
     s += labelColumn(items, lx, fs);
     s += T(W / 2, Y(-c.prePour) + fs * 6.5, c.title, { size: fs * 1.3, cls: 'title' });
-    const minX = lx - fs * 24, maxX = xd3 + fs * 1.5;
+    const minX = Math.min(lx - fs * 24, lx - lastSpan), maxX = xd3 + fs * 1.5;
     const minY = yt - fs * 4.5, maxY = Y(-c.prePour) + fs * 8;
     return { svg: s, vb: [minX, minY, maxX - minX, maxY - minY] };
   }
@@ -431,7 +439,7 @@
 
     s += T((left + right) / 2, Y(-c.prePour) + fs * 7.5, c.title, { size: fs * 1.3, cls: 'title' });
 
-    const minX = lx - fs * 24;
+    const minX = Math.min(lx - fs * 24, lx - lastSpan);
     const maxX = xd3 + fs * 1.5;
     const minY = yt - fs * 4;
     const maxY = Y(-c.prePour) + fs * 9;
@@ -545,7 +553,7 @@
       const yTitle = Math.max(yb + fs * 2.8, oy + dp + bE) + fs * 3.5;
       s += T(0, yTitle, c.title, { size: fs * 1.3, cls: 'title' });
 
-      const minX = lx - fs * 22, maxX = Math.max(rgt + bE + fs * 3, ox + dp + 60 + fs * 9);
+      const minX = Math.min(lx - fs * 22, lx - lastSpan), maxX = Math.max(rgt + bE + fs * 3, ox + dp + 60 + fs * 9);
       const minY = top - fs * 7.5, maxY = yTitle + fs * 2;
       return { svg: s, vb: [minX, minY, maxX - minX, maxY - minY] };
     }
@@ -605,7 +613,7 @@
         { x: bpt[2], y: bpt[3], lines: c.names.base, size: fs * 0.85 }] : []),
     ].map((it, i) => ({ ...it, ty: top + i * fs * 3 })), lx, fs);
     s += T(0, -top + fs * 4 + bExt, c.title + `（剖於螺桿高度，顯示 ${show} mm 段）`, { size: fs * 1.2, cls: 'title' });
-    const minX = lx - fs * 25, maxX = x0 + show + fs * 5.5;
+    const minX = Math.min(lx - fs * 25, lx - lastSpan), maxX = x0 + show + fs * 5.5;
     return { svg: s, vb: [minX, top - tExt - fs * 4, maxX - minX, -2 * top + fs * 10 + bExt + tExt] };
   }
 
@@ -745,7 +753,7 @@
     }
     s += labelColumn(items, lx, fs);
     s += T((lx + xd3) / 2, Y(-c.prePour) + fs * 5, c.title, { size: fs * 1.3, cls: 'title' });
-    const minX = lx - fs * 25, maxX = xd3 + fs * 1.5;
+    const minX = Math.min(lx - fs * 25, lx - lastSpan), maxX = xd3 + fs * 1.5;
     const minY = yt - fs * 4, maxY = Y(-c.prePour) + fs * 7;
     return { svg: s, vb: [minX, minY, maxX - minX, maxY - minY] };
   }
