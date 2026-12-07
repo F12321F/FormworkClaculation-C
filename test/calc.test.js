@@ -372,5 +372,15 @@ console.log('Layout tests passed');
   assert.strictEqual(UB.quantities.diagTotal, 3 * (UB.pipeZ.length - 1) * 2);
   const UM = LY2.computeLayout({ ...base, B: 7320, mainUnit: 2440, unitOverride: { 2440: { chan: 0, pipe: 0, diag: 3500 } } });
   assert.ok(UM.quantities.diag[3500] > 0);
+  // 單面牆模（螺桿焊牆內鋼筋）：模板構件數量減半，螺桿數不變，螺桿長度依輸入
+  const D2 = LY2.computeLayout({ ...base, B: 4880, mainUnit: 2440 });
+  const O1 = LY2.computeLayout({ ...base, B: 4880, mainUnit: 2440, oneSide: true, tieLenIn: 1800 });
+  assert.strictEqual(O1.oneSide, true);
+  assert.strictEqual(O1.tieLen, 1800);
+  assert.strictEqual(O1.quantities.ties, D2.quantities.ties);
+  assert.strictEqual(O1.quantities.clamps * 2, D2.quantities.clamps);
+  assert.strictEqual(O1.quantities.chanBolts * 2, D2.quantities.chanBolts);
+  Object.entries(D2.quantities.primary).forEach(([l, n]) => assert.strictEqual(O1.quantities.primary[l] * 2, n));
+  Object.entries(D2.quantities.secondary).forEach(([l, n]) => assert.strictEqual(O1.quantities.secondary[l] * 2, n));
   console.log('Wall unit tests passed');
 }

@@ -230,12 +230,12 @@ code { font-size: .9em; }
   #planBox { order: -1; grid-column: 1 / -1; }
   #planBox .zoombox.tall { height: 150mm; }
   #elevBox { break-before: page; }
-  #elevBox .zoombox.tall, #sectBox .zoombox.tall { height: 128mm; }
-  .is-wall #elevBox .zoombox.tall, .is-wall #sectBox .zoombox.tall { height: 92mm; } /* 牆立面寬扁、數量表較長 */
+  #elevBox .zoombox.tall, #sectBox .zoombox.tall { height: var(--drawH, 128mm); }
+  .is-wall #elevBox .zoombox.tall, .is-wall #sectBox .zoombox.tall { height: var(--drawH, 84mm); } /* 牆立面寬扁、數量表較長 */
   #bomHead { display: block !important; margin-top: 3mm; }
   #layoutCard .table-wrap { overflow: visible; }
   #bom { font-size: 7pt; width: 100%; }
-  #bom td, #bom th { padding: .5mm 1mm; }
+  #bom td, #bom th { padding: .3mm 1mm; line-height: 1.25; }
   #results, #chartCard { min-height: 0; }
   #layoutCard { break-before: avoid; break-inside: auto; }
   #layoutCard h2 { margin: 0 0 1mm; }
@@ -277,3 +277,5 @@ code { font-size: .9em; }
 .bot-fig { display: flex; gap: 10px; align-items: center; margin: 4px 0 8px; }
 .bot-fig svg { flex: none; }
 .bot-fig .hint { margin: 0; }
+.concrete.exist { fill: #c9c4bb; }
+.weld { fill: #fff; stroke: #c0392b; stroke-width: 6; }

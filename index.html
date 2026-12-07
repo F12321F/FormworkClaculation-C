@@ -125,6 +125,12 @@
 
         <fieldset id="unitSet" hidden>
           <legend>牆模單元（系統模）</legend>
+          <label>牆模型式<select id="wallType">
+            <option value="2" selected>雙面對拉</option>
+            <option value="1">單面焊鋼筋</option>
+          </select></label>
+          <label id="tieLenRow" hidden>螺桿長度 (mm)<input type="number" id="tieLenIn" value="2000" step="100" min="500" /></label>
+          <div class="hint" id="wallTypeHint" hidden>單面：只有一側模板（背側為既有結構或土壁），螺桿外端鎖盤帽、內端焊於牆內鋼筋（焊接 by site）；斜撐、施工平台只設於模板側。</div>
           <label>單元寬（預設全用此單元）<select id="unitW">
             <option value="2440" selected>2.44 m（TB2400）</option>
             <option value="1220">1.22 m（TB1200）</option>

@@ -498,6 +498,7 @@
 
   /** 牆模（系統模單元）：單元內上頂樑橫放、直立蜂巢鋼依制式間距、頂端槽鋼、蜂巢鋼緊結＋鋼管＋斜拉鋼管 */
   function computeWallUnitLayout(p) {
+    const NS = p.oneSide ? 1 : 2; // 單面牆模（螺桿焊結構鋼筋）只有一側模板
     const pw = p.orient === 'horizontal' ? p.sheet.l : p.sheet.w;
     const ph = p.orient === 'horizontal' ? p.sheet.w : p.sheet.l;
     const B = p.B, H = p.H, type = p.unitType === 'scc' ? 'scc' : 'rc';
@@ -518,7 +519,7 @@
       const g = plywoodGrid(w, H, pw, ph);
       rows = g.rows; jointZ = g.jointZ;
       cols.push(...g.cols);
-      for (let k = 0; k < 2; k++) g.cols.forEach((cw) => g.rows.forEach((rh) => plyPieces.push([cw, rh])));
+      for (let k = 0; k < NS; k++) g.cols.forEach((cw) => g.rows.forEach((rh) => plyPieces.push([cw, rh])));
       const span = (cfg.n - 1) * cfg.s, e = (w - span) / 2;
       const bbX = Array.from({ length: cfg.n }, (_, i) => x + e + i * cfg.s);
       // 水平鋼管：統一制式 L2.0 m 串接（同槽鋼分段：可連接範圍 = L − 2 × 100 活扣邊距），末段跨 ≤ 0.85 m 用 L1.0 m；
@@ -657,9 +658,9 @@
     let chanBolts = 0, clamps = 0, diags = 0;
     const diagCount = {};
     units.forEach((u) => {
-      secCount[u.tb] = (secCount[u.tb] || 0) + secZ.length * 2;
+      secCount[u.tb] = (secCount[u.tb] || 0) + secZ.length * NS;
       u.chans.forEach((c) => {
-        chanCount[c.len] = (chanCount[c.len] || 0) + 2 * chanSets;
+        chanCount[c.len] = (chanCount[c.len] || 0) + NS * chanSets;
         // 每處 2 顆；與相鄰槽鋼共用之蜂巢鋼（上下列錯開）或槽鋼內移時改鎖 1 顆
         let nb = 0;
         for (let i = c.i0; i <= c.i1; i++) {
@@ -667,25 +668,25 @@
           nb += c.shifted || shared ? 1 : (p.chanBoltsPer ?? 2);
         }
         c.bolts = nb;
-        chanBolts += nb * 2 * chanSets;
+        chanBolts += nb * NS * chanSets;
       });
       u.segs.forEach((sg) => {
-        u.pipes.forEach((c) => { pipeCount[c.len] = (pipeCount[c.len] || 0) + pipeZ.length * 2; });
-        u.pipes.forEach((c) => { clamps += (c.i1 - c.i0 + 1) * pipeZ.length * 2; }); // 共用蜂巢鋼處兩支各 1 個緊結
-        sg.diags.forEach((d) => { diagCount[d.len] = (diagCount[d.len] || 0) + 2; diags += 2; });
+        u.pipes.forEach((c) => { pipeCount[c.len] = (pipeCount[c.len] || 0) + pipeZ.length * NS; });
+        u.pipes.forEach((c) => { clamps += (c.i1 - c.i0 + 1) * pipeZ.length * NS; }); // 共用蜂巢鋼處兩支各 1 個緊結
+        sg.diags.forEach((d) => { diagCount[d.len] = (diagCount[d.len] || 0) + NS; diags += NS; });
       });
     });
-    pri.pieces.forEach((l) => { priCount[l] = (priCount[l] || 0) + priX.length * 2; });
-    const tieLen = p.D + 2 * (p.tPly + p.dSec + p.dPri) + 2 * 150;
+    pri.pieces.forEach((l) => { priCount[l] = (priCount[l] || 0) + priX.length * NS; });
+    const tieLen = p.oneSide ? (p.tieLenIn || 2000) : p.D + 2 * (p.tPly + p.dSec + p.dPri) + 2 * 150;
     const sec = { pieces: units.map((u) => u.tb), starts: units.map((u) => u.tbX), total: Bf, laps: [] };
     return {
-      wall: true, units, unitList: arr.list, unitGap: arr.gap, unitType: type, faces: [face], pw, ph, H, B, Bf, edge: 0, tieMode: 'wall',
+      wall: true, oneSide: !!p.oneSide, sides: NS, units, unitList: arr.list, unitGap: arr.gap, unitType: type, faces: [face], pw, ph, H, B, Bf, edge: 0, tieMode: 'wall',
       secZ, s1act, sec, secJointX: [], priX, s2act: secSpan, secSpan, secCant, trib, tribMax,
       bottomGap: secCant, topGap: secCant,
       tieZ, tieTrib, s3act, priObst: obst, tieClear: rr, pinZ, tieSpan: s3act, tieGapBot: tieZ[0], tieGapTop: H - tieZ[tieZ.length - 1],
       tieX: priX, tieY: null, tieWidth: tribMax, tiesPerLevel: priX.length, tieLen,
-      priZ: [], levels: tieZ.length, secLines: secZ.length * 2,
-      pri, priNeed, splicesPerBeam: pri.pieces.length - 1, beamsPerLevel: 2, splices: (pri.pieces.length - 1) * priX.length * 2,
+      priZ: [], levels: tieZ.length, secLines: secZ.length * NS,
+      pri, priNeed, splicesPerBeam: pri.pieces.length - 1, beamsPerLevel: NS, splices: (pri.pieces.length - 1) * priX.length * NS,
       pipeZ, pipeAlt, pipeGaps, diagPairs, chanTop: 50 + pri.total, chanBottom: !!p.chanBottom, unitWarn: [...new Set(warn)],
       quantities: { plywood: ply, secondary: secCount, primary: priCount, ties: priX.length * tieZ.length,
         channel: chanCount, chanBolts, clamps, pins: clamps * (p.clampPins ?? 1), pipe: pipeCount, diag: diagCount, diagTotal: diags, swivel: diags * 2 },

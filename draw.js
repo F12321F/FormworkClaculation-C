@@ -566,7 +566,12 @@
     const x0 = -show / 2;
     s += R(x0, -tw / 2, show, tw, 'concrete') + R(x0, -tw / 2, show, tw, 'hatch');
     const px = L.priX.filter((x) => x <= show);
-    [-1, 1].forEach((g) => {
+    const one = !!L.oneSide, sgP = one ? 1 : -1; // 單面：只畫模板側（+y），另一側為既有結構
+    const yy = tw / 2 + t + ds + dp + 120;
+    const yIn = one ? yy - (L.tieLen || 2000) : -yy; // 螺桿內端
+    const exD = one ? 400 : 0; // 牆背側：既有結構／土壁（不設模板）
+    if (one) s += R(x0, -tw / 2 - exD, show, exD, 'concrete exist') + R(x0, -tw / 2 - exD, show, exD, 'hatch');
+    (one ? [1] : [-1, 1]).forEach((g) => {
       const y = g < 0 ? -tw / 2 - t : tw / 2;
       s += R(x0, y, show, t, 'ply');
       const ys = g < 0 ? y - ds : y + t;
@@ -579,10 +584,10 @@
         s += R(x0 + x - 60, g < 0 ? yp - 14 : yp + dp, 120, 14, 'braceseat');
       });
     });
-    const yy = tw / 2 + t + ds + dp + 120;
-    px.forEach((x) => { s += R(x0 + x - 20, -tw / 2, 40, tw, 'sleeve'); }); // PVC 套管（穿牆段）
-    px.forEach((x) => { s += Ln(x0 + x, -yy, x0 + x, yy, 'rod'); });
-    if (px.length) s += T(x0 + px[0] + 90, -yy + fs * 0.2, '螺桿穿 50 縫', { size: fs * 0.7, cls: 'bracet', anchor: 'start' });
+    if (!one) px.forEach((x) => { s += R(x0 + x - 20, -tw / 2, 40, tw, 'sleeve'); }); // PVC 套管（穿牆段）
+    px.forEach((x) => { s += Ln(x0 + x, yIn, x0 + x, yy, 'rod'); });
+    if (one) px.forEach((x) => { s += `<circle cx="${r1(x0 + x)}" cy="${r1(yIn)}" r="16" class="weld"/>`; });
+    if (px.length && !one) s += T(x0 + px[0] + 90, -yy + fs * 0.2, '螺桿穿 50 縫', { size: fs * 0.7, cls: 'bracet', anchor: 'start' });
     let bExt = 0, tExt = 0, bpt = null;
     if (c.brace) {
       const yA = tw / 2 + t + ds + dp, ext = Math.min(c.brace.d, 2500);
@@ -598,17 +603,18 @@
     }
     if (L.units) L.units.filter((u) => u.x0 > 0 && u.x0 < show).forEach((u) => { s += Ln(x0 + u.x0, -yy, x0 + u.x0, yy, 'unitline'); });
     if (show < (L.Bf || Lw)) s += T(x0 + show + fs, 0, '≈', { size: fs * 2 });
-    const top = -yy;
+    const top = one ? Math.min(-yy, -tw / 2 - exD) : -yy;
     const tx = [0, ...px];
     for (let i = 1; i < tx.length; i++) s += dimH(x0 + tx[i - 1], x0 + tx[i], top - tExt - fs * 1.5, Math.round(tx[i] - tx[i - 1]), fs * 0.8);
     s += dimV(x0 + show + fs * 4.2, -tw / 2, tw / 2, `牆厚 ${tw}`, fs * 0.8, { ext: x0 + show });
     const lx = x0 - fs * 1.5;
     s += labelColumn([
-      { x: x0 + px[0] - c.wPri / 2 + 15, y: -tw / 2 - t - ds - dp / 2, lines: c.names.pri },
-      { x: x0 + Math.min(px[0] / 2, 400), y: -tw / 2 - t - ds / 2, lines: c.names.sec },
-      { x: x0 + Math.min(px[0] + 300, show * 0.4), y: -tw / 2 - t / 2, lines: c.names.ply },
-      { x: x0 + px[0], y: tw / 2 + t + ds + dp + 60, lines: c.names.tie, size: fs * 0.9 },
-      { x: x0 + px[0] + 50, y: -tw / 2 - t - ds - dp - 7, lines: c.names.nut, size: fs * 0.85 },
+      { x: x0 + px[0] - c.wPri / 2 + 15, y: sgP * (tw / 2 + t + ds + dp / 2), lines: c.names.pri },
+      { x: x0 + Math.min(px[0] / 2, 400), y: sgP * (tw / 2 + t + ds / 2), lines: c.names.sec },
+      { x: x0 + Math.min(px[0] + 300, show * 0.4), y: sgP * (tw / 2 + t / 2), lines: c.names.ply },
+      { x: x0 + px[0], y: one ? (yIn + tw / 2) / 2 : tw / 2 + t + ds + dp + 60, lines: c.names.tie, size: fs * 0.9 },
+      { x: x0 + px[0] + 50, y: sgP * (tw / 2 + t + ds + dp + 7), lines: c.names.nut, size: fs * 0.85 },
+      ...(one ? [{ x: x0 + (px[1] ?? px[0]), y: yIn, lines: ['螺桿內端焊牆內鋼筋', '焊接 by site'], size: fs * 0.85 }, { x: x0 + 150, y: -tw / 2 - exD / 2, lines: ['既有結構／土壁（背側不設模板）'], size: fs * 0.85 }] : []),
       ...(bpt ? [{ x: bpt[0], y: bpt[1], lines: [c.brace.label, `每單元 2 排 × ${c.brace.perRow || 1} 支，上端插銷接直立蜂巢鋼`], size: fs * 0.85 },
         { x: bpt[2], y: bpt[3], lines: c.names.base, size: fs * 0.85 }] : []),
     ].map((it, i) => ({ ...it, ty: top + i * fs * 3 })), lx, fs);
@@ -635,11 +641,16 @@
     // 混凝土、地面
     s += R(-xc, Y(H), T0, H, 'concrete') + R(-xc, Y(H), T0, H, 'hatch');
     s += R(-xc, Y(0), T0, c.prePour, 'concrete') + R(-xc, Y(0), T0, c.prePour, 'hatch');
+    // 單面牆模：模板只在右側（斜撐側），左側為既有結構／土壁，螺桿內端焊於牆內鋼筋
+    const one = !!L.oneSide, sgS = one ? 1 : -1;
+    const rxO = xo + 120, xIn = one ? rxO - (L.tieLen || 2000) : -rxO;
+    const exW = one ? 400 : 0; // 牆背側：既有結構／土壁（不設模板）
+    if (one) s += R(-xc - exW, Y(H + 300), exW, H + 300 + c.prePour, 'concrete exist') + R(-xc - exW, Y(H + 300), exW, H + 300 + c.prePour, 'hatch');
     // 斜撐兩側對稱：柱撐四面、牆撐雙側時左側也畫
     const symB = !!c.brace && (c.isWall ? c.brace.sides === 2 : (c.brace.faces || 4) === 4);
     const gL = -xo - (symB ? c.brace.d + 300 : 0) - fs * 2, gR = xo + (c.brace ? c.brace.d + 300 : 0) + fs * 2;
-    s += Ln(gL, Y(-c.prePour), gR, Y(-c.prePour), 'ground');
-    [-1, 1].forEach((g) => {
+    s += Ln(one ? -xc - exW : gL, Y(-c.prePour), gR, Y(-c.prePour), 'ground');
+    (one ? [1] : [-1, 1]).forEach((g) => {
       const X = (a, b) => (g > 0 ? [a, b - a] : [-b, b - a]); // 回傳 [x, w]
       // 合板
       let [x, w] = X(xc, xp); s += R(x, Y(H), w, H, 'ply');
@@ -665,13 +676,14 @@
     const tz = c.isWall ? L.tieZ : L.priZ;
     const rx = xo + 120;
     tz.forEach((z) => {
-      if (c.isWall || inside) s += R(-xc, Y(z) - 20, 2 * xc, 40, 'sleeve'); // PVC 套管（穿牆／穿柱段）
-      s += Ln(-rx, Y(z), rx, Y(z), c.isWall || inside ? 'rod' : 'rod other', c.isWall || inside ? '' : 'stroke-dasharray="14 8"');
-      [-1, 1].forEach((g) => { s += R(g > 0 ? xo : xo * -1 - 14, Y(z) - 60, 14, 120, 'braceseat'); });
+      if ((c.isWall && !one) || inside) s += R(-xc, Y(z) - 20, 2 * xc, 40, 'sleeve'); // PVC 套管（穿牆／穿柱段）
+      s += Ln(one ? xIn : -rx, Y(z), rx, Y(z), c.isWall || inside ? 'rod' : 'rod other', c.isWall || inside ? '' : 'stroke-dasharray="14 8"');
+      if (one) s += `<circle cx="${r1(xIn)}" cy="${r1(Y(z))}" r="16" class="weld"/>`;
+      (one ? [1] : [-1, 1]).forEach((g) => { s += R(g > 0 ? xo : xo * -1 - 14, Y(z) - 60, 14, 120, 'braceseat'); });
     });
     // 牆系統單元：蜂巢鋼緊結（插入蜂巢鋼外側）＋水平鋼管斷面、頂（底）端槽鋼；施工平台托架
     const symP = !!c.plat && c.plat.wall && c.plat.sides === 2;
-    if (L.units) [-1, 1].forEach((g) => {
+    if (L.units) (one ? [1] : [-1, 1]).forEach((g) => {
       [...L.pipeZ, ...(L.units.some((u) => u.pipes.length > 1) ? L.pipeAlt : [])].forEach((z) => {
         s += R(g > 0 ? xo : -xo - 60, Y(z) - 20, 60, 40, 'clamp');
         s += `<circle cx="${r1(g * (xo + 60 + 25))}" cy="${r1(Y(z))}" r="24.3" class="pipesec"/>`;
@@ -724,22 +736,24 @@
     s += dimH(-xc, xc, yt - fs * 1.8, `${c.isWall ? '牆厚' : '柱深'} ${Math.round(T0)}`, fs * 0.9, { ext: Y(H) });
     s += dimH(xc, xo, yt, `${t}+${ds}+${dp}`, fs * 0.7);
     // 標註（左側）
-    const lx = -(symB ? Math.max(rx, xo + c.brace.d + 150) : rx) - fs * 1.5;
+    const lx = (one ? -xc - exW : -(symB ? Math.max(rx, xo + c.brace.d + 150) : rx)) - fs * 1.5;
     const k = Math.max(0, Math.floor((tz.length - 1) / 2));
     const zMid = tz[k];
     const between = (i) => (tz.length > i + 1 ? (tz[i] + tz[i + 1]) / 2 : H / 2); // 兩支繫桿／兩層之間（避開構件）
     const items = [
-      { x: -rx + 40, y: Y(zMid), lines: c.names.tie, size: fs * 0.9 },
-      { x: -(xs + dp / 2), y: Y(c.isWall ? between(Math.max(0, tz.length - 3)) : tz[tz.length - 1]), lines: c.names.pri },
-      { x: -(xp + ds / 2), y: Y(c.isWall ? L.secZ[Math.floor(L.secZ.length * 0.4)] : between(Math.max(0, k - 1))), lines: c.names.sec },
-      { x: -(xc + t / 2), y: Y(c.isWall ? L.secZ[1] + (L.secZ[2] - L.secZ[1]) / 2 : between(0)), lines: c.names.ply },
+      { x: one ? (xIn + xc) / 2 : -rx + 40, y: Y(zMid), lines: c.names.tie, size: fs * 0.9 },
+      { x: sgS * (xs + dp / 2), y: Y(c.isWall ? between(Math.max(0, tz.length - 3)) : tz[tz.length - 1]), lines: c.names.pri },
+      { x: sgS * (xp + ds / 2), y: Y(c.isWall ? L.secZ[Math.floor(L.secZ.length * 0.4)] : between(Math.max(0, k - 1))), lines: c.names.sec },
+      { x: sgS * (xc + t / 2), y: Y(c.isWall ? L.secZ[1] + (L.secZ[2] - L.secZ[1]) / 2 : between(0)), lines: c.names.ply },
       { x: -xc / 2, y: Y(H * 0.15), lines: [c.isWall ? '混凝土牆' : '混凝土柱'], size: fs * 0.85 },
-      { x: -xo - 7, y: Y(tz[Math.max(0, k - 1)]), lines: c.names.nut, size: fs * 0.85 },
+      { x: sgS * (xo + 7), y: Y(tz[Math.max(0, k - 1)]), lines: c.names.nut, size: fs * 0.85 },
+      ...(one ? [{ x: xIn, y: Y(tz[Math.min(tz.length - 1, k + 1)]), lines: ['螺桿內端焊牆內鋼筋', '焊接 by site'], size: fs * 0.85 },
+        { x: -xc - exW / 2, y: Y(H * 0.6), lines: ['既有結構／土壁', '背側不設模板'], size: fs * 0.85 }] : []),
     ];
     if (L.units) {
       const zp = L.pipeZ[Math.min(1, L.pipeZ.length - 1)];
-      if (zp != null) items.push({ x: -(xo + 85), y: Y(zp), lines: [`蜂巢鋼緊結＋鋼管 Ø48.6（${L.pipeZ.length} 層）`, '緊結以六角插銷 ×1 鎖蜂巢鋼小孔'], size: fs * 0.85 });
-      items.push({ x: -xo + dp / 2, y: Y(L.chanTop + 20), lines: [`槽鋼 75×40 鎖${L.chanBottom ? '頂、底' : '頂'}端封板`, '固定蜂巢鋼間距'], size: fs * 0.85 });
+      if (zp != null) items.push({ x: sgS * (xo + 85), y: Y(zp), lines: [`蜂巢鋼緊結＋鋼管 Ø48.6（${L.pipeZ.length} 層）`, '緊結以六角插銷 ×1 鎖蜂巢鋼小孔'], size: fs * 0.85 });
+      items.push({ x: sgS * (xo - dp / 2), y: Y(L.chanTop + 20), lines: [`槽鋼 75×40 鎖${L.chanBottom ? '頂、底' : '頂'}端封板`, '固定蜂巢鋼間距'], size: fs * 0.85 });
     }
     if (c.plat && c.plat.z.length) {
       const gP = c.plat.wall && !symP ? 1 : -1, zz = c.plat.wall ? c.plat.z[0] : c.plat.z[0] + wP / 2;
