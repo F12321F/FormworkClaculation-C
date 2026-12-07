@@ -372,7 +372,7 @@
     let L1, s3, tieW, s1a, limAt, lim, s2max, L, cases, aBot, aTop, rsMax = 0, cornerTxt = '';
     const unit = parseFloat($('s2round').value) || 100;
     const variable = $('s2auto').checked && pDist && !c.isWall;
-    // L 型：先以「螺桿不穿柱」實際配置主墊條層並檢核；任一項 > 100%，或主墊條層淨距排不下蜂巢鋼（< 蜂巢鋼寬 + 150 施工空間），才補穿柱螺桿
+    // L 型：先以「螺桿不穿柱」依面板、次墊條、主墊條、角隅螺桿等檢核設計主墊條層距（同其他柱模）；縮至蜂巢鋼排不下（層距 < 蜂巢鋼寬）仍有 > 100% 者，才補穿柱螺桿
     for (let pass = 0; pass < 2; pass++) {
       L1 = LY.computeLayout({ ...base, s2max: num('s2') || 600, aMax: 500 });
       if (L1.splicesPerBeam > 0 && primary.maker) primary = M.steelSection(priOpt, { steel, joint: true });
@@ -397,7 +397,8 @@
 
       // 間距函數：下緣在 z 之容許間距（自動 + 實際分佈時隨高度放大，否則定值）
       let shrink = 1;
-      for (let iter = 0; iter < 10; iter++) {
+      const iterMax = corner && !inside ? 60 : 10; // L 型：層距依檢核縮小至通過為止
+      for (let iter = 0; iter < iterMax; iter++) {
         const sFn = variable ? (z) => shrink * Math.min(s2cap, ...limAt(Math.max(pz(z), 0.5)).map((x) => x[1])) : () => shrink * s2max;
         // 端部懸臂：底部（Pmax）＝ 懸臂檢核、端層負擔寬度（懸臂 + 半跨）取小；頂部依頂部實際壓力反算
         const triCap = (pk) => Math.min(...limAt(pk).slice(1).map((x) => x[1]));
@@ -427,17 +428,18 @@
         }
         rsMax = Math.max(...rs);
         if (c.isWall || !$('s2auto').checked || rsMax <= target + 0.005) break;
+        if (corner && !inside && L.priZ.length > 1 && Math.min(...L.priZ.slice(1).map((z, i) => z - L.priZ[i])) < (primary.width || 160)) break; // 層距已小於蜂巢鋼寬，排不下
         shrink *= 0.96;
       }
       if (!corner || inside) break;
       const zs = L.priZ || [];
       const gmin = zs.length > 1 ? Math.min(...zs.slice(1).map((z, i) => z - zs[i])) : Infinity;
-      const gapMin = (primary.width || 160) + 150;
+      const gapMin = primary.width || 160;
       if (rsMax <= 1.0005 && gmin >= gapMin) {
-        cornerTxt = `L 型：螺桿不穿柱，依實際配置檢核通過（最大使用率 ${Math.round(rsMax * 100)}%，主墊條最小層距 ${Math.round(gmin)} mm ≥ ${gapMin}），不需穿柱螺桿。`;
+        cornerTxt = `L 型：螺桿不穿柱，主墊條層距依面板、次墊條、主墊條、角隅斜拉螺桿、矩形連接器檢核設計（最大使用率 ${Math.round(rsMax * 100)}%，最小層距 ${Math.round(gmin)} mm），不需穿柱螺桿。`;
         break;
       }
-      cornerTxt = `L 型角隅斜拉${rsMax > 1.0005 ? `依實際配置檢核未過（最大使用率 ${Math.round(rsMax * 100)}%）` : `需主墊條層距 ${Math.round(gmin)} mm，小於蜂巢鋼可設置間距 ${gapMin} mm（蜂巢鋼寬 ${primary.width || 160} + 施工空間 150）`}，已補穿柱螺桿（間距 ≤ s₃），角隅斜拉與矩形連接器照常配置。`;
+      cornerTxt = `L 型角隅斜拉：主墊條層距縮至 ${Math.round(gmin)} mm（蜂巢鋼寬 ${gapMin}，已排不下）檢核仍未過（最大使用率 ${Math.round(rsMax * 100)}%），已補穿柱螺桿（間距 ≤ s₃），角隅斜拉與矩形連接器照常配置。`;
       inside = true; tieShare = 1; base.tieMode = 'inside';
     }
     $('cornerHint').hidden = !corner; $('cornerHint').innerHTML = cornerTxt;
@@ -962,9 +964,11 @@
       items.push({ key: 'diagSeat', name: '斜拉桿座', spec: '扁方管 75×45×Ø21', qty: K.seats * nl, unit: '個', note: `每層 ${K.seats} 個（斜拉角每角 2 個）` });
       items.push({ key: 'diagSeatPin', name: '六角頭插銷組（斜拉桿座）', spec: '六角插銷', qty: K.pins * nl, unit: '組', note: '每個斜拉桿座 1 組' });
       items.push({ key: 'cornerRod', name: `角隅斜拉螺桿${o.tieOpt ? ` ${o.tieOpt.code} ${o.tieOpt.thread} Ø${o.tieOpt.dia}` : '（五分）'}`, spec: `長度不拘，夠長可鎖即可（約 ${K.rodLen} mm 以上）`, qty: K.rods * nl, unit: '支', note: `每層 ${K.rods} 支，對穿兩個斜拉桿座；連接器與斜拉角方向不拘` });
-      items.push({ key: 'beamClip', name: '梁夾 Beam Clip（上頂樑夾具）', spec: '夾持片 5 mm，最大夾持高 40 mm，Ø1/2" 珠牙螺絲＋螺母', qty: L.secLines * nl, unit: '組', note: `蜂巢鋼與上頂樑每交點 1 組（每層 ${L.secLines} 組）` });
       items.push({ key: 'cornerNut', name: `${nutName}（角隅斜拉）`, spec: o.tieOpt ? `${o.tieOpt.thread} Ø${o.tieOpt.dia}（與螺桿同牙型）` : '配螺桿', qty: K.nuts * nl, unit: '個', note: '每支斜拉螺桿兩端各 1' });
     }
+
+    // 柱模：蜂巢鋼與上頂樑每交點梁夾 2 組（垂直模夾具一接點 2 顆）
+    if (!L.wall && L.secLines && L.levels) items.push({ key: 'beamClip', name: '梁夾 Beam Clip（上頂樑夾具）', spec: '夾持片 5 mm，最大夾持高 40 mm，Ø1/2" 珠牙螺絲＋螺母', qty: L.secLines * L.levels * 2, unit: '組', note: `主墊條與次墊條每交點 2 組（每層 ${L.secLines} 交點 × 2）` });
 
     // 單元續接螺桿＋盤帽（系統模相鄰單元交界）
     if (L.quantities.jointRods) {
