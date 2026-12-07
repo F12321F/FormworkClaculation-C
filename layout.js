@@ -813,7 +813,10 @@
         return best || comb(n);
       };
       const beams = needs.map((n, i) => (i < 2 ? fit(n) : comb(n)));
-      corner = { needs, beams, rods: 2, seats: 4, connectors: 2, bolts: 16, pins: 4, nuts: 4, rodLen: p.cornerRodLen || 1200 };
+      // 斜拉螺桿參考最短長度：兩斜拉桿座孔距（約 √2 ×（蜂巢鋼深 + 120 + X 向蜂巢鋼短少量））＋ 兩端盤帽鎖固 2 × 120，取 100 進位；長度不拘，夠長可鎖即可
+      const shortX = Math.max(0, (needs[0] - beams[0].total) / 2);
+      const rodMin = Math.ceil((Math.SQRT2 * (p.dPri + 120 + shortX) + 240) / 100) * 100;
+      corner = { needs, beams, rods: 2, seats: 4, connectors: 2, bolts: 16, pins: 4, nuts: 4, rodLen: rodMin };
       priNeed = Math.max(...needs);
     }
     const pri = p.priLengths ? combineLengths(priNeed, p.priLengths) : { pieces: [priNeed], total: priNeed };
