@@ -311,3 +311,6 @@ code { font-size: .9em; }
 .drawing .bracethread { fill: #fdba74; stroke: #9a3412; stroke-width: .8; vector-effect: non-scaling-stroke; }
 .drawing .platseat { fill: #7c3aed; }
 .drawing .coupler { fill: none; stroke: #7c3aed; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.bom-red { color: #d00; font-weight: 600; }
+@media print { .bom-red { color: #d00 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+.drawing .chan.chanv { fill-opacity: .35; }

@@ -184,10 +184,11 @@
             <option value="1">1 支</option>
             <option value="2">2 支</option>
           </select></label>
-          <label>斜撐上端高度 ≥ 模板高 (%)<input type="number" id="braceHt" value="67" step="5" min="30" max="95" /></label>
+          <label>斜撐上端高度 ≥ 模板高 (%)<input type="number" id="braceHt" value="50" step="5" min="30" max="95" /></label>
           <label>斜撐與地面夾角 (°)<input type="number" id="braceAng" value="60" step="5" min="40" max="70" /></label>
           <label>斜撐水平距 (mm，空白＝依夾角)<input type="number" id="braceD" value="" step="100" min="0" placeholder="依夾角" /></label>
           <label>設計風壓 (kPa)<input type="number" id="braceWind" value="0.75" step="0.05" min="0" /></label>
+          <label>斜撐指定設計軸力 (kN，空白＝只算風壓)<input type="number" id="braceP0" value="" step="1" min="0" placeholder="例 62（6.3 t）" /></label>
           <label>斜撐鋼管／調整器 F<sub>y</sub> (MPa)<input type="number" id="braceFy" value="235" step="5" min="0" /></label>
           <div id="braceInfo" class="hint"></div>
         </fieldset>
@@ -212,6 +213,7 @@
             <option value="2">兩面</option>
             <option value="1">一面</option>
           </select></label>
+          <label>平台活載重 (kPa)<input type="number" id="platLive" value="2.45" step="0.05" min="0" /></label>
           <label id="platRailRow" hidden>扶手／踏板長（柱，mm）<input type="number" id="platRail" value="2400" step="100" min="500" /></label>
           <div id="platInfo" class="hint"></div>
         </fieldset>

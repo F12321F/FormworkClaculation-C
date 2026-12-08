@@ -448,6 +448,16 @@
       }
     });
 
+    // L 型：四角直立槽鋼 75×40（立面見兩角），鎖各層主墊條
+    if (!c.isWall && L.corner && L.corner.chans) {
+      const z0 = L.priZ[0] - 100, cl = L.corner.chanLen;
+      [-1, 1].forEach((sgn) => {
+        const xc = W / 2 + sgn * (c.B / 2 + c.tPly + c.dSec + c.dPri / 2);
+        s += R(xc - 37.5, Y(z0 + cl), 75, cl, 'chan chanv');
+        L.priZ.forEach((z) => { [-20, 20].forEach((d) => { s += `<circle cx="${r1(xc)}" cy="${r1(Y(z + d))}" r="9" class="nut"/>`; }); });
+      });
+    }
+
     // 柱角斜撐（Y 向面之斜撐，於 X 向立面呈斜線；繪於右側）
     let braceR = 0, braceL = 0, seatPt = null, basePt = null;
     if (c.brace && c.brace.wall) {
@@ -603,13 +613,19 @@
         const rodAt = (sx, sy) => { // sx, sy = 角隅方向（±1）
           const cx = sx * (ox + dp / 2), cy = sy * (oy + dp / 2);
           const a = [sx * (ox + dp + 40), sy * (oy - 80)], b = [sx * (ox - 80), sy * (oy + dp + 40)]; // 兩斜拉桿座（插入兩支蜂巢鋼端）
-          s += R(a[0] - 40, a[1] - 20, 80, 40, 'diagseat') + R(b[0] - 20, b[1] - 40, 40, 80, 'diagseat'); // 斜拉桿座 80×40×4t
+          s += R(a[0] - 37.5, a[1] - 22.5, 75, 45, 'diagseat') + R(b[0] - 22.5, b[1] - 37.5, 45, 75, 'diagseat'); // 斜拉桿座 75×45
           const ux = (b[0] - a[0]), uy = (b[1] - a[1]), ln = Math.hypot(ux, uy), ex = ux / ln * 160, ey = uy / ln * 160;
           s += Ln(a[0] - ex, a[1] - ey, b[0] + ex, b[1] + ey, 'rod');
           s += Ci(a[0] - ex, a[1] - ey, 42, 'nut') + Ci(b[0] + ex, b[1] + ey, 42, 'nut');
           return { rod: [(a[0] + b[0]) / 2 - ex * 0.5, (a[1] + b[1]) / 2 - ey * 0.5], seat: a, conn: null, c: [cx, cy] };
         };
         cornerPts = { tl: rodAt(-1, -1), br: rodAt(1, 1), conn: [ox + dp / 2, -oy - dp / 2] };
+        // 槽鋼 75×40（直立）：四角各 1 支，鎖於涵蓋該角之蜂巢鋼端板／矩形連接器外側
+        if (K.chans) [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sy]) => {
+          const cx = sx * (ox + dp / 2), y0 = sy < 0 ? -oy - dp - 40 : oy + dp;
+          s += tbSec(cx - 37.5, y0, 75, 40, 'chan');
+        });
+        cornerPts.chan = [-(ox + dp / 2), -oy - dp - 40];
       } else [-1, 1].forEach((g) => {
         s += R(-priLen / 2, g < 0 ? -oy - dp : oy, priLen, dp, 'pri');
         s += bbHoles(L.pri.pieces, (p) => [-priLen / 2 + p, g * (oy + dp / 2)]);
@@ -675,8 +691,9 @@
       const lx = -(rodX) - bE - fs * 1.5, rxP = rgt + bE + fs * 4;
       const cornerItems = K ? [
         { x: cornerPts.tl.rod[0], y: cornerPts.tl.rod[1], lines: c.names.cornerRod, size: fs * 0.85 },
-        { x: cornerPts.tl.seat[0], y: cornerPts.tl.seat[1], lines: ['斜拉桿座 80×40×Ø21', '插入蜂巢鋼端，六角插銷 ×1'], size: fs * 0.85 },
+        { x: cornerPts.tl.seat[0], y: cornerPts.tl.seat[1], lines: ['斜拉桿座 75×45×Ø21', '插入蜂巢鋼端，六角插銷 ×1'], size: fs * 0.85 },
         { x: cornerPts.conn[0], y: cornerPts.conn[1], lines: ['矩形連接器 200×200', '每面 5/8" A325 螺栓 ×4'], size: fs * 0.85, side: 'R' },
+        ...(K.chans ? [{ x: cornerPts.chan[0], y: cornerPts.chan[1], lines: [`槽鋼 75×40×5×7 L${K.chanLen}（四角各 1）`, `鎖各層主墊條，每處螺栓 ×${K.chanBoltsPer}`], size: fs * 0.85 }] : []),
       ] : [];
       s += labelColumn([
         ...cornerItems,

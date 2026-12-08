@@ -297,7 +297,7 @@ console.log('Layout tests passed');
 {
   const D2 = require('../design.js'), M2 = require('../materials.js');
   const a = D2.braceCapacity({ type: 'adj', L: 3270, model: M2.BRACES.find((b) => b.key === 'AB4'), Fy: 235 });
-  assert.ok(a.Pa > 30 && a.Pa < 45, 'adj brace Pa');
+  assert.ok(a.Pa > 50 && a.Pa < 75, 'adj brace Pa');
   const b = D2.braceCapacity({ type: 'bb', L: 3270, bb: M2.SUCOOT.BaseBeam, adj: M2.BB_ADJUSTER, adjLen: 400, Fy: 235 });
   assert.ok(b.Pa > a.Pa, 'bb brace stronger');
   assert.ok(Math.abs(D2.FaASD(250, 200000, 0) - 150) < 0.1, 'Fa at KL/r=0 = 0.6Fy');

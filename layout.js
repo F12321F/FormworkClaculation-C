@@ -762,7 +762,26 @@
     const assembly = p.tPly + p.dSec; // 合板 + 次墊條
     let tieY = null, tieWidth = null;
     const inside = isCol && p.tieMode === 'inside';
-    if (inside) {
+    let shortSpan = null, tieDir = null;
+    if (inside && p.corner && p.tieDir === 'long') {
+      // L 型＋單向補穿柱螺桿：只在長邊面（蜂巢鋼跨距大者）補穿柱螺桿，螺桿平行短邊穿柱；長邊蜂巢鋼以角隅＋螺桿為支點（連續梁），短邊蜂巢鋼仍以角隅為支點之單跨
+      const longX = p.B >= p.D, Lg = longX ? p.B : p.D, Sh = longX ? p.D : p.B, face = faces[longX ? 0 : 1];
+      const c0 = -(assembly + p.dPri / 2), c1 = Lg + assembly + p.dPri / 2, span = c1 - c0;
+      const n = Math.max(1, Math.ceil(span / p.s3max) - 1);
+      const raw = Array.from({ length: n }, (_, k) => c0 + (span * (k + 1)) / (n + 1));
+      const clash = (v) => face.secX.some((sx) => Math.abs(sx - (v + p.tPly)) < 60);
+      const pos = raw.map((x) => { for (let d = 0; d < 300; d += 5) { if (!clash(x + d)) return x + d; if (!clash(x - d)) return x - d; } return x; });
+      const sup = [c0, ...pos, c1];
+      s3act = sup.slice(1).reduce((m, v, i) => Math.max(m, v - sup[i]), 0);
+      tieX = longX ? pos : []; tieY = longX ? [] : pos;
+      tieSpan = s3act;
+      tiesPerLevel = n;
+      // 中間支點反力：兩跨連續梁中支點 1.25·w·L（保守取用）
+      tieWidth = 1.25 * s3act;
+      shortSpan = Sh + 2 * assembly + p.dPri;
+      tieDir = longX ? 'X' : 'Y';
+      priNeed = Lg + 2 * assembly + p.dPri;
+    } else if (inside) {
       // 柱內繫：螺桿穿過柱身（PVC 套管），距柱角 tieEdge 起，間距 ≤ s3max
       const e = Math.min(p.tieEdge ?? 150, p.B / 2, p.D / 2);
       const dB = distribute([e, p.B - e], p.s3max, 1), dD = distribute([e, p.D - e], p.s3max, 1);
@@ -816,7 +835,9 @@
       // 斜拉螺桿參考最短長度：兩斜拉桿座孔距（約 √2 ×（蜂巢鋼深 + 120 + X 向蜂巢鋼短少量））＋ 兩端盤帽鎖固 2 × 120，取 100 進位；長度不拘，夠長可鎖即可
       const shortX = Math.max(0, (needs[0] - beams[0].total) / 2);
       const rodMin = Math.ceil((Math.SQRT2 * (p.dPri + 120 + shortX) + 240) / 100) * 100;
-      corner = { needs, beams, rods: 2, seats: 4, connectors: 2, bolts: 16, pins: 4, nuts: 4, rodLen: rodMin };
+      // 槽鋼 75×40×5×7：柱四角各 1 支直立，鎖於該角所有主墊條（蜂巢鋼）端部，防移模／吊模時主墊條間距跑掉；長度涵蓋最下～最上層 + 兩端各 100，取 500 進位；每處 2 組螺栓
+      const chanLen = Math.ceil(((priZ[priZ.length - 1] - priZ[0]) + 200) / 500) * 500;
+      corner = { needs, beams, rods: 2, seats: 4, connectors: 2, bolts: 16, pins: 4, nuts: 4, rodLen: rodMin, chans: 4, chanLen, chanBoltsPer: 2 };
       priNeed = Math.max(...needs);
     }
     const pri = p.priLengths ? combineLengths(priNeed, p.priLengths) : { pieces: [priNeed], total: priNeed };
@@ -825,7 +846,7 @@
 
     // 繫桿長度估算
     const tieLen = isCol
-      ? Math.max(p.B, p.D) + 2 * (assembly + p.dPri) + 2 * 150
+      ? (tieDir ? (tieDir === 'X' ? p.D : p.B) : Math.max(p.B, p.D)) + 2 * (assembly + p.dPri) + 2 * 150
       : p.D + 2 * (assembly + p.dPri) + 2 * 150;
 
     const ply = packPlywood(plyPieces, p.sheet);
@@ -843,7 +864,7 @@
     return {
       faces, pw, ph, H: p.H, edge,
       tieMode: inside ? 'inside' : isCol ? 'outside' : 'wall', tieY, tieWidth,
-      s1act, s2act, s3act, trib, tribMax, bottomGap: pz.bottomGap, topGap: pz.topGap, tieSpan, tieX, tiesPerLevel, tieLen,
+      s1act, s2act, s3act, trib, tribMax, bottomGap: pz.bottomGap, topGap: pz.topGap, tieSpan, tieX, tiesPerLevel, tieLen, shortSpan, tieDir,
       sec, secJointZ, secLines, priZ, levels,
       pri, priNeed, splicesPerBeam, beamsPerLevel,
       splices: splicesAll, corner,
