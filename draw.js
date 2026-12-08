@@ -693,9 +693,11 @@
       const yTitle = Math.max(yb + fs * 2.8, oy + dp + bE) + fs * 3.5;
       s += T(0, yTitle, c.title, { size: fs * 1.3, cls: 'title' });
 
-      const minX = Math.min(lx - fs * 22, lx - lastSpan), maxX = Math.max(rgt + bE + fs * 3, ox + dp + 60 + fs * 9, rxP + lastSpanR);
+      // 水平置中：視框左右對稱於柱中心（x = 0）
+      const half = Math.max(-(lx - lastSpan - fs), rgt + bE + fs * 3, ox + dp + 60 + fs * 9, rxP + lastSpanR + fs);
+      const minX = -half, maxX = half;
       const minY = Math.min(top - fs * 7.5, lastYmin - fs), maxY = Math.max(yTitle + fs * 2, lastYmax + fs);
-      return { svg: s, vb: [minX, minY, maxX - minX, maxY - minY] };
+      return { svg: s, vb: [minX, minY, maxX - minX, maxY - minY], cx: 0 };
     }
 
     // ---- 牆（剖於螺桿高度）：合板、橫放上頂樑（連續）、直立蜂巢鋼斷面、螺桿穿蜂巢鋼中央 50 mm 縫、外側盤帽 ----
