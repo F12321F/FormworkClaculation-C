@@ -314,3 +314,7 @@ code { font-size: .9em; }
 .bom-red { color: #d00; font-weight: 600; }
 @media print { .bom-red { color: #d00 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 .drawing .chan.chanv { fill-opacity: .35; }
+.drawing .seat90 { fill: #a16207; fill-opacity: .9; stroke: #713f12; vector-effect: non-scaling-stroke; }
+.drawing .seat90.plate { fill: #ca8a04; fill-opacity: .75; }
+.drawing .seat90pin { fill: #334155; stroke: #0f172a; vector-effect: non-scaling-stroke; }
+.drawing .seat90hole { fill: #fff; stroke: #0f172a; vector-effect: non-scaling-stroke; }

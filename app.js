@@ -573,13 +573,13 @@
       <td colspan="5">P = ${fmt(k.P, 2)} kN / 容許 ${fmt(k.Pa, 1)} kN　<span class="pct ${st}">${fmt(k.ratio * 100, 0)}%</span> ${TAG[st]}<br><span class="sub-cell">${parts}（F<sub>y</sub> = ${k.Fy} MPa，取小者）</span></td>
       <td>—</td><td>${TAG[st]}</td></tr>`);
     chk.items.push({ label: `斜撐${tag}`, ratio: k.ratio, status: st, ctrl: '軸壓' });
-    { // 斜撐插銷：上端 n 支（柱 90° 斜撐座 2、牆 1）、下端底座 1 支，承受斜撐軸力（單剪 0.4Fy·A）
-      const Va = M.HEX_PIN.Va, nTop = b.wall ? 1 : M.BRACE_PARTS.topPins, nBot = M.BRACE_PARTS.basePins;
-      const rt = k.P / (nTop * Va), rb = k.P / (nBot * Va), rp = Math.max(rt, rb), sp = statusOf(rp, warn);
-      $('designRows').insertAdjacentHTML('beforeend', `<tr><td>斜撐插銷${tag}<br><span class="sub-cell">六角頭插銷 Ø${M.HEX_PIN.dia} S45C</span></td>
-        <td>P / (n·V<sub>a</sub>)<br><span class="sub-cell">V<sub>a</sub> = 0.4F<sub>y</sub>·A = ${fmt(Va, 1)} kN／支</span></td>
-        <td colspan="5">上端 ${nTop} 支：${pct2(rt, warn)}；下端 ${nBot} 支：${pct2(rb, warn)}（P = ${fmt(k.P, 2)} kN）</td><td>—</td><td>${TAG[sp]}</td></tr>`);
-      chk.items.push({ label: `斜撐插銷${tag}`, ratio: rp, status: sp, ctrl: '剪力' });
+    { // 斜撐插銷：各接點 1 支、雙剪（底座二片耳板夾住；90° 斜撐座二片鐵夾住斜撐、扁方管插入蜂巢鋼縫由兩片 C 夾住；牆：斜撐端插入直立蜂巢鋼縫），承受斜撐軸力
+      const Va = M.HEX_PIN.Va, Vd = 2 * Va, rp = k.P / Vd, sp = statusOf(rp, warn);
+      const jt = b.wall ? '上端（插入直立蜂巢鋼縫）、下端（底座耳板）' : '斜撐座–蜂巢鋼、斜撐–斜撐座、斜撐–底座耳板';
+      $('designRows').insertAdjacentHTML('beforeend', `<tr><td>斜撐插銷${tag}<br><span class="sub-cell">六角頭插銷 Ø${M.HEX_PIN.dia} S45C，各接點 1 支雙剪</span></td>
+        <td>P / (2·V<sub>a</sub>)<br><span class="sub-cell">V<sub>a</sub> = 0.4F<sub>y</sub>·A = ${fmt(Va, 1)} kN（單剪），雙剪 ${fmt(Vd, 1)} kN</span></td>
+        <td colspan="5">P = ${fmt(k.P, 2)} kN / ${fmt(Vd, 1)} kN　${pct2(rp, warn)}<br><span class="sub-cell">接點：${jt}，各接點受力相同（串聯）</span></td><td>—</td><td>${TAG[sp]}</td></tr>`);
+      chk.items.push({ label: `斜撐插銷${tag}`, ratio: rp, status: sp, ctrl: '雙剪' });
     }
     chk.overall = worst(chk.items.map((x) => x.status));
     $('designBadge').textContent = OVERALL[chk.overall];

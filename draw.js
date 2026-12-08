@@ -120,6 +120,18 @@
     if (gapH) { const hc = (h - 50) / 2; return R(x, y, w, hc, 'pri') + R(x, y + hc + 50, w, hc, 'pri') + R(x, y + hc, w, 50, 'bbgap'); }
     const wc = (w - 50) / 2; return R(x, y, wc, h, 'pri') + R(x + wc + 50, y, wc, h, 'pri') + R(x + wc, y, 50, h, 'bbgap');
   }
+  /** 90° 蜂巢鋼斜撐座側視（型錄：扁方管 80×40×Ø21 + 二片鐵 110×90×9t 中間距 50 × Ø21 孔；全長約 208、兩孔距 110）
+   *  扁方管插入水平蜂巢鋼中央 50 縫，以六角插銷（直立）穿蜂巢鋼小孔固定；外伸端二片鐵夾住斜撐／平台托架，以六角插銷（Ø21 孔）固定。
+   *  xo = 蜂巢鋼外緣，yc = 蜂巢鋼中心（SVG 座標），g = 朝外方向（±1）；回傳 { svg, pin: [x, y] = 外側插銷孔 } */
+  function seat90(xo, yc, g, hb = 160) {
+    const X = (a, w) => (g > 0 ? xo + a : xo - a - w);
+    let svg = R(X(-98, 98 + 30), yc - 20, 128, 40, 'seat90'); // 扁方管 80×40（插入段 98＋外伸 30）
+    svg += R(X(0, 110), yc - 45, 110, 90, 'seat90 plate'); // 二片鐵 110×90×9t（側視見一片）
+    const xi = xo - g * 50, xp = xo + g * 60;
+    svg += R(xi - 10, yc - hb / 2 - 12, 20, hb + 24, 'seat90pin'); // 插銷（直立穿蜂巢鋼小孔）
+    svg += Ci(xp, yc, 10.5, 'seat90hole'); // Ø21 孔（斜撐插銷）
+    return { svg, pin: [xp, yc] };
+  }
   /** 上頂樑斷面 C 135×50（腹板沿深度方向，翼板貼合板與蜂巢鋼；板厚放大示意） */
   function tbSec(x, y, w, h, cls = 'sec') {
     const k = 9;
@@ -464,19 +476,21 @@
       // 牆：斜撐垂直牆面，立面僅示上端接點（直立蜂巢鋼）
       c.brace.x.forEach((x) => { s += `<circle cx="${x}" cy="${Y(c.brace.z)}" r="70" class="braceseat"/>`; });
     } else if (c.brace) {
-      const bxA = W + c.dSec + c.dPri; // 上端：Y 向主墊條外側
+      const bxO = W + c.dSec + c.dPri; // Y 向主墊條外緣
       const zA = c.brace.z + c.wPri;
-      const xB = bxA + c.brace.d, yB = Y(-c.prePour + 100);
+      const sR = seat90(bxO, Y(zA), 1, c.wPri), bxA = sR.pin[0]; // 上端：90° 斜撐座外側插銷孔
+      const xB = bxO + c.brace.d, yB = Y(-c.prePour + 100);
       s += braceShape(bxA, Y(zA), xB, Y(-c.prePour) - 60, c.brace);
-      s += R(bxA - 30, Y(zA) - 50, 100, 100, 'braceseat');
+      s += sR.svg;
       s += baseSide(xB, Y(-c.prePour));
       seatPt = [bxA + 10, Y(zA)]; basePt = [xB, Y(-c.prePour) - 15];
       s += dimH(bxA, xB, Y(-c.prePour) + fs * 1.2, `水平距 ${Math.round(c.brace.d)}`, fs * 0.75);
       braceR = xB + 150;
       if ((c.brace.faces || 4) === 4) { // 撐四面：左側 Y 向面斜撐對稱
-        const aL = -(c.dSec + c.dPri), bL = aL - c.brace.d;
+        const aO = -(c.dSec + c.dPri), bL = aO - c.brace.d;
+        const sL = seat90(aO, Y(zA), -1, c.wPri), aL = sL.pin[0];
         s += braceShape(aL, Y(zA), bL, Y(-c.prePour) - 60, c.brace);
-        s += R(aL - 70, Y(zA) - 50, 100, 100, 'braceseat');
+        s += sL.svg;
         s += baseSide(bL, Y(-c.prePour));
         s += dimH(bL, aL, Y(-c.prePour) + fs * 1.2, `水平距 ${Math.round(c.brace.d)}`, fs * 0.75);
         braceL = bL - 150;
@@ -656,8 +670,14 @@
           const half = dy ? B / 2 : D / 2;
           const offs = per === 2 ? [-Math.max(200, half - 150), Math.max(200, half - 150)] : [260];
           offs.forEach((o) => {
-            const x0 = dx * (ox + dp) + (dy ? o : 0), y0 = dy * (oy + dp) + (dx ? o : 0);
-            const x1 = x0 + dx * ext, y1 = y0 + dy * ext;
+            const xe = dx * (ox + dp) + (dy ? o : 0), ye = dy * (oy + dp) + (dx ? o : 0);
+            // 90° 斜撐座（俯視）：二片鐵 110 長、外寬 68（9t ×2 ＋ 間距 50），斜撐自外側插銷孔（距蜂巢鋼外緣 60）接出
+            const px = (a, b) => [xe + dx * a + dy * b, ye + dy * a + dx * b];
+            const q1 = px(0, -34), q2 = px(110, 34);
+            s += R(Math.min(q1[0], q2[0]), Math.min(q1[1], q2[1]), Math.abs(q2[0] - q1[0]), Math.abs(q2[1] - q1[1]), 'seat90 plate');
+            const pp = px(60, 0); s += Ci(pp[0], pp[1], 10.5, 'seat90hole');
+            const x0 = pp[0], y0 = pp[1];
+            const x1 = xe + dx * ext, y1 = ye + dy * ext;
             s += Ln(x0, y0, x1, y1, 'brace', 'stroke-dasharray="12 6"');
             s += R(x1 - 50, y1 - 50, 100, 100, 'bracebase');
             if (!bLine && dy < 0) { bLine = [(x0 + x1) / 2, (y0 + y1) / 2]; bBase = [x1, y1]; }
@@ -860,9 +880,17 @@
     });
     if (c.plat) (c.plat.wall ? (symP ? [1, -1] : [1]) : [1, -1]).forEach((g) => c.plat.z.forEach((z) => {
       const a = c.plat.arm, zz = c.plat.wall ? z : z + wP / 2;
-      // 雙 C 平台托架（型錄 p.5）：水平托架＋貼蜂巢鋼之插銷段（插銷 ×2），無下方斜桿
-      s += `<polyline points="${r1(g * (xo + a))},${r1(Y(zz))} ${r1(g * xo)},${r1(Y(zz))} ${r1(g * xo)},${r1(Y(zz - 300))}" class="plat"/>`;
-      [75, 225].forEach((d) => { s += `<circle cx="${r1(g * (xo + 15))}" cy="${r1(Y(zz - d))}" r="12" class="plat"/>`; });
+      if (c.plat.wall) {
+        // 雙 C 平台托架（型錄 p.5）：水平托架＋貼蜂巢鋼之插銷段（插銷 ×2 鎖直立蜂巢鋼小孔），無下方斜桿
+        s += `<polyline points="${r1(g * (xo + a))},${r1(Y(zz))} ${r1(g * xo)},${r1(Y(zz))} ${r1(g * xo)},${r1(Y(zz - 300))}" class="plat"/>`;
+        [75, 225].forEach((d) => { s += `<circle cx="${r1(g * (xo + 15))}" cy="${r1(Y(zz - d))}" r="12" class="plat"/>`; });
+      } else {
+        // 柱：托架插銷段以六角插銷固定於 90° 斜撐座二片鐵（座以插銷鎖水平蜂巢鋼小孔）
+        const st = seat90(g * xo, Y(z), g, wP), xs0 = st.pin[0];
+        s += st.svg;
+        s += `<polyline points="${r1(g * (xo + a))},${r1(Y(zz))} ${r1(xs0)},${r1(Y(zz))} ${r1(xs0)},${r1(Y(zz - 300))}" class="plat"/>`;
+        s += `<circle cx="${r1(xs0)}" cy="${r1(Y(z))}" r="12" class="plat"/>`;
+      }
       s += Ln(g * xo, Y(zz + 40), g * (xo + a), Y(zz + 40), 'platboard');
       const xpst = g * (xo + a + 25); // 立桿 1.5 m，扶手 ×2（萬向活扣）
       s += Ln(xpst, Y(zz), xpst, Y(zz + 1500), 'pipe');
@@ -875,7 +903,8 @@
     if (c.brace) {
       const zA = c.brace.z, yB = Y(-c.prePour + 100);
       (symB ? [1, -1] : [1]).forEach((g) => {
-        const xA = g * xo, xB = g * (xo + c.brace.d);
+        const st = c.isWall ? null : seat90(g * xo, Y(zA), g, wP);
+        const xA = st ? st.pin[0] : g * xo, xB = g * (xo + c.brace.d);
         s += braceShape(xA, Y(zA), xB, Y(-c.prePour) - 60, c.brace);
         if (c.brace.lower) {
           const lw = c.brace.lower, xL = g * (xo + lw.d);
@@ -883,7 +912,7 @@
           s += baseSide(xL, Y(-c.prePour));
           if (g < 0 || !symB) bPts.low = [(xA + xL) / 2, (Y(lw.z) + yB) / 2];
         }
-        if (!c.isWall) s += R(g > 0 ? xo - 10 : -xo - 90, Y(zA) - 50, 100, 100, 'braceseat');
+        if (st) s += st.svg;
         s += baseSide(xB, Y(-c.prePour));
         if (g < 0 || !symB) { bPts.up = [xA + (xB - xA) * 0.12, Y(zA) + (yB - Y(zA)) * 0.12]; bPts.base = [xB, Y(-c.prePour) - 15]; bPts.seat = [xA, Y(zA)]; }
         s += g > 0 ? dimH(xA, xB, Y(-c.prePour) + fs * 1.4, `水平距 ${Math.round(c.brace.d)}`, fs * 0.75) : dimH(xB, xA, Y(-c.prePour) + fs * 1.4, `水平距 ${Math.round(c.brace.d)}`, fs * 0.75);
@@ -926,6 +955,7 @@
         `L≈${(c.brace.len / 1000).toFixed(2)} m${lw ? `／${(lw.len / 1000).toFixed(2)} m` : ''}，夾角 ${c.brace.ang}°${lw ? `／${lw.ang}°` : ''}`,
         c.isWall ? '上端插銷接蜂巢鋼' : '90° 斜撐座＋六角插銷 ×2'] });
       items.push({ x: bPts.base[0], y: bPts.base[1], lines: c.names.base, size: fs * 0.85, side: bs });
+      if (!c.isWall) items.push({ x: bPts.seat[0], y: bPts.seat[1] - 45, side: bs, size: fs * 0.8, lines: ['90° 蜂巢鋼斜撐座', '扁方管 80×40 插入蜂巢鋼縫＋二片鐵 110×90×9t（間距 50）', '插銷：座–蜂巢鋼小孔 ×1、斜撐–座 ×1'] });
     }
     const rxS = Math.max(bR, xo + (c.plat ? c.plat.arm + 100 : 0)) + fs * 2; // 右欄標註在斜撐／平台外側，尺寸線再往外
     const clearS = (y) => {
