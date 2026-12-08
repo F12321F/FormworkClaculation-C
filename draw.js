@@ -596,7 +596,7 @@
       const lx = -(rodX) - bE - fs * 1.5, rxP = rgt + bE + fs * 4;
       const cornerItems = K ? [
         { x: cornerPts.tl.rod[0], y: cornerPts.tl.rod[1], lines: c.names.cornerRod, size: fs * 0.85 },
-        { x: cornerPts.tl.seat[0], y: cornerPts.tl.seat[1], lines: ['斜拉桿座 75×45×Ø21', '插入蜂巢鋼端，六角插銷 ×1'], size: fs * 0.85 },
+        { x: cornerPts.tl.seat[0], y: cornerPts.tl.seat[1], lines: ['斜拉桿座 80×40×Ø21', '插入蜂巢鋼端，六角插銷 ×1'], size: fs * 0.85 },
         { x: cornerPts.conn[0], y: cornerPts.conn[1], lines: ['矩形連接器 200×200', '每面 5/8" A325 螺栓 ×4'], size: fs * 0.85, side: 'R' },
       ] : [];
       s += labelColumn([
