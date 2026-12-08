@@ -291,3 +291,17 @@ code { font-size: .9em; }
   #chartCard { display: flex; flex-direction: column; }
   #chartCard .zoombox { flex: 1; height: auto; min-height: 360px; }
 }
+/* 構件外形（實測尺寸） */
+.drawing .bbslot { stroke: #1f2937; stroke-width: .8; vector-effect: non-scaling-stroke; }
+.drawing .bbplate { fill: #374151; }
+.drawing .bbring { fill: none; stroke: #1f2937; stroke-width: .6; vector-effect: non-scaling-stroke; }
+.drawing .bbhole { fill: #fff; stroke: #1f2937; stroke-width: .6; vector-effect: non-scaling-stroke; }
+.drawing .bbgap { fill: #fff; stroke: none; }
+.drawing .tbclip { fill: #0e7490; }
+.drawing .braceadj { fill: #9a3412; }
+.drawing .bracebb { fill: #fdba74; stroke: #c2410c; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.drawing .braceaxis { stroke: #c2410c; stroke-width: .6; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+.drawing .bracetube { fill: #ea580c; stroke: #9a3412; stroke-width: .8; vector-effect: non-scaling-stroke; }
+.drawing .bracethread { fill: #fdba74; stroke: #9a3412; stroke-width: .8; vector-effect: non-scaling-stroke; }
+.drawing .platseat { fill: #7c3aed; }
+.drawing .coupler { fill: none; stroke: #7c3aed; stroke-width: 1; vector-effect: non-scaling-stroke; }
