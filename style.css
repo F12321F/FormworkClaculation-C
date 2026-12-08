@@ -229,14 +229,16 @@ code { font-size: .9em; }
   #inputs, .wide { grid-column: 1 / -1; }
   .card { border: 1px solid #bbb; border-radius: 3px; padding: 2.5mm 3mm; break-inside: avoid; }
   #layoutCard, #design, #formula { break-inside: auto; }
-  /* 行動版 PDF：第 1 頁側壓力、側壓力圖、平面圖；第 2 頁立面圖＋斷面圖；第 3 頁材料數量表 */
-  #inputs, #inputSummary, #design, #formula, #summary, #detail, #notes, #layoutCard h3:not(.keep), #layoutNotes, #layoutCard > .hint { display: none !important; }
-  #planBox { order: -1; grid-column: 1 / -1; }
-  #planBox .zoombox.tall { height: 150mm; }
-  #elevBox { break-before: page; }
-  #elevBox, #sectBox { grid-column: 1 / -1; }
-  #elevBox .zoombox.tall, #sectBox .zoombox.tall { height: 128mm; } /* 第 2 頁上立面、下斷面，同框同比例 */
-  #bomHead { display: block !important; margin-top: 0; break-before: page; } /* 數量表固定由第 3 頁開始 */
+  /* 行動版 PDF：第 1 頁側壓力結果、側壓力分佈圖、材料數量表；平面圖、立面圖、斷面圖各一頁 A4（立面、斷面同比例） */
+  #inputs, #inputSummary, #design, #formula, #summary, #detail, #notes, #layoutCard h3:not(.keep), #layoutNotes, #layoutCard > .hint, #layoutCard > h2 { display: none !important; }
+  #layoutCard { display: flex; flex-direction: column; border: 0; padding: 0; }
+  #bomHead { display: block !important; order: -2; margin: 0 0 1mm; break-before: auto; }
+  #layoutCard .table-wrap { order: -1; }
+  #layoutCard .draw-grid { display: flex; flex-direction: column; gap: 0; order: 0; }
+  #layoutCard .legend { order: 1; }
+  #planBox { order: -1; } #elevBox { order: 0; } #sectBox { order: 1; }
+  #planBox, #elevBox, #sectBox { break-before: page; break-inside: avoid; }
+  #planBox .zoombox.tall, #elevBox .zoombox.tall, #sectBox .zoombox.tall { height: 248mm; }
   #layoutCard .table-wrap { overflow: visible; }
   #bom { font-size: 7pt; width: 100%; }
   #bom td, #bom th { padding: .3mm 1mm; line-height: 1.25; }
@@ -255,8 +257,6 @@ code { font-size: .9em; }
   .zoombox { border: 0; }
   .zhint { display: none; }
   #chartCard .zoombox { height: 62mm; }
-  .draw-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
-  .zoombox.tall { height: 150mm; }
   .drawbox { break-inside: avoid; }
   .dtable { font-size: 7.5pt; }
   .ftable td, .ftable th { font-size: 8pt; }

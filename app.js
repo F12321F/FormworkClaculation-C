@@ -850,10 +850,10 @@
     $('plan').innerHTML = WM.wrap(pv.svg, pv.vb, wmText()); zPlan.setBase(...pv.vb);
     const sv = DR.section(L, { ...dc, title: c.isWall ? '牆模斷面圖（切於直立蜂巢鋼）' : '柱模斷面圖（切於 X 向面中央）' });
     $('sect').innerHTML = WM.wrap(sv.svg, sv.vb, wmText()); zSect.setBase(...sv.vb);
-    // PDF 第 2 頁：立面、斷面上下同框同比例（同一 y 範圍，地面線對齊）
+    // PDF：立面、斷面各一頁 A4，同框同比例（同一 y 範圍，地面線對齊）
     {
-      const A = 190 / 128, y0 = Math.min(ev.vb[1], sv.vb[1]), y1 = Math.max(ev.vb[1] + ev.vb[3], sv.vb[1] + sv.vb[3]);
-      // 構件中心對齊於頁面中線（上下兩圖的柱／牆中心在同一垂直線上）
+      const A = 190 / 248, y0 = Math.min(ev.vb[1], sv.vb[1]), y1 = Math.max(ev.vb[1] + ev.vb[3], sv.vb[1] + sv.vb[3]);
+      // 構件中心對齊於頁面中線（兩頁柱／牆中心位置相同）
       const half = (r) => Math.max(r.cx - r.vb[0], r.vb[0] + r.vb[2] - r.cx);
       const Hc = Math.max(y1 - y0, 2 * half(ev) / A, 2 * half(sv) / A), Wc = Hc * A, yc = (y0 + y1) / 2;
       const fit = (r) => [r.cx - Wc / 2, yc - Hc / 2, Wc, Hc].map((v) => Math.round(v)).join(' ');
