@@ -967,9 +967,9 @@
       items.push({ key: 'cornerNut', name: `${nutName}（角隅斜拉）`, spec: o.tieOpt ? `${o.tieOpt.thread} Ø${o.tieOpt.dia}（與螺桿同牙型）` : '配螺桿', qty: K.nuts * nl, unit: '個', note: '每支斜拉螺桿兩端各 1' });
     }
 
-    // 梁夾：主墊條（蜂巢鋼）與次墊條（上頂樑）每交點 2 組（垂直模夾具一接點 2 顆），柱模各型式及牆模皆列
+    // Top Beam Clip：主墊條（蜂巢鋼）與次墊條（上頂樑）每交點 2 組（垂直模夾具一接點 2 顆），柱模各型式及牆模皆列
     const clipN = L.wall ? (L.quantities.beamClips || 0) : (L.secLines || 0) * (L.levels || 0) * 2;
-    if (clipN) items.push({ key: 'beamClip', name: '梁夾 Beam Clip（上頂樑夾具）', spec: '夾持片 5 mm，最大夾持高 40 mm，Ø1/2" 珠牙螺絲＋螺母', qty: clipN, unit: '組',
+    if (clipN) items.push({ key: 'beamClip', name: 'Top Beam Clip（上頂樑夾具）', spec: '上頂樑固定於蜂巢鋼（蜂巢鋼用）', qty: clipN, unit: '組',
       note: L.wall ? `直立蜂巢鋼與上頂樑每交點 2 組（上頂樑 ${L.secZ.length} 列 × 蜂巢鋼 ${L.priX.length} 支${L.sides === 1 || L.oneSide ? '' : ' × 兩面'} × 2）` : `主墊條與次墊條每交點 2 組（每層 ${L.secLines} 交點 × 2）` });
 
     // 單元續接螺桿＋盤帽（系統模相鄰單元交界）
