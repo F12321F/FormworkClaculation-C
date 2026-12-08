@@ -239,6 +239,12 @@ code { font-size: .9em; }
   #planBox { order: -1; } #elevBox { order: 0; } #sectBox { order: 1; }
   #planBox, #elevBox, #sectBox { break-before: page; break-inside: avoid; }
   #planBox .zoombox.tall, #elevBox .zoombox.tall, #sectBox .zoombox.tall { height: 248mm; }
+  @page land { size: A4 landscape; margin: 10mm; }
+  @supports (page: land) { /* 寬圖自動改 A4 橫向（不支援具名頁面之瀏覽器維持直向） */
+    #planBox.land, #elevBox.land, #sectBox.land { page: land; width: 277mm; max-width: none; }
+    #layoutCard:has(#sectBox.land) .legend { page: land; } /* 圖例與斷面圖同頁 */
+  }
+  #planBox.land .zoombox.tall, #elevBox.land .zoombox.tall, #sectBox.land .zoombox.tall { height: 172mm; }
   #layoutCard .table-wrap { overflow: visible; }
   #bom { font-size: 7pt; width: 100%; }
   #bom td, #bom th { padding: .3mm 1mm; line-height: 1.25; }

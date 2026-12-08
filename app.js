@@ -131,10 +131,12 @@
       html { background: #9ca3af; }
       body { width: 190mm; margin: 4mm auto 12mm; padding: 10mm; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.35); box-sizing: content-box; position: relative; }
       .wm-page { position: absolute; }
-      #elevBox { position: relative; margin-top: 9mm; }
-      #elevBox::before { content: '— 第 2 頁 —'; position: absolute; top: -7mm; left: 0; right: 0; border-top: 2px dashed #888; text-align: center; font-size: 9pt; color: #666; padding-top: 1mm; }
-      #bomHead { position: relative; margin-top: 12mm; }
-      #bomHead::before { content: '— 第 3 頁 —'; position: absolute; top: -8mm; left: 0; right: 0; border-top: 2px dashed #888; text-align: center; font-size: 9pt; color: #666; padding-top: 1mm; font-weight: normal; }`;
+      #planBox, #elevBox, #sectBox { position: relative; margin-top: 9mm; }
+      #planBox::before, #elevBox::before, #sectBox::before { position: absolute; top: -7mm; left: 0; right: 0; border-top: 2px dashed #888; text-align: center; font-size: 9pt; color: #666; padding-top: 1mm; }
+      #planBox::before { content: '— 第 2 頁（平面圖）—'; } #elevBox::before { content: '— 第 3 頁（立面圖）—'; } #sectBox::before { content: '— 第 4 頁（斷面圖）—'; }
+      #planBox.land::before { content: '— 第 2 頁（平面圖，A4 橫向，預覽縮小顯示）—'; } #elevBox.land::before { content: '— 第 3 頁（立面圖，A4 橫向，預覽縮小顯示）—'; } #sectBox.land::before { content: '— 第 4 頁（斷面圖，A4 橫向，預覽縮小顯示）—'; }
+      #planBox.land, #elevBox.land, #sectBox.land { width: auto; }
+      #planBox.land .zoombox.tall, #elevBox.land .zoombox.tall, #sectBox.land .zoombox.tall { height: 118mm; }`;
     head.appendChild(st);
     const f = $('pvFrame');
     f.onload = () => {
@@ -852,9 +854,16 @@
     $('sect').innerHTML = WM.wrap(sv.svg, sv.vb, wmText()); zSect.setBase(...sv.vb);
     // PDF：立面、斷面各一頁 A4，同框同比例（同一 y 範圍，地面線對齊）
     {
-      const A = 190 / 248, y0 = Math.min(ev.vb[1], sv.vb[1]), y1 = Math.max(ev.vb[1] + ev.vb[3], sv.vb[1] + sv.vb[3]);
+      // 圖面頁依各案例自動取 A4 直向或橫向（可放較大者）：直向圖框 190×248、橫向 277×172 mm
+      const canLand = !!(window.CSS && CSS.supports && CSS.supports('page', 'land')); // 不支援具名頁面（橫向）之瀏覽器一律直向
+      const land = (w, h) => canLand && Math.min(277 / w, 172 / h) > Math.min(190 / w, 248 / h) * 1.02;
+      $('planBox').classList.toggle('land', land(pv.vb[2], pv.vb[3]));
+      const y0 = Math.min(ev.vb[1], sv.vb[1]), y1 = Math.max(ev.vb[1] + ev.vb[3], sv.vb[1] + sv.vb[3]);
       // 構件中心對齊於頁面中線（兩頁柱／牆中心位置相同）
       const half = (r) => Math.max(r.cx - r.vb[0], r.vb[0] + r.vb[2] - r.cx);
+      const esLand = land(2 * Math.max(half(ev), half(sv)), y1 - y0); // 立面、斷面同比例，取相同方向
+      ['elevBox', 'sectBox'].forEach((id) => $(id).classList.toggle('land', esLand));
+      const A = esLand ? 277 / 172 : 190 / 248;
       const Hc = Math.max(y1 - y0, 2 * half(ev) / A, 2 * half(sv) / A), Wc = Hc * A, yc = (y0 + y1) / 2;
       const fit = (r) => [r.cx - Wc / 2, yc - Hc / 2, Wc, Hc].map((v) => Math.round(v)).join(' ');
       printVb = { elev: fit(ev), sect: fit(sv) };
