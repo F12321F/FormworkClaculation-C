@@ -120,17 +120,19 @@
     if (gapH) { const hc = (h - 50) / 2; return R(x, y, w, hc, 'pri') + R(x, y + hc + 50, w, hc, 'pri') + R(x, y + hc, w, 50, 'bbgap'); }
     const wc = (w - 50) / 2; return R(x, y, wc, h, 'pri') + R(x + wc + 50, y, wc, h, 'pri') + R(x + wc, y, 50, h, 'bbgap');
   }
-  /** 90° 蜂巢鋼斜撐座側視（型錄：扁方管 80×40×Ø21 + 二片鐵中間距 50 × Ø21 孔；全長約 208、兩孔距 110）
-   *  扁方管插入水平蜂巢鋼中央 50 縫，以六角插銷（直立）穿蜂巢鋼小孔固定；外伸端二片鐵夾住斜撐／平台托架，以六角插銷（Ø21 孔）固定。
-   *  xo = 蜂巢鋼外緣，yc = 蜂巢鋼中心（SVG 座標），g = 朝外方向（±1）；回傳 { svg, pin: [x, y] = 外側插銷孔 } */
+  /** 90° 蜂巢鋼斜撐座側視（型錄：扁方管 80×40×Ø21 孔 + 二片鐵中間距 50 mm × Ø21 孔）
+   *  依型錄照片：扁方管插入水平蜂巢鋼中央 50 縫，以六角插銷（直立）穿蜂巢鋼小孔固定；
+   *  外端二片鐵轉 90° 向下（側視見一片），下端 Ø21 孔以六角插銷夾接斜撐。外形為示意比例。
+   *  xo = 蜂巢鋼外緣，yc = 蜂巢鋼中心（SVG 座標），g = 朝外方向（±1）；回傳 { svg, pin: [x, y] = 斜撐插銷孔 } */
+  const SEAT90 = { tubeIn: 98, tubeOut: 30, plW: 70, plDown: 130, holeDown: 95, holeX: 35, gap: 50, plT: 8 };
   function seat90(xo, yc, g, hb = 160) {
-    const X = (a, w) => (g > 0 ? xo + a : xo - a - w);
-    let svg = R(X(-98, 98 + 30), yc - 20, 128, 40, 'seat90'); // 扁方管 80×40（插入段 98＋外伸 30）
-    svg += R(X(0, 110), yc - 45, 110, 90, 'seat90 plate'); // 二片鐵（側視見一片）
-    const xi = xo - g * 50, xp = xo + g * 60;
+    const K = SEAT90, X = (a, w) => (g > 0 ? xo + a : xo - a - w);
+    let svg = R(X(-K.tubeIn, K.tubeIn + K.tubeOut), yc - 20, K.tubeIn + K.tubeOut, 40, 'seat90'); // 扁方管 80×40（插入段＋外伸段）
+    svg += R(X(0, K.plW), yc - 20, K.plW, K.plDown + 20, 'seat90 plate'); // 二片鐵向下（側視見一片）
+    const xi = xo - g * 50, xp = xo + g * K.holeX, yp = yc + K.holeDown;
     svg += R(xi - 10, yc - hb / 2 - 12, 20, hb + 24, 'seat90pin'); // 插銷（直立穿蜂巢鋼小孔）
-    svg += Ci(xp, yc, 10.5, 'seat90hole'); // Ø21 孔（斜撐插銷）
-    return { svg, pin: [xp, yc] };
+    svg += Ci(xp, yp, 10.5, 'seat90hole'); // Ø21 孔（斜撐插銷）
+    return { svg, pin: [xp, yp] };
   }
   /** 上頂樑斷面 C 135×50（腹板沿深度方向，翼板貼合板與蜂巢鋼；板厚放大示意） */
   function tbSec(x, y, w, h, cls = 'sec') {
@@ -513,16 +515,16 @@
       const zA = c.brace.z + c.wPri;
       const sR = seat90(bxO, Y(zA), 1, c.wPri), bxA = sR.pin[0]; // 上端：90° 斜撐座外側插銷孔
       const xB = bxO + c.brace.d, yB = Y(-c.prePour + 100);
-      s += braceShape(bxA, Y(zA), xB, Y(-c.prePour) - 60, c.brace);
+      s += braceShape(bxA, sR.pin[1], xB, Y(-c.prePour) - 60, c.brace);
       s += sR.svg;
       s += baseSide(xB, Y(-c.prePour));
-      seatPt = [bxA + 10, Y(zA)]; basePt = [xB, Y(-c.prePour) - 15];
+      seatPt = [bxA + 10, sR.pin[1]]; basePt = [xB, Y(-c.prePour) - 15];
       s += dimH(bxA, xB, Y(-c.prePour) + fs * 1.2, `水平距 ${Math.round(c.brace.d)}`, fs * 0.75);
       braceR = xB + 150;
       if ((c.brace.faces || 4) === 4) { // 撐四面：左側 Y 向面斜撐對稱
         const aO = -(c.dSec + c.dPri), bL = aO - c.brace.d;
         const sL = seat90(aO, Y(zA), -1, c.wPri), aL = sL.pin[0];
-        s += braceShape(aL, Y(zA), bL, Y(-c.prePour) - 60, c.brace);
+        s += braceShape(aL, sL.pin[1], bL, Y(-c.prePour) - 60, c.brace);
         s += sL.svg;
         s += baseSide(bL, Y(-c.prePour));
         s += dimH(bL, aL, Y(-c.prePour) + fs * 1.2, `水平距 ${Math.round(c.brace.d)}`, fs * 0.75);
@@ -698,11 +700,13 @@
           const offs = per === 2 ? [-Math.max(200, half - 150), Math.max(200, half - 150)] : [260];
           offs.forEach((o) => {
             const xe = dx * (ox + dp) + (dy ? o : 0), ye = dy * (oy + dp) + (dx ? o : 0);
-            // 90° 斜撐座（俯視）：二片鐵 110 長、外寬 68（9t ×2 ＋ 間距 50），斜撐自外側插銷孔（距蜂巢鋼外緣 60）接出
+            // 90° 斜撐座（俯視）：二片鐵（間距 50）自蜂巢鋼外緣伸出，斜撐自插銷孔接出（示意比例）
             const px = (a, b) => [xe + dx * a + dy * b, ye + dy * a + dx * b];
-            const q1 = px(0, -34), q2 = px(110, 34);
-            s += R(Math.min(q1[0], q2[0]), Math.min(q1[1], q2[1]), Math.abs(q2[0] - q1[0]), Math.abs(q2[1] - q1[1]), 'seat90 plate');
-            const pp = px(60, 0); s += Ci(pp[0], pp[1], 10.5, 'seat90hole');
+            [-1, 1].forEach((sd) => { // 二片鐵（俯視見兩片，中間距 50）
+              const q1 = px(0, sd * SEAT90.gap / 2), q2 = px(SEAT90.plW, sd * (SEAT90.gap / 2 + SEAT90.plT));
+              s += R(Math.min(q1[0], q2[0]), Math.min(q1[1], q2[1]), Math.abs(q2[0] - q1[0]), Math.abs(q2[1] - q1[1]), 'seat90 plate');
+            });
+            const pp = px(SEAT90.holeX, 0); s += Ci(pp[0], pp[1], 10.5, 'seat90hole');
             const x0 = pp[0], y0 = pp[1];
             const x1 = xe + dx * ext, y1 = ye + dy * ext;
             s += Ln(x0, y0, x1, y1, 'brace', 'stroke-dasharray="12 6"');
@@ -932,8 +936,8 @@
       const zA = c.brace.z, yB = Y(-c.prePour + 100);
       (symB ? [1, -1] : [1]).forEach((g) => {
         const st = c.isWall ? null : seat90(g * xo, Y(zA), g, wP);
-        const xA = st ? st.pin[0] : g * xo, xB = g * (xo + c.brace.d);
-        s += braceShape(xA, Y(zA), xB, Y(-c.prePour) - 60, c.brace);
+        const xA = st ? st.pin[0] : g * xo, yA = st ? st.pin[1] : Y(zA), xB = g * (xo + c.brace.d);
+        s += braceShape(xA, yA, xB, Y(-c.prePour) - 60, c.brace);
         if (c.brace.lower) {
           const lw = c.brace.lower, xL = g * (xo + lw.d);
           s += braceShape(xA, Y(lw.z), xL, Y(-c.prePour) - 60, lw);
@@ -942,7 +946,7 @@
         }
         if (st) s += st.svg;
         s += baseSide(xB, Y(-c.prePour));
-        if (g < 0 || !symB) { bPts.up = [xA + (xB - xA) * 0.12, Y(zA) + (yB - Y(zA)) * 0.12]; bPts.base = [xB, Y(-c.prePour) - 15]; bPts.seat = [xA, Y(zA)]; }
+        if (g < 0 || !symB) { bPts.up = [xA + (xB - xA) * 0.12, yA + (yB - yA) * 0.12]; bPts.base = [xB, Y(-c.prePour) - 15]; bPts.seat = [xA, yA]; }
         s += g > 0 ? dimH(xA, xB, Y(-c.prePour) + fs * 1.4, `水平距 ${Math.round(c.brace.d)}`, fs * 0.75) : dimH(xB, xA, Y(-c.prePour) + fs * 1.4, `水平距 ${Math.round(c.brace.d)}`, fs * 0.75);
       });
       bR = xo + c.brace.d + 150;
