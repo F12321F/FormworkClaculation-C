@@ -116,7 +116,7 @@
       width: 50,
     },
     BaseBeam: {
-      name: '蜂巢鋼 BaseBeam 160×200×3.2', depth: 200, material: 'SM490A',
+      name: '蜂巢鋼 BaseBeam 200×161×3.2t', depth: 200, material: 'SM490A',
       Fy: 355, E: 200000, A: 1655, Ag: 2300, I: 1260e4, Z: 126e3,
       Mallow: 26.8e6, Vallow: 90.9e3,
       MallowJoint: 13.0e6, VallowJoint: 90e3, // 繫接點（4 顆 A325 5/8" 螺栓）
@@ -252,7 +252,7 @@
     { key: '2C100', label: '雙 C 槽鋼 2C100×50', channel: 'C100', count: 2 },
     { key: '2C125', label: '雙 C 槽鋼 2C125×65', channel: 'C125', count: 2 },
     { key: '2C150', label: '雙 C 槽鋼 2C150×75', channel: 'C150', count: 2 },
-    { key: 'BaseBeam', label: '蜂巢鋼 BaseBeam 160×200', sucoot: 'BaseBeam' },
+    { key: 'BaseBeam', label: '蜂巢鋼 BaseBeam 200×161', sucoot: 'BaseBeam' },
   ];
 
   /**

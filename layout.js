@@ -113,6 +113,12 @@
     return { pieces, total: pieces.reduce((a, b) => a + b, 0) };
   }
 
+  /** Top Beam Clip：每支上頂樑與每支蜂巢鋼交點 2 組；搭接段內兩支上頂樑並排，各自與蜂巢鋼交點皆 2 組
+   *  @param sec {pieces, starts}  @param pos 蜂巢鋼位置（同軸向）  @returns 每條上頂樑線之組數 */
+  function clipsPerLine(sec, pos) {
+    const starts = sec.starts || [0];
+    return 2 * sec.pieces.reduce((n, l, i) => { const a = starts[i] ?? 0; return n + pos.filter((z) => z >= a - 1 && z <= a + l + 1).length; }, 0);
+  }
   /**
    * 搭接組合（構件不能對接續接時，如上頂樑）：上下兩支重疊 lap 以上，
    * 搭接段由主墊條壓住。下段取最長標準長度，最上一支取足夠之最短長度，
@@ -457,7 +463,7 @@
       tieX: priX, tieY: null, tieWidth: tribMax, tiesPerLevel: priX.length, tieLen,
       priZ: [], levels: tieZ.length, secLines: rows,
       pri, priNeed, splicesPerBeam, beamsPerLevel: 2, splices: splicesPerBeam * priX.length * 2,
-      quantities: { plywood: ply, secondary: secCount, primary: priCount, ties: priX.length * tieZ.length, beamClips: secZ.length * priX.length * 2 * 2 },
+      quantities: { plywood: ply, secondary: secCount, primary: priCount, ties: priX.length * tieZ.length, beamClips: rows * clipsPerLine(sec, priX) },
     };
   }
 
@@ -869,7 +875,7 @@
       pri, priNeed, splicesPerBeam, beamsPerLevel,
       splices: splicesAll, corner,
       quantities: {
-        plywood: ply,
+        plywood: ply, beamClips: corner ? 0 : secLines * clipsPerLine(sec, priZ),
         secondary: secCount,
         primary: priCount,
         ties: tiesPerLevel * levels,

@@ -793,14 +793,14 @@
     const shortName = (s) => s.name.replace(/（.*）/, '');
     const names = {
       ply: [`${thkName} t=${t}`, `${size.w}×${size.l}（${orientName}）`],
-      sec: [`次墊條 ${shortName(secondary)}`, `間距 ≤ ${Math.round(L.s1act)}，長 ${secPieces}`],
-      pri: [`主墊條 ${shortName(primary)}`, `間距 ≤ ${Math.round(L.s2act)}，長 ${priPieces}`],
-      nut: o.tieOpt && o.tieOpt.plate ? [`盤帽 ${o.tieOpt.plate.code}`, `${o.tieOpt.thread} Ø${o.tieOpt.dia}，${L.oneSide ? "螺桿外端 1 個" : "螺桿兩端各 1 個"}`] : ['盤帽／螺帽', L.oneSide ? "螺桿外端 1 個" : "螺桿兩端各 1 個"],
-      base: ['斜撐底座 200×161×10t', '插銷 ×1，膨脹螺絲 by site'],
-      seat: ['90° 蜂巢鋼斜撐座', '六角插銷 ×2'],
-      cornerRod: L.corner ? [`角隅斜拉螺桿${o.tieOpt ? ` ${o.tieOpt.code} Ø${o.tieOpt.dia}` : '（五分）'} 長度不拘（約 ${L.corner.rodLen} 以上）`, `每層 2 支，對穿斜拉桿座，兩端${o.tieOpt && o.tieOpt.plate ? `盤帽 ${o.tieOpt.plate.code}` : '盤帽'}`] : null,
-      joint: L.joints && L.joints.length ? [`單元續接螺桿${o.tieOpt ? ` ${o.tieOpt.code}` : ''}（長度不拘）`, `每交界 ${L.linkZ.length} 處，穿兩排蜂巢鋼大孔，兩端${o.tieOpt && o.tieOpt.plate ? `盤帽 ${o.tieOpt.plate.code}` : '盤帽'}`] : null,
-      tie: [o.tieOpt ? `螺桿${o.tieOpt.code} Ø${o.tieOpt.dia}` : '繫桿', L.wall ? `每支蜂巢鋼 ${L.levels} 支，長${L.oneSide ? '' : '約'} ${Math.ceil(L.tieLen / 50) * 50}${L.oneSide ? '，內端焊牆內鋼筋' : ''}` : `每層 ${L.tiesPerLevel} 支，長約 ${Math.ceil(L.tieLen / 50) * 50}`],
+      sec: [`次墊條 ${shortName(secondary)}`, `間距 ≤ ${Math.round(L.s1act)}`, `長 ${secPieces}`],
+      pri: [`主墊條 ${shortName(primary)}`, `間距 ≤ ${Math.round(L.s2act)}`, `長 ${priPieces}`],
+      nut: o.tieOpt && o.tieOpt.plate ? [`盤帽 ${o.tieOpt.plate.code}`, `${o.tieOpt.thread} Ø${o.tieOpt.dia}`] : ['盤帽／螺帽'],
+      base: ['斜撐底座 200×161×10t'],
+      seat: ['90° 蜂巢鋼斜撐座'],
+      cornerRod: L.corner ? [`角隅斜拉螺桿${o.tieOpt ? ` ${o.tieOpt.code} Ø${o.tieOpt.dia}` : '（五分）'}`, `長約 ${L.corner.rodLen} 以上`] : null,
+      joint: L.joints && L.joints.length ? [`單元續接螺桿${o.tieOpt ? ` ${o.tieOpt.code}` : ''}`, '長度不拘'] : null,
+      tie: [o.tieOpt ? `螺桿${o.tieOpt.code} Ø${o.tieOpt.dia}` : '繫桿', `長${L.oneSide ? '' : '約'} ${Math.ceil(L.tieLen / 50) * 50}`],
     };
     const dc = {
       isWall: c.isWall, B: c.B * 1000, D: c.D * 1000, prePour: Math.round((c.pre - c.lap) * 1000), Htotal: c.Htot * 1000,
@@ -995,8 +995,7 @@
       const land = (w, h) => canLand && Math.min(277 / w, 172 / h) > Math.min(190 / w, 248 / h) * 1.02;
       $('planBox').classList.toggle('land', land(pv.vb[2], pv.vb[3]));
       const y0 = Math.min(ev.vb[1], sv.vb[1]), y1 = Math.max(ev.vb[1] + ev.vb[3], sv.vb[1] + sv.vb[3]);
-      // 構件中心對齊於頁面中線（兩頁柱／牆中心位置相同）
-      const half = (r) => Math.max(r.cx - r.vb[0], r.vb[0] + r.vb[2] - r.cx);
+      const half = (r) => r.vb[2] / 2; // 圖面內容置中於頁面
       // 牆很長時立面遠寬於斷面，強制同比例會讓斷面縮得很小：寬度差超過 1.6 倍時兩頁各自依圖面放大（仍同 y 中線）
       const wE = 2 * half(ev), wS = 2 * half(sv), same = Math.max(wE, wS) <= 1.6 * Math.max(Math.min(wE, wS), y1 - y0);
       const fitOf = (wList) => {
@@ -1006,7 +1005,7 @@
       };
       const fE = fitOf(same ? [wE, wS] : [wE]), fS = same ? fE : fitOf([wS]), yc = (y0 + y1) / 2;
       $('elevBox').classList.toggle('land', fE.ld); $('sectBox').classList.toggle('land', fS.ld);
-      const fit = (r, f) => [r.cx - f.Wc / 2, yc - f.Hc / 2, f.Wc, f.Hc].map((v) => Math.round(v)).join(' ');
+      const fit = (r, f) => [r.vb[0] + r.vb[2] / 2 - f.Wc / 2, yc - f.Hc / 2, f.Wc, f.Hc].map((v) => Math.round(v)).join(' ');
       printVb = { elev: fit(ev, fE), sect: fit(sv, fS) };
     }
 
@@ -1120,10 +1119,10 @@
       items.push({ key: 'cornerNut', name: `${nutName}（角隅斜拉）`, spec: o.tieOpt ? `${o.tieOpt.thread} Ø${o.tieOpt.dia}（與螺桿同牙型）` : '配螺桿', qty: K.nuts * nl, unit: '個', note: '每支斜拉螺桿兩端各 1' });
     }
 
-    // Top Beam Clip：主墊條（蜂巢鋼）與次墊條（上頂樑）每交點 2 組（垂直模夾具一接點 2 顆），柱模各型式及牆模皆列
-    const clipN = L.wall ? (L.quantities.beamClips || 0) : (L.secLines || 0) * (L.levels || 0) * 2;
+    // Top Beam Clip：每支上頂樑與蜂巢鋼交點 2 組；搭接段兩支上頂樑並排，各自 2 組（L 型柱模維持每交點 2 組）
+    const clipN = L.quantities.beamClips || (L.secLines || 0) * (L.levels || 0) * 2;
     if (clipN) items.push({ key: 'beamClip', name: 'Top Beam Clip（上頂樑夾具）', spec: '上頂樑固定於蜂巢鋼（蜂巢鋼用）', qty: clipN, unit: '組',
-      note: L.wall ? `直立蜂巢鋼與上頂樑每交點 2 組（上頂樑 ${L.secZ.length} 列 × 蜂巢鋼 ${L.priX.length} 支${L.sides === 1 || L.oneSide ? '' : ' × 兩面'} × 2）` : `主墊條與次墊條每交點 2 組（每層 ${L.secLines} 交點 × 2）` });
+      note: L.wall ? `直立蜂巢鋼與上頂樑每交點 2 組（上頂樑 ${L.secZ.length} 列 × 蜂巢鋼 ${L.priX.length} 支${L.sides === 1 || L.oneSide ? '' : ' × 兩面'} × 2）` : (() => { const per = L.secLines ? clipN / L.secLines / 2 : 0, lapX = per - (L.levels || 0); return `每支上頂樑與蜂巢鋼交點 2 組（上頂樑 ${L.secLines} 列 ×（${L.levels} 層${lapX > 0 ? `＋搭接段並排 ${lapX} 層` : ''}）× 2）`; })() });
 
     // 單元續接螺桿＋盤帽（系統模相鄰單元交界）
     if (L.quantities.jointRods) {

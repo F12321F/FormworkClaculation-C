@@ -39,7 +39,7 @@
     let s = Ln(x1, y1, x2, y2, 'leader') + `<circle cx="${r1(x1)}" cy="${r1(y1)}" r="${r1(fs * 0.18)}" class="leaderdot"/>`;
     const dx = anchor === 'end' ? -fs * 0.3 : fs * 0.3;
     lines.forEach((l, i) => {
-      s += T(x2 + dx, y2 + (i - (lines.length - 1) / 2) * fs * 1.2, l, { size: fs, anchor, cls: i ? 'lbl2' : 'lbl' });
+      s += T(x2 + dx, y2 + (i - (lines.length - 1) / 2) * fs * 1.2, l, { size: fs, anchor, cls: i < (lines.nb || 1) ? 'lbl' : 'lbl2' });
     });
     return s;
   }
@@ -68,9 +68,35 @@
     const tw = (t) => [...String(t)].reduce((a, ch) => a + (/[\u2e80-\uffef]/.test(ch) ? 1 : 0.58), 0);
     return items.reduce((m, it) => Math.max(m, ...it.lines.map((l) => tw(l) * (it.size || fs))), 0) + fs * 0.8;
   }
+  /** 標註過長自動分行：超過 LBL_MAX 字寬時，於「，、＋+ ／」或空白處（取最接近中間者）斷開 */
+  const LBL_MAX = 13;
+  const twid = (t) => [...String(t)].reduce((a, ch) => a + (/[\u2e80-\uffef]/.test(ch) ? 1 : 0.58), 0);
+  function wrapLine(l) {
+    if (twid(l) <= LBL_MAX) return [l];
+    const ch = [...l], mid = twid(l) / 2, tot = twid(l), cand = [];
+    let w = 0;
+    ch.forEach((c, i) => {
+      w += twid(c);
+      if (i === 0 || i === ch.length - 1) return;
+      if ('，、 '.includes(c)) cand.push({ cut: i + 1, w, pri: c === ' ' ? 0 : 1 }); // 斷在符號／空白之後
+      else if ('＋+／（'.includes(c)) cand.push({ cut: i, w: w - twid(c), pri: 2 }); // 斷在符號之前
+    });
+    // 優先：兩段都不超過上限者，依空白 > 標點 > 加號，再取最接近中間
+    const fit = cand.filter((k) => k.w <= LBL_MAX && tot - k.w <= LBL_MAX);
+    const pick = (fit.length ? fit : cand).sort((a, b) => (fit.length ? a.pri - b.pri : 0) || Math.abs(a.w - mid) - Math.abs(b.w - mid))[0];
+    const best = pick ? pick.cut : -1;
+    if (best < 0) return [l];
+    const a = ch.slice(0, best).join('').replace(/[，、 ]+$/, ''), b = ch.slice(best).join('').trim();
+    return [...wrapLine(a), ...wrapLine(b)];
+  }
+  function wrapLines(lines) {
+    const head = wrapLine(lines[0] ?? ''), out = [...head, ...lines.slice(1).flatMap(wrapLine)];
+    out.nb = head.length;
+    return out;
+  }
   function labelColumn(items, lx, fs, opt = {}) {
     const sl = opt.slant ?? fs * 0.9; // 引線斜拉（標註略高於目標點），不與水平構件／尺寸延伸線重疊
-    const all = items.map((it) => ({ ...it, ty: it.ty ?? it.y - sl }));
+    const all = items.map((it) => ({ ...it, lines: wrapLines(it.lines), ty: it.ty ?? it.y - sl }));
     const R = opt.rx != null ? all.filter((it) => it.side === 'R' || (it.side !== 'L' && opt.rx - it.x < it.x - lx)) : [];
     const Lft = all.filter((it) => !R.includes(it));
     lastSpan = labelSpan(Lft, fs); lastSpanR = R.length ? labelSpan(R, fs) : 0;
@@ -120,19 +146,20 @@
     if (gapH) { const hc = (h - 50) / 2; return R(x, y, w, hc, 'pri') + R(x, y + hc + 50, w, hc, 'pri') + R(x, y + hc, w, 50, 'bbgap'); }
     const wc = (w - 50) / 2; return R(x, y, wc, h, 'pri') + R(x + wc + 50, y, wc, h, 'pri') + R(x + wc, y, 50, h, 'bbgap');
   }
-  /** 90° 蜂巢鋼斜撐座側視（型錄：扁方管 80×40×Ø21 孔 + 二片鐵中間距 50 mm × Ø21 孔）
-   *  依型錄照片：扁方管插入水平蜂巢鋼中央 50 縫，以六角插銷（直立）穿蜂巢鋼小孔固定；
-   *  外端二片鐵轉 90° 向下（側視見一片），下端 Ø21 孔以六角插銷夾接斜撐。外形為示意比例。
+  /** 90° 蜂巢鋼斜撐座側視（依公司圖塊尺寸）：端板 100×100×15t 貼蜂巢鋼外緣；扁方管 50×40 自端板伸出 80 插入水平蜂巢鋼縫，
+   *  距端板 40 之 Ø21 孔以六角插銷（直立）穿蜂巢鋼小孔；端板另一側二片鐵 80×50×9t（內淨距 50）直線伸出，
+   *  距端板 55 之 Ø21 孔以六角插銷（軸線與前者垂直）夾接斜撐。
    *  xo = 蜂巢鋼外緣，yc = 蜂巢鋼中心（SVG 座標），g = 朝外方向（±1）；回傳 { svg, pin: [x, y] = 斜撐插銷孔 } */
-  const SEAT90 = { tubeIn: 98, tubeOut: 30, plW: 70, plDown: 130, holeDown: 95, holeX: 35, gap: 50, plT: 8 };
+  const SEAT90 = { endB: 100, endT: 15, tubeL: 80, tubeH: 40, tubeW: 50, tubePin: 40, plL: 80, plH: 50, plT: 9, gap: 50, hole: 55 };
   function seat90(xo, yc, g, hb = 160) {
     const K = SEAT90, X = (a, w) => (g > 0 ? xo + a : xo - a - w);
-    let svg = R(X(-K.tubeIn, K.tubeIn + K.tubeOut), yc - 20, K.tubeIn + K.tubeOut, 40, 'seat90'); // 扁方管 80×40（插入段＋外伸段）
-    svg += R(X(0, K.plW), yc - 20, K.plW, K.plDown + 20, 'seat90 plate'); // 二片鐵向下（側視見一片）
-    const xi = xo - g * 50, xp = xo + g * K.holeX, yp = yc + K.holeDown;
+    let svg = R(X(-K.tubeL, K.tubeL), yc - K.tubeH / 2, K.tubeL, K.tubeH, 'seat90'); // 扁方管（插入蜂巢鋼縫）
+    svg += R(X(K.endT, K.plL), yc - K.plH / 2, K.plL, K.plH, 'seat90 plate'); // 二片鐵（側視見一片）
+    svg += R(X(0, K.endT), yc - K.endB / 2, K.endT, K.endB, 'seat90'); // 端板
+    const xi = xo - g * K.tubePin, xp = xo + g * (K.endT + K.hole);
     svg += R(xi - 10, yc - hb / 2 - 12, 20, hb + 24, 'seat90pin'); // 插銷（直立穿蜂巢鋼小孔）
-    svg += Ci(xp, yp, 10.5, 'seat90hole'); // Ø21 孔（斜撐插銷）
-    return { svg, pin: [xp, yp] };
+    svg += Ci(xp, yc, 10.5, 'seat90hole'); // Ø21 孔（斜撐插銷）
+    return { svg, pin: [xp, yc] };
   }
   /** 上頂樑斷面 C 135×50（腹板沿深度方向，翼板貼合板與蜂巢鋼；板厚放大示意） */
   function tbSec(x, y, w, h, cls = 'sec') {
@@ -375,13 +402,13 @@
     if (L.units) {
       const u0 = L.units[0], sg = u0.segs[0];
       const zc = L.chanTop;
-      items.push({ x: (u0.bbX[sg.i0] + u0.bbX[sg.i1]) / 2 - sg.chan / 4, y: Y(zc + 37), lines: [`槽鋼 75×40 ${[...new Set(L.units.flatMap((u) => u.chans.map((c) => `L${c.len}`)))].join('／')}`, `鎖${L.chanBottom ? '頂、底' : '頂'}端封板，每處 2 組${L.units.some((u) => u.chans.some((c) => c.shifted) || u.chans.length > 1) ? '（共用／內移 1 組）' : '螺絲'}`], size: fs * 0.85 });
+      items.push({ x: (u0.bbX[sg.i0] + u0.bbX[sg.i1]) / 2 - sg.chan / 4, y: Y(zc + 37), lines: [`槽鋼 75×40 ${[...new Set(L.units.flatMap((u) => u.chans.map((c) => `L${c.len}`)))].join('／')}`, `鎖${L.chanBottom ? '頂、底' : '頂'}端封板`], size: fs * 0.85 });
       if (L.pipeZ.length) {
         const zp = L.pipeZ[L.pipeZ.length - 1];
-        items.push({ x: (u0.bbX[sg.i0] + u0.bbX[sg.i1]) / 2, y: Y(zp), lines: [`蜂巢鋼緊結＋鋼管 ${[...new Set(L.units.flatMap((u) => u.pipes.map((c) => `L${c.len}`)))].join('／')}`, `${L.pipeZ.length} 層，插銷固定於小孔`], size: fs * 0.85 });
+        items.push({ x: (u0.bbX[sg.i0] + u0.bbX[sg.i1]) / 2, y: Y(zp), lines: ['蜂巢鋼緊結＋鋼管', `${[...new Set(L.units.flatMap((u) => u.pipes.map((c) => `L${c.len}`)))].join('／')}，${L.pipeZ.length} 層`], size: fs * 0.85 });
         if (L.pipeZ.length > 1) {
           const za = L.pipeZ[0], zb2 = L.pipeZ[1];
-          items.push({ x: (u0.bbX[sg.i0] + u0.bbX[sg.i1]) / 2, y: Y((za + zb2) / 2), lines: [`斜拉鋼管 L${sg.diags[0].len}`, '相鄰兩層間各 1 支，萬向活扣'], size: fs * 0.85 });
+          items.push({ x: (u0.bbX[sg.i0] + u0.bbX[sg.i1]) / 2, y: Y((za + zb2) / 2), lines: ['斜拉鋼管', `L${sg.diags[0].len}`], size: fs * 0.85 });
         }
       }
     }
@@ -391,14 +418,14 @@
     }
     if (c.brace && c.brace.wall) {
       const bx = c.brace.x[0];
-      items.push({ x: bx, y: Y(c.brace.z), lines: [`${c.brace.label}${c.brace.lower ? `＋下支 ${c.brace.lower.label.replace('蜂巢鋼斜撐 ', '').replace('可調斜撐桿 ', '可調 ')}` : ''}`, `${c.brace.nSide || c.brace.n} 排 × ${c.brace.perRow || 1} 支（${c.brace.sides === 2 ? '每側，雙側' : '單側'}），上端距底 ${Math.round(c.brace.z)}${c.brace.lower ? `／${Math.round(c.brace.lower.z)}` : ''} 插銷接蜂巢鋼`], size: fs * 0.85 });
+      items.push({ x: bx, y: Y(c.brace.z), lines: [`${c.brace.label}${c.brace.lower ? `＋下支 ${c.brace.lower.label.replace('蜂巢鋼斜撐 ', '').replace('可調斜撐桿 ', '可調 ')}` : ''}`, `上端距底 ${Math.round(c.brace.z)}${c.brace.lower ? `／${Math.round(c.brace.lower.z)}` : ''}`], size: fs * 0.85 });
       items.push({ x: bx + 60, y: Y(-c.prePour) - 15, lines: c.names.base, size: fs * 0.85 });
     }
     items.push({ x: xR, y: Y(L.tieZ[0]), lines: c.names.nut, size: fs * 0.85, side: 'R' });
-    if (c.plat && c.plat.wall && c.plat.z.length) items.push({ side: 'R', x: xR, y: Y(c.plat.z[0] + 50), lines: [`施工平台 ${c.plat.z.length} 層 × ${c.plat.perLv} 支`, `距底 ${c.plat.z.map(Math.round).join('／')}，插銷 ×1 鎖蜂巢鋼小孔`], size: fs * 0.85 });
+    if (c.plat && c.plat.wall && c.plat.z.length) items.push({ side: 'R', x: xR, y: Y(c.plat.z[0] + 50), lines: [`施工平台 ${c.plat.z.length} 層`, `距底 ${c.plat.z.map(Math.round).join('／')}`], size: fs * 0.85 });
     if (L.sec.laps && L.sec.laps.length) {
       const lp = L.sec.laps[0];
-      items.push({ x: (lp.z0 + lp.z1) / 2, y: Y(L.secZ[1]), lines: [`上頂樑並排搭接 ${Math.round(lp.len)}`, '（2 支直立蜂巢鋼壓住）'], size: fs * 0.85 });
+      items.push({ x: (lp.z0 + lp.z1) / 2, y: Y(L.secZ[1]), lines: ['上頂樑並排搭接', `搭接長 ${Math.round(lp.len)}`], size: fs * 0.85 });
     }
     if (timber.length) {
       const [tz, t0, t1] = timber[0];
@@ -571,12 +598,12 @@
     ];
     if (L.priZ.length > 1 && !(L.corner && !inside)) items.push({ x: tL, y: Y(L.priZ[0]), lines: c.names.nut, size: fs * 0.85 });
     if (seatPt) {
-      items.push({ x: seatPt[0], y: seatPt[1], lines: [c.brace.label, `L≈${(c.brace.len / 1000).toFixed(2)} m，夾角 ${c.brace.ang}°`, '90° 斜撐座＋六角插銷 ×2'], size: fs * 0.85 });
+      items.push({ x: seatPt[0], y: seatPt[1], lines: [c.brace.label, `L≈${(c.brace.len / 1000).toFixed(2)} m，夾角 ${c.brace.ang}°`], size: fs * 0.85 });
       items.push({ x: basePt[0], y: basePt[1], lines: c.names.base, size: fs * 0.85 });
     }
     if (L.sec.laps && L.sec.laps.length) {
       const lp = L.sec.laps[0];
-      items.push({ x: f.secX[0] + 25, y: Y(lp.z0 + lp.len * 0.5), lines: [`上頂樑並排搭接 ${Math.round(lp.len)}`, '（2 排蜂巢鋼壓住搭接段）'], size: fs * 0.85 });
+      items.push({ x: f.secX[0] + 25, y: Y(lp.z0 + lp.len * 0.5), lines: ['上頂樑並排搭接', `搭接長 ${Math.round(lp.len)}`], size: fs * 0.85 });
     }
     if (timber.length) {
       const [tx, t0, t1] = timber[0];
@@ -700,13 +727,12 @@
           const offs = per === 2 ? [-Math.max(200, half - 150), Math.max(200, half - 150)] : [260];
           offs.forEach((o) => {
             const xe = dx * (ox + dp) + (dy ? o : 0), ye = dy * (oy + dp) + (dx ? o : 0);
-            // 90° 斜撐座（俯視）：二片鐵（間距 50）自蜂巢鋼外緣伸出，斜撐自插銷孔接出（示意比例）
-            const px = (a, b) => [xe + dx * a + dy * b, ye + dy * a + dx * b];
-            [-1, 1].forEach((sd) => { // 二片鐵（俯視見兩片，中間距 50）
-              const q1 = px(0, sd * SEAT90.gap / 2), q2 = px(SEAT90.plW, sd * (SEAT90.gap / 2 + SEAT90.plT));
-              s += R(Math.min(q1[0], q2[0]), Math.min(q1[1], q2[1]), Math.abs(q2[0] - q1[0]), Math.abs(q2[1] - q1[1]), 'seat90 plate');
-            });
-            const pp = px(SEAT90.holeX, 0); s += Ci(pp[0], pp[1], 10.5, 'seat90hole');
+            // 90° 斜撐座（俯視）：端板 100×15、二片鐵 80 長（內淨距 50、厚 9）自端板外伸，斜撐自插銷孔接出
+            const K9 = SEAT90, px = (a, b) => [xe + dx * a + dy * b, ye + dy * a + dx * b];
+            const rect = (a1, b1, a2, b2, cls) => { const q1 = px(a1, b1), q2 = px(a2, b2); return R(Math.min(q1[0], q2[0]), Math.min(q1[1], q2[1]), Math.abs(q2[0] - q1[0]), Math.abs(q2[1] - q1[1]), cls); };
+            s += rect(0, -K9.endB / 2, K9.endT, K9.endB / 2, 'seat90');
+            [-1, 1].forEach((sd) => { s += rect(K9.endT, sd * K9.gap / 2, K9.endT + K9.plL, sd * (K9.gap / 2 + K9.plT), 'seat90 plate'); });
+            const pp = px(K9.endT + K9.hole, 0); s += Ci(pp[0], pp[1], 10.5, 'seat90hole');
             const x0 = pp[0], y0 = pp[1];
             const x1 = xe + dx * ext, y1 = ye + dy * ext;
             s += Ln(x0, y0, x1, y1, 'brace', 'stroke-dasharray="12 6"');
@@ -742,9 +768,9 @@
       const lx = -(rodX) - bE - fs * 1.5, rxP = rgt + bE + fs * 4;
       const cornerItems = K ? [
         { x: cornerPts.tl.rod[0], y: cornerPts.tl.rod[1], lines: c.names.cornerRod, size: fs * 0.85 },
-        { x: cornerPts.tl.seat[0], y: cornerPts.tl.seat[1], lines: ['斜拉桿座 75×45×Ø21', '插入蜂巢鋼端，六角插銷 ×1'], size: fs * 0.85 },
-        { x: cornerPts.conn[0], y: cornerPts.conn[1], lines: ['矩形連接器 200×200', '每面 5/8" A325 螺栓 ×4'], size: fs * 0.85, side: 'R' },
-        ...(K.chans ? [{ x: cornerPts.chan[0], y: cornerPts.chan[1], lines: [`槽鋼 75×40×5×7 L${K.chanLen}（四角各 1）`, `鎖各層主墊條，每處螺栓 ×${K.chanBoltsPer}`], size: fs * 0.85 }] : []),
+        { x: cornerPts.tl.seat[0], y: cornerPts.tl.seat[1], lines: ['斜拉桿座', '扁方管 75×45×Ø21'], size: fs * 0.85 },
+        { x: cornerPts.conn[0], y: cornerPts.conn[1], lines: ['矩形連接器', '200×200'], size: fs * 0.85, side: 'R' },
+        ...(K.chans ? [{ x: cornerPts.chan[0], y: cornerPts.chan[1], lines: ['槽鋼 75×40×5×7', `L${K.chanLen}`], size: fs * 0.85 }] : []),
       ] : [];
       s += labelColumn([
         ...cornerItems,
@@ -752,9 +778,9 @@
         { x: -priLen / 2 + fs, y: -oy - dp / 2, lines: c.names.pri },
         { x: -B / 2 - t + fX.secX[1], y: -D / 2 - t - ds / 2, lines: c.names.sec },
         { x: -B / 2 + 60, y: -D / 2 - t / 2, lines: c.names.ply },
-        ...(K ? [] : [{ x: -ox - dp / 2, y: D / 4, lines: ['Y 向蜂巢鋼（虛線）', `與 X 向上下錯開 ${c.wPri} mm`], size: fs * 0.85 }]),
+        ...(K ? [] : [{ x: -ox - dp / 2, y: D / 4, lines: ['Y 向蜂巢鋼（虛線）', `上下錯開 ${c.wPri}`], size: fs * 0.85 }]),
         ...(cornerOnly ? [] : [{ x: xs[xs.length - 1], y: oy + dp + 15, lines: c.names.nut, size: fs * 0.85, side: 'R' }]),
-        ...(bLine ? [{ x: bLine[0], y: bLine[1], lines: [c.brace.label, `${c.names.seat[0]}＋${c.names.seat[1]}`], size: fs * 0.85 },
+        ...(bLine ? [{ x: bLine[0], y: bLine[1], lines: [c.brace.label, c.names.seat[0]], size: fs * 0.85 },
           { x: bBase[0], y: bBase[1], lines: c.names.base, size: fs * 0.85 }] : []),
       ], lx, fs, { rx: rxP, clearAt: (y) => (Math.abs(y) <= priLen / 2 + 60 ? rgt : (Math.abs(y) <= rodY + 60 ? rgt - 120 : -Infinity)) });
       s += T(0, 0, `柱 ${B}×${D}`, { size: fs * 1.2, cls: 'title' });
@@ -807,7 +833,7 @@
         s += R(x0 + x - 100, g > 0 ? yA + ext - 80 : -(yA + ext + 81), 200, 161, 'bracebase');
         if (!bpt && g > 0) bpt = [x0 + x, yA + ext / 2, x0 + x - 100, yA + ext];
       }));
-      s += T(x0 + show / 2, yA + ext + 81 + fs * 1.4, `${c.brace.label}（${c.brace.sides === 2 ? '雙側' : '單側'}，每單元 2 排、每側共 ${c.brace.nSide} 排 × ${c.brace.perRow || 1} 支，水平距 ${Math.round(c.brace.d)}${c.brace.d > 2500 ? '，示意縮短' : ''}）`, { size: fs * 0.75, cls: 'bracet' });
+      s += T(x0 + show / 2, yA + ext + 81 + fs * 1.4, `斜撐水平距 ${Math.round(c.brace.d)}${c.brace.d > 2500 ? '（示意縮短）' : ''}`, { size: fs * 0.75, cls: 'bracet' });
       bExt = ext + 200 + fs * 2;
       if (c.brace.sides === 2) tExt = ext + 200;
     }
@@ -824,8 +850,8 @@
       { x: x0 + Math.min(px[0] + 300, show * 0.4), y: sgP * (tw / 2 + t / 2), lines: c.names.ply },
       { x: x0 + pR, y: one ? (yIn + tw / 2) / 2 : tw / 2 + t + ds + dp + 60, lines: c.names.tie, size: fs * 0.9, side: 'R' },
       { x: x0 + pR + 50, y: sgP * (tw / 2 + t + ds + dp + 7), lines: c.names.nut, size: fs * 0.85, side: 'R' },
-      ...(one ? [{ x: x0 + (px[1] ?? px[0]), y: yIn, lines: ['螺桿內端焊牆內鋼筋', '焊接 by site'], size: fs * 0.85 }, { x: x0 + 150, y: -tw / 2 - exD / 2, lines: ['既有結構／土壁（背側不設模板）'], size: fs * 0.85 }] : []),
-      ...(bpt ? [{ x: bpt[0], y: bpt[1], lines: [c.brace.label, `每單元 2 排 × ${c.brace.perRow || 1} 支，上端插銷接直立蜂巢鋼`], size: fs * 0.85 },
+      ...(one ? [{ x: x0 + (px[1] ?? px[0]), y: yIn, lines: ['螺桿內端焊牆內鋼筋', '（by site）'], size: fs * 0.85 }, { x: x0 + 150, y: -tw / 2 - exD / 2, lines: ['既有結構／土壁（背側不設模板）'], size: fs * 0.85 }] : []),
+      ...(bpt ? [{ x: bpt[0], y: bpt[1], lines: [c.brace.label], size: fs * 0.85 },
         { x: bpt[2], y: bpt[3], lines: c.names.base, size: fs * 0.85 }] : []),
     ], lx, fs, { rx: rxPW });
     s += T(0, -top + fs * 4 + bExt, c.title + `（剖於螺桿高度，顯示 ${show} mm 段）`, { size: fs * 1.2, cls: 'title' });
@@ -968,26 +994,25 @@
       { x: sgS * (xc + t / 2), y: Y(c.isWall ? L.secZ[1] + (L.secZ[2] - L.secZ[1]) / 2 : between(0)), lines: c.names.ply },
       { x: -xc / 2, y: Y(H * 0.15), lines: [c.isWall ? '混凝土牆' : '混凝土柱'], size: fs * 0.85 },
       ...(cornerOnly ? [] : [{ x: sgS * (xo + 7), y: Y(tz[Math.max(0, k - 1)]), lines: c.names.nut, size: fs * 0.85, side: sgS > 0 ? 'R' : undefined }]),
-      ...(one ? [{ x: xIn, y: Y(tz[Math.min(tz.length - 1, k + 1)]), lines: ['螺桿內端焊牆內鋼筋', '焊接 by site'], size: fs * 0.85 },
+      ...(one ? [{ x: xIn, y: Y(tz[Math.min(tz.length - 1, k + 1)]), lines: ['螺桿內端焊牆內鋼筋', '（by site）'], size: fs * 0.85 },
         { x: -xc - exW / 2, y: Y(H * 0.6), lines: ['既有結構／土壁', '背側不設模板'], size: fs * 0.85 }] : []),
     ];
     if (L.units) {
       const zp = L.pipeZ[Math.min(1, L.pipeZ.length - 1)];
-      if (zp != null) items.push({ x: sgS * (xo + 85), y: Y(zp), lines: [`蜂巢鋼緊結＋鋼管 Ø48.6（${L.pipeZ.length} 層）`, '緊結以六角插銷 ×1 鎖蜂巢鋼小孔'], size: fs * 0.85, side: sgS > 0 ? 'R' : undefined });
-      items.push({ x: sgS * (xo - dp / 2), y: Y(L.chanTop + 20), lines: [`槽鋼 75×40 鎖${L.chanBottom ? '頂、底' : '頂'}端封板`, '固定蜂巢鋼間距'], size: fs * 0.85 });
+      if (zp != null) items.push({ x: sgS * (xo + 85), y: Y(zp), lines: ['蜂巢鋼緊結＋鋼管 Ø48.6', `${L.pipeZ.length} 層`], size: fs * 0.85, side: sgS > 0 ? 'R' : undefined });
+      items.push({ x: sgS * (xo - dp / 2), y: Y(L.chanTop + 20), lines: ['槽鋼 75×40', `鎖${L.chanBottom ? '頂、底' : '頂'}端封板`], size: fs * 0.85 });
     }
     if (c.plat && c.plat.z.length) {
       const gP = c.plat.wall && !symP ? 1 : -1, zz = c.plat.wall ? c.plat.z[0] : c.plat.z[0] + wP / 2;
-      items.push({ x: gP * (xo + c.plat.arm + 25), y: Y(zz), lines: [`施工平台 托架 □80×40×4t，${c.plat.z.length} 層`, `${c.plat.wall ? '舌板插入蜂巢鋼縫，插銷 ×1 鎖小孔' : '90° 斜撐座＋插銷 ×1'}；立桿 1.5 m＋扶手 ×2`], size: fs * 0.85, side: gP > 0 ? 'R' : 'L' });
+      items.push({ x: gP * (xo + c.plat.arm + 25), y: Y(zz), lines: [`施工平台 ${c.plat.z.length} 層`, '托架 □80×40×4t', '立桿 L1500'], size: fs * 0.85, side: gP > 0 ? 'R' : 'L' });
     }
     if (bPts.up) {
       const bs = bPts.up[0] > 0 ? 'R' : 'L', lw = c.brace.lower;
       items.push({ x: bPts.up[0], y: bPts.up[1], side: bs, size: fs * 0.85, lines: [
         `${c.brace.label}${lw ? `＋${lw.label}（下支）` : ''}`,
-        `L≈${(c.brace.len / 1000).toFixed(2)} m${lw ? `／${(lw.len / 1000).toFixed(2)} m` : ''}，夾角 ${c.brace.ang}°${lw ? `／${lw.ang}°` : ''}`,
-        c.isWall ? '上端插銷接蜂巢鋼' : '90° 斜撐座＋六角插銷 ×2'] });
+        `L≈${(c.brace.len / 1000).toFixed(2)} m${lw ? `／${(lw.len / 1000).toFixed(2)} m` : ''}，夾角 ${c.brace.ang}°${lw ? `／${lw.ang}°` : ''}`] });
       items.push({ x: bPts.base[0], y: bPts.base[1], lines: c.names.base, size: fs * 0.85, side: bs });
-      if (!c.isWall) items.push({ x: bPts.seat[0], y: bPts.seat[1] - 45, side: bs, size: fs * 0.8, lines: ['90° 蜂巢鋼斜撐座', '扁方管 80×40 插入蜂巢鋼縫＋二片鐵（間距 50）', '插銷：座–蜂巢鋼小孔 ×1、斜撐–座 ×1'] });
+      if (!c.isWall) items.push({ x: bPts.seat[0], y: bPts.seat[1] - 45, side: bs, size: fs * 0.8, lines: ['90° 蜂巢鋼斜撐座'] });
     }
     const rxS = Math.max(bR, xo + (c.plat ? c.plat.arm + 100 : 0)) + fs * 2; // 右欄標註在斜撐／平台外側，尺寸線再往外
     const clearS = (y) => {
