@@ -983,7 +983,7 @@
         `L≈${(c.brace.len / 1000).toFixed(2)} m${lw ? `／${(lw.len / 1000).toFixed(2)} m` : ''}，夾角 ${c.brace.ang}°${lw ? `／${lw.ang}°` : ''}`,
         c.isWall ? '上端插銷接蜂巢鋼' : '90° 斜撐座＋六角插銷 ×2'] });
       items.push({ x: bPts.base[0], y: bPts.base[1], lines: c.names.base, size: fs * 0.85, side: bs });
-      if (!c.isWall) items.push({ x: bPts.seat[0], y: bPts.seat[1] - 45, side: bs, size: fs * 0.8, lines: ['90° 蜂巢鋼斜撐座', '扁方管 80×40 插入蜂巢鋼縫＋二片鐵 110×90×9t（間距 50）', '插銷：座–蜂巢鋼小孔 ×1、斜撐–座 ×1'] });
+      if (!c.isWall) items.push({ x: bPts.seat[0], y: bPts.seat[1] - 45, side: bs, size: fs * 0.8, lines: ['90° 蜂巢鋼斜撐座', '扁方管 80×40 插入蜂巢鋼縫＋二片鐵（間距 50）', '插銷：座–蜂巢鋼小孔 ×1、斜撐–座 ×1'] });
     }
     const rxS = Math.max(bR, xo + (c.plat ? c.plat.arm + 100 : 0)) + fs * 2; // 右欄標註在斜撐／平台外側，尺寸線再往外
     const clearS = (y) => {
