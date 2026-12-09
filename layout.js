@@ -113,6 +113,15 @@
     return { pieces, total: pieces.reduce((a, b) => a + b, 0) };
   }
 
+  /** L 型柱模自由角之斜拉螺桿幾何（以角隅內角為原點；X 向蜂巢鋼沿 +x、Y 向沿 +y，外緣在 -x／-y 側，深 dPri）
+   *  shortX：X 向自由端距角隅內角（≥0 退離）；extY：Y 向自由端伸入角隅量（≥0）
+   *  斜拉桿座設於兩自由端、外伸至距蜂巢鋼外緣 e 處開孔；螺桿連兩孔，須由兩自由端及端部槽鋼（40）外側通過 */
+  function cornerRodGeo(dp, shortX, extY, e = 150) {
+    const a = [-dp - e, -extY], b = [shortX, -dp - e]; // a：Y 向蜂巢鋼端之座孔；b：X 向蜂巢鋼端之座孔
+    const yAt = (x) => a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]);
+    const clear = Math.min(-extY - 40 - yAt(-dp), shortX - 40 - (a[0] + (b[0] - a[0]) * (-dp - a[1]) / (b[1] - a[1]))); // > 0：不碰端部槽鋼
+    return { a, b, e, clear, holeDist: Math.hypot(b[0] - a[0], b[1] - a[1]) };
+  }
   /** Top Beam Clip：每支上頂樑與每支蜂巢鋼交點 2 組；搭接段內兩支上頂樑並排，各自與蜂巢鋼交點皆 2 組
    *  @param sec {pieces, starts}  @param pos 蜂巢鋼位置（同軸向）  @returns 每條上頂樑線之組數 */
   function clipsPerLine(sec, pos) {
@@ -823,12 +832,13 @@
       priNeed = p.B + 2 * over;
       tiesPerLevel = tieX.length;
     }
-    // L 型（含不足時加穿柱螺桿）：每層 4 支蜂巢鋼；Y 向 2 支涵蓋角隅（長 = 面寬＋2×(合板＋次墊條)＋蜂巢鋼深），X 向 2 支止於角隅（面寬＋2×(合板＋次墊條)）
+    // L 型（含不足時加穿柱螺桿）：每層 4 支蜂巢鋼同一高度（不上下錯開），風車式排列：
+    // 每支一端鎖矩形連接器（右上、左下兩角，連接器佔角隅 dPri×dPri），另一端為自由端（左上、右下兩角，以斜拉桿座＋螺桿斜向對鎖）
+    // 需求長度 = 面寬＋2×(合板＋次墊條)；X 向取不超過需求（自由端退離角隅），Y 向取不小於需求（自由端可伸入角隅，最多 dPri）
     let corner = null;
     if (isCol && p.corner) {
       const comb = (n) => (p.priLengths ? combineLengths(n, p.priLengths) : { pieces: [n], total: n });
-      const needs = [p.B + 2 * assembly, p.B + 2 * assembly, p.D + 2 * assembly + p.dPri, p.D + 2 * assembly + p.dPri]; // X 向 2 支止於角隅、Y 向 2 支涵蓋角隅
-      // 止於角隅（接連接器）者取不超過需求之最長組合（最多 3 支），涵蓋角隅者取 ≥ 需求
+      const needs = [p.B + 2 * assembly, p.B + 2 * assembly, p.D + 2 * assembly, p.D + 2 * assembly];
       const fit = (n) => {
         if (!p.priLengths) return { pieces: [n], total: n };
         const Ls = [...p.priLengths].sort((x, y) => y - x);
@@ -838,12 +848,13 @@
         return best || comb(n);
       };
       const beams = needs.map((n, i) => (i < 2 ? fit(n) : comb(n)));
-      // 斜拉螺桿參考最短長度：兩斜拉桿座孔距（約 √2 ×（蜂巢鋼深 + 120 + X 向蜂巢鋼短少量））＋ 兩端盤帽鎖固 2 × 120，取 100 進位；長度不拘，夠長可鎖即可
-      const shortX = Math.max(0, (needs[0] - beams[0].total) / 2);
-      const rodMin = Math.ceil((Math.SQRT2 * (p.dPri + 120 + shortX) + 240) / 100) * 100;
-      // 槽鋼 75×40×5×7：柱四角各 1 支直立，鎖於該角所有主墊條（蜂巢鋼）端部，防移模／吊模時主墊條間距跑掉；長度涵蓋最下～最上層 + 兩端各 100，取 500 進位；每處 2 組螺栓
+      // 自由角幾何：X 向自由端退離角隅 shortX，Y 向伸入角隅 extY；斜拉螺桿須由兩自由端（含端部槽鋼 40）外側通過
+      const shortX = Math.max(0, needs[0] - beams[0].total), extY = Math.max(0, beams[2].total - needs[2]);
+      const geo = cornerRodGeo(p.dPri, shortX, extY);
+      const rodMin = Math.ceil((geo.holeDist + 240) / 100) * 100; // 兩斜拉桿座孔距＋兩端盤帽鎖固 2 × 120，取 100 進位；長度不拘
+      // 槽鋼 75×40×5×7（直立，鎖各層蜂巢鋼端板）：兩自由角各 2 支（X、Y 向自由端各 1）＋兩連接器角各 1 支，共 6 支，開口朝外；每處 2 組螺栓
       const chanLen = Math.ceil(((priZ[priZ.length - 1] - priZ[0]) + 200) / 500) * 500;
-      corner = { needs, beams, rods: 2, seats: 4, connectors: 2, bolts: 16, pins: 4, nuts: 4, rodLen: rodMin, chans: 4, chanLen, chanBoltsPer: 2 };
+      corner = { needs, beams, shortX, extY, geo, rods: 2, seats: 4, connectors: 2, bolts: 16, pins: 4, nuts: 4, rodLen: rodMin, chans: 6, chanLen, chanBoltsPer: 2 };
       priNeed = Math.max(...needs);
     }
     const pri = p.priLengths ? combineLengths(priNeed, p.priLengths) : { pieces: [priNeed], total: priNeed };
@@ -884,6 +895,7 @@
   }
 
   const api = { arrangeWallUnits, uniformWallUnits, packPlywood, distribute, priLevels, combineLengths, lapLengths, planSecondary, plywoodGrid, sheetsForPieces, computeLayout };
+  api.cornerRodGeo = cornerRodGeo;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FormworkLayout = api;
 })(typeof self !== 'undefined' ? self : this);

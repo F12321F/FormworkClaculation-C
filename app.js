@@ -789,7 +789,8 @@
     const thkName = t === 18 ? '六分夾板' : t === 15 ? '五分夾板' : '夾板';
     const orientName = o.orient === 'vertical' ? '直放' : '橫放';
     const secPieces = L.sec.pieces.map((l) => (secondary.lengths ? `TB${l}` : l)).join('+');
-    const priPieces = L.pri.pieces.map((l) => (primary.lengths ? `BB${l}` : l)).join('+');
+    const pj = (pcs) => pcs.map((l) => (primary.lengths ? `BB${l}` : l)).join('+');
+    const priPieces = L.corner ? `${pj(L.corner.beams[0].pieces)}（X）、${pj(L.corner.beams[2].pieces)}（Y）` : pj(L.pri.pieces);
     const shortName = (s) => s.name.replace(/（.*）/, '');
     const names = {
       ply: [`${thkName} t=${t}`, `${size.w}×${size.l}（${orientName}）`],
@@ -799,7 +800,7 @@
       base: ['斜撐底座 200×161×10t'],
       seat: ['90° 蜂巢鋼斜撐座'],
       cornerRod: L.corner ? [`角隅斜拉螺桿${o.tieOpt ? ` ${o.tieOpt.code} Ø${o.tieOpt.dia}` : '（五分）'}`, `長約 ${L.corner.rodLen} 以上`] : null,
-      joint: L.joints && L.joints.length ? [`單元續接螺桿${o.tieOpt ? ` ${o.tieOpt.code}` : ''}`, '長度不拘'] : null,
+      joint: L.joints && L.joints.length ? [`單元續接螺桿${o.tieOpt ? ` ${o.tieOpt.code}` : ''}`, `長約 ${Math.max(...Object.keys(L.quantities.jointRods || { 0: 0 }).map(Number))} 以上`] : null,
       tie: [o.tieOpt ? `螺桿${o.tieOpt.code} Ø${o.tieOpt.dia}` : '繫桿', `長${L.oneSide ? '' : '約'} ${Math.ceil(L.tieLen / 50) * 50}`],
     };
     const dc = {
@@ -1113,7 +1114,7 @@
       items.push({ key: 'diagSeatPin', name: '六角頭插銷組（斜拉桿座）', spec: '六角插銷', qty: K.pins * nl, unit: '組', note: '每個斜拉桿座 1 組' });
       items.push({ key: 'cornerRod', name: `角隅斜拉螺桿${o.tieOpt ? ` ${o.tieOpt.code} ${o.tieOpt.thread} Ø${o.tieOpt.dia}` : '（五分）'}`, spec: `長度不拘，夠長可鎖即可（約 ${K.rodLen} mm 以上）`, qty: K.rods * nl, unit: '支', note: `每層 ${K.rods} 支，對穿兩個斜拉桿座；連接器與斜拉角方向不拘` });
       if (K.chans) {
-        items.push({ key: 'cornerChan', name: '槽鋼', spec: `75×40×5×7 L${K.chanLen}`, qty: K.chans, unit: '支', note: `柱四角各 1 支直立，鎖於該角每層主墊條（蜂巢鋼）端，防移模／吊模時主墊條間距跑掉；長度涵蓋第 1～${nl} 層（距底 ${Math.round(L.priZ[0])}～${Math.round(L.priZ[nl - 1])}），依層距鑽孔` });
+        items.push({ key: 'cornerChan', name: '槽鋼', spec: `75×40×5×7 L${K.chanLen}`, qty: K.chans, unit: '支', note: `直立，開口朝外：兩自由角各 2 支（鎖 X、Y 向蜂巢鋼自由端端板）＋兩矩形連接器角各 1 支，鎖每層主墊條，防移模／吊模時主墊條間距跑掉；長度涵蓋第 1～${nl} 層（距底 ${Math.round(L.priZ[0])}～${Math.round(L.priZ[nl - 1])}），依層距鑽孔` });
         items.push({ key: 'cornerChanBolt', name: '蜂巢鋼螺栓組（槽鋼固定）', spec: M.BB_BOLT, qty: K.chans * nl * K.chanBoltsPer, unit: '組', note: `每支槽鋼每層 ${K.chanBoltsPer} 組（${K.chans} 支 × ${nl} 層 × ${K.chanBoltsPer}）` });
       }
       items.push({ key: 'cornerNut', name: `${nutName}（角隅斜拉）`, spec: o.tieOpt ? `${o.tieOpt.thread} Ø${o.tieOpt.dia}（與螺桿同牙型）` : '配螺桿', qty: K.nuts * nl, unit: '個', note: '每支斜拉螺桿兩端各 1' });

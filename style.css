@@ -337,3 +337,5 @@ code { font-size: .9em; }
 .field-legend .m { background: #fff; border: 1px solid #93c5fd; }
 .field-legend .a { background: #eef1f5; border: 1px dashed #b6bfcc; }
 @media print { .hdiag, .field-legend { display: none; } }
+/* 配置圖：先平面圖（整列），再立面、斷面圖並排 */
+@media screen and (min-width: 1100px) { #planBox { grid-column: 1 / -1; } }
