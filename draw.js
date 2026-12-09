@@ -138,12 +138,25 @@
     if (w >= h) return poly([[x, y], [x + w, y], [x + w, y + h], [x + w - k, y + h], [x + w - k, y + k], [x + k, y + k], [x + k, y + h], [x, y + h]], cls);
     return poly([[x, y], [x + w, y], [x + w, y + k], [x + k, y + k], [x + k, y + h - k], [x + w, y + h - k], [x + w, y + h], [x, y + h]], cls);
   }
-  /** 上頂樑斷面（型錄 p.11）：帶唇 C 型 135×50×2.3t，腹板沿深度方向（垂直合板），兩翼板貼合板與蜂巢鋼，翼板端向內捲唇；板厚放大示意
-   *  w < h：腹板在左、開口朝右；w ≥ h：腹板在上、開口朝下 */
-  function tbLip(x, y, w, h, cls = 'sec tbs') {
-    const k = 5, L = 16;
-    if (w >= h) return poly([[x, y], [x + w, y], [x + w, y + h], [x + w - L, y + h], [x + w - L, y + h - k], [x + w - k, y + h - k], [x + w - k, y + k], [x + k, y + k], [x + k, y + h - k], [x + L, y + h - k], [x + L, y + h], [x, y + h]], cls);
-    return poly([[x, y], [x + w, y], [x + w, y + L], [x + w - k, y + L], [x + w - k, y + k], [x + k, y + k], [x + k, y + h - k], [x + w - k, y + h - k], [x + w - k, y + h - L], [x + w, y + h - L], [x + w, y + h], [x, y + h]], cls);
+  /** 上頂樑斷面（公司圖塊 TBsect）：寬 50 × 深 135 × 2.3t，兩側腹板、貼合板面封閉；貼蜂巢鋼面中央留 20 縫，縫兩側翼板 15 寬並向內捲唇 12（Top Beam Clip 扣於此）
+   *  (x, y, w, h)：外框；slot = 縫所在側 'top' | 'bottom' | 'left' | 'right'；板厚放大示意 */
+  function tbLip(x, y, w, h, slot, cls = 'sec tbs') {
+    const k = 4, lip = 12, fl = 15; // 板厚（放大）、唇高、翼板寬
+    const pts = [[0, 0], [fl, 0], [fl, lip], [fl - k, lip], [fl - k, k], [k, k], [k, 135 - k], [50 - k, 135 - k], [50 - k, k], [50 - fl + k, k], [50 - fl + k, lip], [50 - fl, lip], [50 - fl, 0], [50, 0], [50, 135], [0, 135]];
+    const vert = slot === 'top' || slot === 'bottom';
+    const sw = vert ? w / 50 : w / 135, sh = vert ? h / 135 : h / 50;
+    const map = ([u, v]) => {
+      if (slot === 'top') return [x + u * sw, y + v * sh];
+      if (slot === 'bottom') return [x + u * sw, y + h - v * sh];
+      if (slot === 'left') return [x + v * sw, y + u * sh];
+      return [x + w - v * sw, y + u * sh];
+    };
+    return poly(pts.map(map), cls);
+  }
+  /** 上頂樑貼蜂巢鋼面（立面所見）中央 20 縫：沿長度兩條線（距邊 15、35） */
+  function tbSlot(x1, y1, x2, y2, vert) {
+    if (vert) return Ln(x1 + 15, y1, x1 + 15, y2, 'tbslot') + Ln(x1 + 35, y1, x1 + 35, y2, 'tbslot');
+    return Ln(x1, y1 + 15, x2, y1 + 15, 'tbslot') + Ln(x1, y1 + 35, x2, y1 + 35, 'tbslot');
   }
   /** 上頂樑腹板面減重孔 Ø58.3（翻邊外環 Ø70）：距端 200 起每 100 至 L−200；at(p) = 沿長度 p 之座標 */
   function tbHoles(pieces, at, starts) {
@@ -260,6 +273,7 @@
       L.sec.pieces.forEach((len, i) => {
         const off = L.units ? 0 : (i % 2) * 50 * dir;
         s += R(starts[i], Y(z + off + 25), len, 50, !L.units && i % 2 ? 'sec alt' : 'sec');
+        s += tbSlot(starts[i], Y(z + off + 25), starts[i] + len, 0, false);
       });
       if (!L.units && f.grid.jointZ.some((j) => Math.abs(j - z) < 30)) {
         L.sec.pieces.forEach((len, i) => {
@@ -444,6 +458,7 @@
       L.sec.pieces.forEach((len, i) => {
         const off = (i % 2) * 50 * dir;
         s += R(x + off - 25, Y(starts[i] + len), 50, len, i % 2 ? 'sec alt' : 'sec');
+        s += tbSlot(x + off - 25, Y(starts[i] + len), 0, Y(starts[i]), true);
       });
       // 夾板垂直接縫上之錯開段：接縫未落在上頂樑上，以角木補強（by site）
       if (jointX.some((j) => Math.abs(j - x) < 30)) {
@@ -606,9 +621,9 @@
       s += R(B / 2, -D / 2 - t, t, D + t, 'ply'); // 右（Y 向面）由右上角起
       s += R(-B / 2, D / 2, B + t, t, 'ply'); // 下由右下角起
       s += R(-B / 2 - t, -D / 2, t, D + t, 'ply'); // 左由左下角起
-      // 上頂樑 C 型斷面（翼板貼合板與蜂巢鋼，開口朝向沿面方向）＋ Top Beam Clip（每交點 2 組，夾於蜂巢鋼側）
-      const tbSecV = (x, y, w, h, g) => tbLip(x, y, w, h) + R(x - 30, g < 0 ? y - 22 : y + h, 28, 22, 'tbclip') + R(x + w + 2, g < 0 ? y - 22 : y + h, 28, 22, 'tbclip');
-      const tbSecH = (x, y, w, h, g) => tbLip(x, y, w, h) + R(g > 0 ? x + w : x - 22, y - 30, 22, 28, 'tbclip') + R(g > 0 ? x + w : x - 22, y + h + 2, 22, 28, 'tbclip');
+      // 上頂樑斷面（圖塊 TBsect：封閉面貼合板、20 縫朝蜂巢鋼）＋ Top Beam Clip（每交點 2 組，扣上頂樑縫唇、夾於蜂巢鋼側）
+      const tbSecV = (x, y, w, h, g) => tbLip(x, y, w, h, g < 0 ? 'top' : 'bottom') + R(x - 30, g < 0 ? y - 22 : y + h, 28, 22, 'tbclip') + R(x + w + 2, g < 0 ? y - 22 : y + h, 28, 22, 'tbclip');
+      const tbSecH = (x, y, w, h, g) => tbLip(x, y, w, h, g > 0 ? 'right' : 'left') + R(g > 0 ? x + w : x - 22, y - 30, 22, 28, 'tbclip') + R(g > 0 ? x + w : x - 22, y + h + 2, 22, 28, 'tbclip');
       // 上頂樑：各面自起始角沿順時針方向量測
       fX.secX.forEach((x) => {
         s += tbSecV(-B / 2 - t + x - 25, -D / 2 - t - ds, 50, ds, -1); // 上
@@ -854,7 +869,7 @@
         // 上頂樑橫切（50 高 × ds 深）
         [x, w] = X(xp, xs);
         L.secZ.forEach((z) => {
-          s += tbLip(x, Y(z + 25), w, 50);
+          s += tbLip(x, Y(z + 25), w, 50, g > 0 ? 'right' : 'left');
           const xc2 = g > 0 ? x + w : x - 28; // Top Beam Clip（每交點 2 組，上下各 1）
           s += R(xc2, Y(z + 25) - 24, 28, 22, 'tbclip') + R(xc2, Y(z - 25) + 2, 28, 22, 'tbclip');
         });
