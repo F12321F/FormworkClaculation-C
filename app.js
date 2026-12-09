@@ -580,12 +580,12 @@
       <td>—</td><td>${TAG[st]}</td></tr>`);
     chk.items.push({ label: `斜撐${tag}`, ratio: k.ratio, status: st, ctrl: '軸壓' });
     { // 斜撐插銷：各接點 1 支、雙剪（底座二片耳板夾住；90° 斜撐座二片鐵夾住斜撐、扁方管插入蜂巢鋼縫由兩片 C 夾住；牆：斜撐端插入直立蜂巢鋼縫），承受斜撐軸力
-      const Va = M.HEX_PIN.Va, Vd = 2 * Va, rp = k.P / Vd, sp = statusOf(rp, warn);
+      const HP = M.HEX_PIN, Va = HP.Va, Vd = 2 * Va, Rb = HP.Rb, r1 = k.P / Vd, r2 = k.P / Rb, rp = Math.max(r1, r2), sp = statusOf(rp, warn);
       const jt = b.wall ? '上端（插入直立蜂巢鋼縫）、下端（底座耳板）' : '斜撐座–蜂巢鋼、斜撐–斜撐座、斜撐–底座耳板';
-      $('designRows').insertAdjacentHTML('beforeend', `<tr><td>斜撐插銷${tag}<br><span class="sub-cell">六角頭插銷 Ø${M.HEX_PIN.dia} S45C，各接點 1 支雙剪</span></td>
-        <td>P / (2·V<sub>a</sub>)<br><span class="sub-cell">V<sub>a</sub> = 0.4F<sub>y</sub>·A = ${fmt(Va, 1)} kN（單剪），雙剪 ${fmt(Vd, 1)} kN</span></td>
-        <td colspan="5">P = ${fmt(k.P, 2)} kN / ${fmt(Vd, 1)} kN　${pct2(rp, warn)}<br><span class="sub-cell">接點：${jt}，各接點受力相同（串聯）</span></td><td>—</td><td>${TAG[sp]}</td></tr>`);
-      chk.items.push({ label: `斜撐插銷${tag}`, ratio: rp, status: sp, ctrl: '雙剪' });
+      $('designRows').insertAdjacentHTML('beforeend', `<tr><td>斜撐插銷${tag}<br><span class="sub-cell">六角頭插銷 Ø${HP.dia} ${HP.mat}，各接點 1 支雙剪</span></td>
+        <td>P / (2·V<sub>a</sub>)；P / R<sub>b</sub><br><span class="sub-cell">V<sub>a</sub> = 0.4F<sub>y</sub>·A = ${fmt(Va, 1)} kN（單剪，F<sub>y</sub> = ${HP.Fy} MPa），雙剪 ${fmt(Vd, 1)} kN；蜂巢鋼腹板承壓 R<sub>b</sub> = 2×1.2F<sub>u</sub>·d·t = ${fmt(Rb, 1)} kN</span></td>
+        <td colspan="5">P = ${fmt(k.P, 2)} kN：插銷雙剪 ${pct2(r1, warn)}；蜂巢鋼腹板承壓 ${pct2(r2, warn)}<br><span class="sub-cell">接點：${jt}，各接點受力相同（串聯）；腹板 ${HP.bb.tw}t、F<sub>u</sub> = ${HP.bb.Fu} MPa，取大者</span></td><td>—</td><td>${TAG[sp]}</td></tr>`);
+      chk.items.push({ label: `斜撐插銷${tag}`, ratio: rp, status: sp, ctrl: r1 >= r2 ? '雙剪' : '承壓' });
     }
     chk.overall = worst(chk.items.map((x) => x.status));
     $('designBadge').textContent = OVERALL[chk.overall];
@@ -611,13 +611,33 @@
     chk.items.push({ label: '施工平台托架', ratio: rA, status: sA, ctrl: rA === rb ? '彎矩' : rA === rv ? '剪力' : '撓度' });
     // 插銷：舌板插入蜂巢鋼縫（柱：90° 斜撐座二片鐵）由兩側夾住 → 雙剪；力偶由插銷與擋塊下緣承壓構成，力臂 = 托架高/2
     const arm = H / 2, Hp = Mo * 1e3 / arm, F = Math.hypot(V, Hp), Vd = 2 * Va;
-    const Fu = 490, tw = 3.2, Rb = 2 * 1.2 * Fu * M.HEX_PIN.dia * tw / 1e3; // 蜂巢鋼 C 腹板 3.2t（SM490A）孔承壓 1.2F<sub>u</sub>·d·t × 2 片
+    const { Fu, tw } = M.HEX_PIN.bb, Rb = M.HEX_PIN.Rb; // 蜂巢鋼 C 腹板 3.2t（SM490A）孔承壓 1.2Fu·d·t × 2 片
     const r1 = F / Vd, r2 = F / Rb, r = Math.max(r1, r2), st = statusOf(r, warn);
-    $('designRows').insertAdjacentHTML('beforeend', `<tr><td>施工平台托架插銷<br><span class="sub-cell">六角頭插銷 Ø${M.HEX_PIN.dia} S45C ×${PF.pins}／托架，雙剪</span></td>
+    $('designRows').insertAdjacentHTML('beforeend', `<tr><td>施工平台托架插銷<br><span class="sub-cell">六角頭插銷 Ø${M.HEX_PIN.dia} ${M.HEX_PIN.mat} ×${PF.pins}／托架，雙剪</span></td>
       <td>F = √(V² + (M/a)²)<br><span class="sub-cell">力偶由插銷與擋塊下緣（貼蜂巢鋼翼面）承壓構成，a = 托架高/2 = ${arm} mm</span></td>
       <td colspan="5">F = √(${fmt(V, 2)}² + ${fmt(Hp, 2)}²) = ${fmt(F, 2)} kN：插銷雙剪 2V<sub>a</sub> = ${fmt(Vd, 1)} kN ${pct2(r1, warn)}；蜂巢鋼腹板承壓 2×1.2F<sub>u</sub>·d·t = ${fmt(Rb, 1)} kN ${pct2(r2, warn)}<br><span class="sub-cell">V<sub>a</sub> = 0.4F<sub>y</sub>·A（F<sub>y</sub> = ${M.HEX_PIN.Fy} MPa）；腹板 ${tw}t、F<sub>u</sub> = ${Fu} MPa，取大者</span></td>
       <td>—</td><td>${TAG[st]}</td></tr>`);
     chk.items.push({ label: '施工平台插銷', ratio: r, status: st, ctrl: r1 >= r2 ? '雙剪' : '承壓' });
+    { // 護欄桿柱：營標第 20 條 75 kgf 作用於桿柱頂 90 cm，懸臂
+      const P = PF.post, Do = P.D, Di = Do - 2 * P.t, A = Math.PI / 4 * (Do ** 2 - Di ** 2), I = Math.PI / 64 * (Do ** 4 - Di ** 4), Z = I / (Do / 2);
+      const Mp = Pr * 1e3 * hr, fb = Mp / Z, Fb = 0.6 * P.Fy, fv = 2 * Pr * 1e3 / A, Fv = 0.4 * P.Fy, dl = Pr * 1e3 * hr ** 3 / (3 * P.E * I);
+      const rp = Math.max(fb / Fb, fv / Fv), sp = statusOf(rp, warn);
+      $('designRows').insertAdjacentHTML('beforeend', `<tr><td>護欄桿柱<br><span class="sub-cell">鋼管 ${P.spec}，F<sub>y</sub> = ${P.Fy} MPa</span></td>
+        <td>M = P·h、τ = 2V/A<br><span class="sub-cell">P = 75 kgf = ${fmt(Pr, 3)} kN 作用於 h = ${hr} mm（營造安全衛生設施標準第 20 條）</span></td>
+        <td colspan="5">M = ${fmt(Mp / 1e6, 3)} kN·m：f<sub>b</sub> = M/Z = ${fmt(fb, 1)} / 0.6F<sub>y</sub> ${fmt(Fb, 1)} MPa ${pct2(fb / Fb, warn)}；τ = ${fmt(fv, 2)} / ${fmt(Fv, 1)} MPa ${pct2(fv / Fv, warn)}<br><span class="sub-cell">Z = ${fmt(Z / 1e3, 2)} cm³、A = ${fmt(A / 100, 2)} cm²；頂端撓度 PL³/3EI = ${fmt(dl, 1)} mm（參考）</span></td>
+        <td>—</td><td>${TAG[sp]}</td></tr>`);
+      chk.items.push({ label: '護欄桿柱', ratio: rp, status: sp, ctrl: '彎矩' });
+    }
+    { // 踏板：簡支於相鄰托架間，每片寬 215 負擔 q × 0.215
+      const PK = PF.plank, Lp = s, wp = q * PK.w / 1e3; // N/mm
+      const Mk = wp * Lp ** 2 / 8, fb = Mk / PK.Z, Fb = 0.6 * PK.Fy, dl = 5 * wp * Lp ** 4 / (384 * PK.E * PK.I);
+      const r1 = fb / Fb, r2 = dl / PK.deflAbs, rk = Math.max(r1, r2), sk = statusOf(rk, warn);
+      $('designRows').insertAdjacentHTML('beforeend', `<tr><td>踏板<br><span class="sub-cell">${PK.w}×${PK.t}t，簡支於托架間</span></td>
+        <td>M = wL²/8、δ = 5wL⁴/384EI<br><span class="sub-cell">w = q × ${PK.w} = ${fmt(wp, 3)} kN/m，L = 托架間距 ${fmt(Lp, 0)}；Z<sub>b</sub> = ${fmt(PK.Z / 1e3, 2)} cm³、I = ${fmt(PK.I / 1e4, 2)} cm⁴（公司計算書）</span></td>
+        <td colspan="5">f<sub>b</sub> = ${fmt(fb, 1)} / 0.6F<sub>y</sub> ${fmt(Fb, 1)} MPa ${pct2(r1, warn)}；δ = ${fmt(dl, 2)} / ${PK.deflAbs} mm ${pct2(r2, warn)}</td>
+        <td>—</td><td>${TAG[sk]}</td></tr>`);
+      chk.items.push({ label: '踏板', ratio: rk, status: sk, ctrl: r1 >= r2 ? '彎矩' : '撓度' });
+    }
     chk.overall = worst(chk.items.map((x) => x.status));
     $('designBadge').textContent = OVERALL[chk.overall];
     $('designBadge').className = `badge ${chk.overall}`;

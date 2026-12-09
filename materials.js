@@ -219,8 +219,8 @@
    *  托架以懸臂檢核：自擋塊面起 Lc = 673，w = 活載重 × 托架負擔長；插銷承受 V 及力偶 H = M /（托架高/2） */
   const PLATFORM = { name: '蜂巢鋼新式施工平台', spec: '托架 □80×40×4t L748＋踏板座板 660×100×4.5t，立桿套管 Ø60.2', pins: 1, colSeat: '90°蜂巢鋼斜撐座', colPerFace: 2, arm: 750,
     bracket: { H: 80, B: 40, t: 4, L: 748, Lc: 673, deck: 660, tongue: 70, pinAt: 30, stopW: 150, stopL: 50, Fy: 245, E: 200000, deflRatio: 180 },
-    post: { len: 1500, n: 2, spec: 'Ø48.6×1.8t' }, rail: { n: 2, spec: 'Ø48.6×1.8t', lens: [2400, 3000] }, swivel: 4,
-    plank: { w: 215, t: 1.2, n: 3, lens: [2420, 3000] } };
+    post: { len: 1500, n: 2, spec: 'Ø48.6×3.2t', D: 48.6, t: 3.2, Fy: 247, E: 200000 }, rail: { n: 2, spec: 'Ø48.6×1.8t', lens: [2400, 3000] }, swivel: 4,
+    plank: { w: 215, t: 1.2, n: 3, lens: [2420, 3000], Z: 2.5e3, I: 8.69e4, E: 200000, Fy: 247, deflAbs: 6 } }; // 踏板斷面（公司計算書）：Zb 2.5 cm³、I 8.69 cm⁴；撓度限 6 mm
   /** 以制式長度組合覆蓋長度 L（支數最少，其次總長最短；容許短少 tol） */
   function stdCombo(L, lens, tol = 100) {
     for (let n = 1; n <= 40; n++) {
@@ -235,8 +235,9 @@
   }
   const BRACE_PARTS = { topSeat: '90°蜂巢鋼斜撐座', topPins: 2, base: '斜撐底座 200×161×10t（熱浸鍍鋅）', basePins: 1, pin: '六角頭插銷組' };
 
-  // 六角頭插銷：Ø19.5 S45C，Fy = 3500 kgf/cm²（343 MPa），單剪容許 0.4Fy·A ≈ 4181 kgf ≈ 41.0 kN／支（計算書）
-  const HEX_PIN = { dia: 19.5, Fy: 343.2, get Va() { return (0.4 * this.Fy * Math.PI / 4 * this.dia ** 2) / 1000; } };
+  // 六角頭插銷：Ø19.5 10B33（ISO 898-1 10.9 級），Fy = 900 MPa（≈ 9180 kgf/cm²），單剪容許 0.4Fy·A ≈ 107.5 kN／支（公司計算書）
+  // 插銷強度提高後，通常改由蜂巢鋼 C 腹板（3.2t，SM490A）孔承壓 1.2Fu·d·t 控制
+  const HEX_PIN = { dia: 19.5, Fy: 900, mat: '10B33（10.9 級）', bb: { Fu: 490, tw: 3.2 }, get Rb() { return (2 * 1.2 * this.bb.Fu * this.dia * this.bb.tw) / 1000; }, get Va() { return (0.4 * this.Fy * Math.PI / 4 * this.dia ** 2) / 1000; } };
   const BASEBEAM_SPLICE = { bolts: 4, spec: BB_BOLT };
 
   // ---------- 構件選項 ----------
