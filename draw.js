@@ -141,7 +141,7 @@
   /** 上頂樑斷面（公司圖塊 TBsect）：寬 50 × 深 135 × 2.3t，兩側腹板、貼合板面封閉；貼蜂巢鋼面中央留 20 縫，縫兩側翼板 15 寬並向內捲唇 12（Top Beam Clip 扣於此）
    *  (x, y, w, h)：外框；slot = 縫所在側 'top' | 'bottom' | 'left' | 'right'；板厚放大示意 */
   function tbLip(x, y, w, h, slot, cls = 'sec tbs') {
-    const k = 4, lip = 12, fl = 15; // 板厚（放大）、唇高、翼板寬
+    const k = 7, lip = 14, fl = 15; // 板厚（放大示意）、唇高、翼板寬
     const pts = [[0, 0], [fl, 0], [fl, lip], [fl - k, lip], [fl - k, k], [k, k], [k, 135 - k], [50 - k, 135 - k], [50 - k, k], [50 - fl + k, k], [50 - fl + k, lip], [50 - fl, lip], [50 - fl, 0], [50, 0], [50, 135], [0, 135]];
     const vert = slot === 'top' || slot === 'bottom';
     const sw = vert ? w / 50 : w / 135, sh = vert ? h / 135 : h / 50;
@@ -151,7 +151,9 @@
       if (slot === 'left') return [x + v * sw, y + u * sh];
       return [x + w - v * sw, y + u * sh];
     };
-    return poly(pts.map(map), cls);
+    const box = [[0, 0], [50, 0], [50, 135], [0, 135]].map(map);
+    const xs = box.map((q) => q[0]), ys = box.map((q) => q[1]);
+    return R(Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 'tbin') + poly(pts.map(map), cls);
   }
   /** 上頂樑貼蜂巢鋼面（立面所見）中央 20 縫：沿長度兩條線（距邊 15、35） */
   function tbSlot(x1, y1, x2, y2, vert) {
