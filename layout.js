@@ -113,11 +113,20 @@
     return { pieces, total: pieces.reduce((a, b) => a + b, 0) };
   }
 
+  /** 斜拉桿座（公司 DXF；俯視，u 沿蜂巢鋼軸、正向遠離自由端，v 自插銷向外，插銷為原點）：
+   *  扁方管 80×40×4t 長 60，插入蜂巢鋼中央縫（插銷距外緣 40）：u∈[−30,30]、v∈[−40,40]；
+   *  底板 140.5×125×6t：u∈[−110.5,30]、v∈[40,46]，伸出端中央缺口 25×45；直立板 6t 高 89.5：u∈[−71,−65]；
+   *  45° 斜板 6t×125 自 (−65.5,141.5) 至 (30,46)，中央長孔 25×39；螺桿垂直斜板穿長孔，盤帽壓斜板外側 */
+  const DIAG_SEAT = { pinIn: 40, tube: [30, 40], base: [-110.5, 30, 40, 46], notch: [45, 25], stand: [-71, -65, 46, 135.5], slope: [[-65.5, 141.5], [30, 46]], slotL: 39, rod: 17 };
+  DIAG_SEAT.hole = [(DIAG_SEAT.slope[0][0] + DIAG_SEAT.slope[1][0]) / 2, (DIAG_SEAT.slope[0][1] + DIAG_SEAT.slope[1][1]) / 2]; // 長孔中心
+  DIAG_SEAT.off = DIAG_SEAT.hole[1] - DIAG_SEAT.pinIn - DIAG_SEAT.hole[0]; // 螺桿於外緣穿出點較插銷靠自由端之距（71.5）
+  DIAG_SEAT.holeOut = (DIAG_SEAT.hole[1] - DIAG_SEAT.pinIn) * Math.SQRT2; // 外緣穿出點至長孔中心
+  DIAG_SEAT.play = (DIAG_SEAT.slotL - DIAG_SEAT.rod) / 2; // 螺桿於長孔內可滑移 ±11
   /** L 型柱模自由角之斜拉螺桿（穿蜂巢鋼中央 50 縫）：以角隅內角為原點，X 向蜂巢鋼沿 +x（佔 y∈[-dp,0]、自由端 x = xs），
    *  Y 向蜂巢鋼沿 +y（佔 x∈[-dp,0]、自由端 y = ys）；兩者內側為上頂樑帶（深 ds），第一支上頂樑邊緣距內角 tb1。
    *  螺桿須避開：兩支蜂巢鋼之封板（各段兩端 10t）、內部加勁板、自由端槽鋼（40 × 75），及角隅內上頂樑；
-   *  於兩支蜂巢鋼外緣上找穿出點 A（Y 向）、B（X 向），取可行解中最接近 45° 且淨距最大者。
-   *  o = { dp, ds, tb1, xs, ys, xPieces, yPieces, stiff, r }；回傳 { ok, A, B, clear, ang, holeDist } */
+   *  兩端斜拉桿座以插銷鎖蜂巢鋼小孔（X 向第 k 孔、Y 向第 j 孔），螺桿 45°；取淨距足夠且偏移最小者。
+   *  o = { dp, ds, tb1, xs, ys, xPieces, yPieces, stiff, r }；回傳 { ok, A, B, pinX, pinY, shiftX, shiftY, gap, holeDist } */
   function cornerRodSolve(o) {
     const dp = o.dp, r = o.r ?? 8.5 + 2; // 螺桿半徑＋最小淨距 2 mm
     const obst = (start, pieces) => {
@@ -144,18 +153,40 @@
       }
       return m;
     };
+    // 斜拉桿座插銷須對準小孔（距自由端 150k）；螺桿垂直 45° 斜板 → 必與兩支蜂巢鋼各成 45°，螺桿線 x + y = C。
+    // 座於理想位置時 C₀ = 插銷位置 − off − dp；斜板長孔 39（螺桿 Ø17）容許螺桿沿孔滑移 ±play，即 C 可偏 ±play·√2
+    const S = DIAG_SEAT, P = S.play * Math.SQRT2, pitch = 150;
+    const lineClear = (C) => {
+      const A = [-dp, C + dp], B = [C + dp, -dp], L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+      let c = Infinity;
+      for (let d = 0; d <= L && c > -50; d += 2) { const t = d / L; c = Math.min(c, clearAt(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t)); }
+      return c / Math.SQRT2; // 障礙邊皆與軸平行、螺桿 45° → 垂直淨距 = 軸向距 / √2
+    };
     let best = null;
-    const lo = (v) => Math.floor(v / 10) * 10;
-    // 穿出點須在蜂巢鋼外緣上（距自由端 ≥ 75，斜拉桿座插入蜂巢鋼縫以插銷鎖小孔）
-    for (let ya = lo(o.ys + 75); ya <= o.ys + 700; ya += 10) {
-      for (let xb = lo(o.xs + 75); xb <= o.xs + 700; xb += 10) {
-        const A = [-dp, ya], B = [xb, -dp], L = Math.hypot(B[0] - A[0], B[1] - A[1]);
-        if (B[0] <= A[0] || B[1] >= A[1]) continue;
-        let c = Infinity;
-        for (let d = 0; d <= L && c > -50; d += 4) { const t = d / L; c = Math.min(c, clearAt(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t)); }
-        const ang = Math.atan2(A[1] - B[1], B[0] - A[0]) * 180 / Math.PI;
-        const score = (c >= r ? 0 : 1e4 + (r - c) * 100) + Math.abs(ang - 45) * 2 - Math.min(c, 60);
-        if (!best || score < best.score) best = { score, A, B, gap: c - 8.5, ok: c >= r, ang, holeDist: L }; // gap：螺桿表面至最近障礙淨距
+    for (let k = 1; k <= 8; k++) {
+      for (let j = 1; j <= 8; j++) {
+        const cx = o.xs + pitch * k - S.off - dp, cy = o.ys + pitch * j - S.off - dp;
+        const lo = Math.max(cx, cy) - P, hi = Math.min(cx, cy) + P;
+        if (lo > hi) continue;
+        let bc = null;
+        for (let C = Math.ceil(lo); C <= hi; C += 1) {
+          const c = lineClear(C), sh = (Math.abs(C - cx) + Math.abs(C - cy)) / Math.SQRT2;
+          const sc = -Math.min(c, r + 4) * 10 + sh;
+          if (!bc || sc < bc.sc) bc = { sc, C, c };
+        }
+        if (!bc) continue;
+        const ok = bc.c >= r, C = bc.C;
+        const score = (ok ? 0 : 1e4 + (r - bc.c) * 100) + bc.sc + (k + j) * 2;
+        const L = (C + dp) * Math.SQRT2 * 1; // 兩外緣穿出點距
+        if (!best || score < best.score) {
+          best = {
+            score, ok, k, j, C, gap: bc.c - 8.5, ang: 45,
+            A: [-dp, C + dp], B: [C + dp, -dp],
+            pinX: [o.xs + pitch * k, -dp + S.pinIn], pinY: [-dp + S.pinIn, o.ys + pitch * j],
+            shiftX: (C - cx) / Math.SQRT2, shiftY: (C - cy) / Math.SQRT2, // 螺桿於長孔內偏移（mm）
+            holeDist: Math.abs(L) + 2 * S.holeOut,
+          };
+        }
       }
     }
     return best;
@@ -885,25 +916,44 @@
         Ls.forEach((a1) => { tryC([a1]); Ls.forEach((a2) => { if (a2 <= a1) { tryC([a1, a2]); Ls.forEach((a3) => { if (a3 <= a2) tryC([a1, a2, a3]); }); } }); });
         return best || comb(n);
       };
-      // 依柱斷面選蜂巢鋼組合：X、Y 向各試「不超過需求」與「不小於需求」，兩自由端（含槽鋼）不相碰且斜拉螺桿可穿過者優先
-      const optsX = [fit(needs[0]), comb(needs[0])], optsY = [comb(needs[2]), fit(needs[2])];
+      // 依柱斷面選蜂巢鋼組合：X、Y 向皆可退離或伸入角隅（長度不拘），兩自由端（含槽鋼）不相碰、
+      // 斜拉桿座插銷對準小孔且螺桿可穿過（閃封板、加勁板、槽鋼、角隅上頂樑）者優先；段數少、伸出少者次之
+      const cands = (n) => {
+        if (!p.priLengths) return [{ pieces: [n], total: n }];
+        const Ls = [...p.priLengths].sort((x, y) => y - x), out = [], seen = new Set();
+        const add = (arr) => { const t = arr.reduce((q, v) => q + v, 0); if (t >= n - 450 && t <= n + p.dPri && !seen.has(t)) { seen.add(t); out.push({ pieces: arr, total: t }); } };
+        Ls.forEach((a1) => add([a1])); Ls.forEach((a1) => Ls.forEach((a2) => { if (a2 <= a1) add([a1, a2]); }));
+        Ls.forEach((a1) => Ls.forEach((a2) => Ls.forEach((a3) => { if (a2 <= a1 && a3 <= a2) add([a1, a2, a3]); })));
+        if (!out.length) out.push(fit(n), comb(n));
+        return out;
+      };
+      const cx = cands(needs[0]), cy = cands(needs[2]), dpP = p.dPri, half = dpP / 2;
+      const collide = (xs, ys) => (xs < 0 && ys < 0) // 兩支蜂巢鋼本體重疊
+        || (xs - 40 < 0 && xs > -dpP - 40 && ys - 40 < -half + 37.5) // X 向槽鋼打到 Y 向蜂巢鋼
+        || (ys - 40 < 0 && ys > -dpP - 40 && xs - 40 < -half + 37.5);
       let pick = null;
-      [[0, 0], [1, 1], [0, 1], [1, 0]].forEach(([i, j]) => {
-        const bx = optsX[i], by = optsY[j];
-        const xs = needs[0] - bx.total, ys = needs[2] - by.total; // 自由端距內角（負＝伸入角隅）
-        if (xs - 40 < 0 && ys - 40 < 0) return; // 兩自由端（含槽鋼 40）皆伸入角隅 → 相碰
-        // 角隅內第一支上頂樑邊緣距內角 ≈ 次墊條深（上頂樑中心距面板邊 25、半寬 25）
-        const sol = cornerRodSolve({ dp: p.dPri, ds: p.dSec, tb1: p.dSec, xs, ys, xPieces: bx.pieces, yPieces: by.pieces, stiff: p.stiffeners, stiffT: p.stiffT });
-        const cand = { bx, by, xs, ys, sol };
-        if (!pick || (sol.ok && !pick.sol.ok) || (sol.ok === pick.sol.ok && sol.score < pick.sol.score)) pick = cand;
-      });
+      const tryAll = (tb1) => {
+        cx.forEach((bx) => cy.forEach((by) => {
+          const xs = needs[0] - bx.total, ys = needs[2] - by.total; // 自由端距內角（負＝伸入角隅）
+          if (collide(xs, ys)) return;
+          const sol = cornerRodSolve({ dp: dpP, ds: p.dSec, tb1, xs, ys, xPieces: bx.pieces, yPieces: by.pieces, stiff: p.stiffeners, stiffT: p.stiffT });
+          if (!sol) return;
+          const rank = (sol.ok ? 0 : 1e6) + (bx.pieces.length + by.pieces.length) * 1000 + (Math.max(0, -xs) + Math.max(0, -ys)) + Math.max(0, xs) + Math.max(0, ys) + sol.score * 0.01;
+          if (!pick || rank < pick.rank) pick = { bx, by, xs, ys, sol, rank, tbShift: tb1 - p.dSec };
+        }));
+      };
+      // 角隅第一支上頂樑邊緣距內角 ≈ 次墊條深（上頂樑中心距面板邊 25、半寬 25）；仍穿不過時將該支上頂樑內移（每 5 mm，至多 50）
+      for (let sh = 0; sh <= 50 && !(pick && pick.sol.ok); sh += 5) { pick = null; tryAll(p.dSec + sh); }
+      if (!pick.sol.ok) { pick = null; tryAll(p.dSec); }
       const beams = [pick.bx, pick.bx, pick.by, pick.by];
       const shortX = pick.xs, extY = -pick.ys, geo = pick.sol;
-      const rodMin = Math.ceil((geo.holeDist + 2 * 150 + 2 * 120) / 100) * 100; // 兩外緣穿出點距＋兩端斜拉桿座約 150＋盤帽鎖固 120，取 100 進位；長度不拘
+      const rodMin = Math.ceil((geo.holeDist + 2 * 100) / 100) * 100; // 兩斜拉桿座長孔距＋兩端盤帽鎖固各約 100，取 100 進位；長度不拘
       // 槽鋼 75×40×5×7（直立，鎖各層蜂巢鋼端板）：兩自由角各 2 支（X、Y 向自由端各 1）＋兩連接器角各 1 支，共 6 支，開口朝外；每處 2 組螺栓
       const chanLen = Math.ceil(((priZ[priZ.length - 1] - priZ[0]) + 200) / 500) * 500;
-      corner = { needs, beams, shortX, extY, geo, rods: 2, seats: 4, connectors: 2, bolts: 16, pins: 4, nuts: 4, rodLen: rodMin, chans: 6, chanLen, chanBoltsPer: 2 };
+      corner = { needs, beams, shortX, extY, geo, tbShift: pick.sol.ok ? pick.tbShift : 0, rodOk: pick.sol.ok, rods: 2, seats: 4, connectors: 2, bolts: 16, pins: 4, nuts: 4, rodLen: rodMin, chans: 6, chanLen, chanBoltsPer: 2 };
       priNeed = Math.max(...needs);
+      // 角隅上頂樑內移：X 向面第 1 支（位於兩自由角）
+      if (corner.tbShift) { const f = faces[0]; f.secX[0] += corner.tbShift; f.s1 = Math.max(...f.secX.slice(1).map((x, i) => x - f.secX[i])); s1act = Math.max(...faces.map((g) => g.s1)); }
     }
     const pri = p.priLengths ? combineLengths(priNeed, p.priLengths) : { pieces: [priNeed], total: priNeed };
     const splicesPerBeam = pri.pieces.length - 1;
@@ -943,7 +993,7 @@
   }
 
   const api = { arrangeWallUnits, uniformWallUnits, packPlywood, distribute, priLevels, combineLengths, lapLengths, planSecondary, plywoodGrid, sheetsForPieces, computeLayout };
-  api.cornerRodSolve = cornerRodSolve;
+  api.cornerRodSolve = cornerRodSolve; api.DIAG_SEAT = DIAG_SEAT;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FormworkLayout = api;
 })(typeof self !== 'undefined' ? self : this);

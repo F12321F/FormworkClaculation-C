@@ -161,19 +161,22 @@
     svg += Ci(xp, yc, 10.5, 'seat90hole'); // Ø21 孔（斜撐插銷）
     return { svg, pin: [xp, yc] };
   }
-  /** 斜拉桿座（俯視示意）：扁方管 75×45 自蜂巢鋼外緣插入中央縫（以插銷鎖小孔），外側座板承螺桿；
-   *  at = 螺桿於蜂巢鋼外緣穿出點，hole = 座板穿孔，inward = 指向蜂巢鋼內側之單位向量 */
-  const SEAT_D = { tubeW: 45, tubeIn: 75, hole: 60, plateL: 121, plateT: 10 };
-  function diagSeat(at, hole, inward) {
-    const [ix, iy] = inward, K = SEAT_D;
-    const P = (u, v) => [at[0] + ix * u - iy * v, at[1] + iy * u + ix * v]; // u：往內，v：沿蜂巢鋼
-    const quad = (pts, cls) => poly(pts, cls);
-    let s = quad([P(0, -K.tubeW / 2), P(K.tubeIn, -K.tubeW / 2), P(K.tubeIn, K.tubeW / 2), P(0, K.tubeW / 2)], 'diagseat'); // 扁方管（插入縫）
-    // 座板：垂直螺桿，中心於穿孔
-    const dx = hole[0] - at[0], dy = hole[1] - at[1], d = Math.hypot(dx, dy) || 1, px = -dy / d, py = dx / d, h = K.plateL / 2, t = K.plateT / 2, qx = dx / d * t, qy = dy / d * t;
-    s += quad([[hole[0] + px * h - qx, hole[1] + py * h - qy], [hole[0] + px * h + qx, hole[1] + py * h + qy], [hole[0] - px * h + qx, hole[1] - py * h + qy], [hole[0] - px * h - qx, hole[1] - py * h - qy]], 'diagseat');
-    s += quad([P(0, -K.tubeW / 2), P(0, K.tubeW / 2), [hole[0] - px * 20, hole[1] - py * 20], [hole[0] + px * 20, hole[1] + py * 20]], 'diagseat'); // 連接板
-    return s;
+  /** 斜拉桿座（公司 DXF，俯視）：座標 u 沿蜂巢鋼軸（正向遠離自由端）、v 自插銷向外，插銷為原點；T(u, v) → 圖面座標
+   *  扁方管 80×40×4t 長 60（插入蜂巢鋼中央縫，插銷距外緣 40）、底板 140.5×6t（伸出端缺口 25×45）、直立板 6t 高 89.5、
+   *  45° 斜板 6t（外面 u + v = 76，中央長孔 25×39）；螺桿垂直斜板，sh = 螺桿於長孔內偏移，盤帽壓斜板外側 */
+  const DIAG = { tube: [30, 40], base: [-110.5, 30, 40, 46], notch: 45, stand: [-71, -65, 46, 135.5], slope: [[-65.5, 141.5], [30, 46]], t: 6 };
+  function diagSeat(T, sh) {
+    const K = DIAG, q = (pts, cls) => poly(pts.map(([u, v]) => T(u, v)), cls), rc = (u0, u1, v0, v1, cls) => q([[u0, v0], [u1, v0], [u1, v1], [u0, v1]], cls);
+    let s = rc(-K.tube[0], K.tube[0], -K.tube[1], K.tube[1], 'diagseat tube'); // 扁方管（插入縫）
+    s += rc(K.base[0] + K.notch, K.base[1], K.base[2], K.base[3], 'diagseat'); // 底板（缺口段以虛線示意）
+    s += rc(K.base[0], K.base[0] + K.notch, K.base[2], K.base[3], 'diagseat notch');
+    s += rc(K.stand[0], K.stand[1], K.stand[2], K.stand[3], 'diagseat'); // 直立板
+    const [p0, p1] = K.slope, o = K.t / Math.SQRT2;
+    s += q([p0, p1, [p1[0] - o, p1[1] - o], [p0[0] - o, p0[1] - o]], 'diagseat'); // 45° 斜板
+    const hc = [(p0[0] + p1[0]) / 2 + sh / Math.SQRT2, (p0[1] + p1[1]) / 2 - sh / Math.SQRT2]; // 螺桿穿斜板外面點
+    const R2 = (a, b0, b1, w) => q([[hc[0] + a * b0 - w, hc[1] + a * b0 + w], [hc[0] + a * b1 - w, hc[1] + a * b1 + w], [hc[0] + a * b1 + w, hc[1] + a * b1 - w], [hc[0] + a * b0 + w, hc[1] + a * b0 - w]], 'nut');
+    s += R2(1 / Math.SQRT2, 0, 22, 32 / Math.SQRT2); // 盤帽（壓斜板外面）
+    return { svg: s, end: T(hc[0] + 60 / Math.SQRT2, hc[1] + 60 / Math.SQRT2), mid: T((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2) };
   }
   /** 上頂樑斷面 C 135×50（腹板沿深度方向，翼板貼合板與蜂巢鋼；板厚放大示意） */
   function tbSec(x, y, w, h, cls = 'sec') {
@@ -705,13 +708,11 @@
         const rodAt = (sg) => { // sg = -1：左上角；+1：右下角（180° 對稱）；螺桿穿兩支蜂巢鋼中央 50 縫
           const P = ([u, v]) => (sg < 0 ? [-ox + u, -oy + v] : [ox - u, oy - v]);
           const A = P(G.A), B = P(G.B); // 兩蜂巢鋼外緣穿出點（A：Y 向；B：X 向）
-          const ux = B[0] - A[0], uy = B[1] - A[1], ln = Math.hypot(ux, uy), nx = ux / ln, ny = uy / ln;
-          const sa = [A[0] - nx * SEAT_D.hole, A[1] - ny * SEAT_D.hole], sb = [B[0] + nx * SEAT_D.hole, B[1] + ny * SEAT_D.hole]; // 斜拉桿座穿孔
-          s += diagSeat(A, sa, sg < 0 ? [1, 0] : [-1, 0]) + diagSeat(B, sb, sg < 0 ? [0, 1] : [0, -1]);
-          const ex = nx * 120, ey = ny * 120;
-          s += Ln(sa[0] - ex, sa[1] - ey, sb[0] + ex, sb[1] + ey, 'rod');
-          s += Ci(sa[0] - ex * 0.6, sa[1] - ey * 0.6, 42, 'nut') + Ci(sb[0] + ex * 0.6, sb[1] + ey * 0.6, 42, 'nut');
-          return { rod: [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], seat: sb, a: sa };
+          const px = G.pinX, py = G.pinY;
+          const sX = diagSeat((u, v) => P([px[0] + u, px[1] - v]), G.shiftX || 0); // X 向座：插銷鎖第 k 個小孔
+          const sY = diagSeat((u, v) => P([py[0] - v, py[1] + u]), G.shiftY || 0); // Y 向座：插銷鎖第 j 個小孔
+          s += Ln(sX.end[0], sX.end[1], sY.end[0], sY.end[1], 'rod') + sX.svg + sY.svg;
+          return { rod: [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], seat: sX.mid, a: sY.mid };
         };
         cornerPts = { tl: rodAt(-1), br: rodAt(1), conn: [ox + dp / 2, -oy - dp / 2] };
         if (K.chans) {
@@ -794,7 +795,7 @@
       const lx = -(rodX) - bE - fs * 1.5, rxP = rgt + bE + fs * 4;
       const cornerItems = K ? [
         { x: cornerPts.tl.rod[0], y: cornerPts.tl.rod[1], lines: c.names.cornerRod, size: fs * 0.85 },
-        { x: cornerPts.tl.seat[0], y: cornerPts.tl.seat[1], lines: ['斜拉桿座', '扁方管 75×45×Ø21'], size: fs * 0.85 },
+        { x: cornerPts.tl.seat[0], y: cornerPts.tl.seat[1], lines: ['斜拉桿座'], size: fs * 0.85 },
         { x: cornerPts.conn[0], y: cornerPts.conn[1], lines: ['矩形連接器', '200×200'], size: fs * 0.85, side: 'R' },
         ...(K.chans ? [{ x: cornerPts.chan[0], y: cornerPts.chan[1], lines: ['槽鋼 75×40×5×7', `L${K.chanLen}`], size: fs * 0.85 }] : []),
       ] : [];

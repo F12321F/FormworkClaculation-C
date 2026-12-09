@@ -1110,7 +1110,7 @@
       const K = L.corner, nl = L.levels;
       items.push({ key: 'rectConn', name: '矩形連接器', spec: '200×200（蜂巢鋼直角轉向）', qty: K.connectors * nl, unit: '個', note: `每層 ${K.connectors} 個（2 組 L 之直角）` });
       items.push({ key: 'rectConnBolt', name: '蜂巢鋼螺栓組（矩形連接器）', spec: M.BASEBEAM_SPLICE.spec, qty: K.bolts * nl, unit: '組', note: '每個連接器每面 4 組' });
-      items.push({ key: 'diagSeat', name: '斜拉桿座', spec: '扁方管 75×45×Ø21<br><span class="bom-red">170×121×10t</span>', qty: K.seats * nl, unit: '個', note: `每層 ${K.seats} 個（斜拉角每角 2 個）` });
+      items.push({ key: 'diagSeat', name: '斜拉桿座', spec: '扁方管 80×40×4t L60＋底板／直立板／45° 斜板 6t', qty: K.seats * nl, unit: '個', note: `每層 ${K.seats} 個（斜拉角每角 2 個）；插入蜂巢鋼中央縫，插銷鎖小孔（X 向距自由端 ${K.geo.k * 150}、Y 向 ${K.geo.j * 150}），螺桿穿斜板長孔 25×39，閃封板與加勁板${K.tbShift ? `；角隅上頂樑（X 向面第 1 支）內移 ${K.tbShift} mm 讓螺桿通過` : ''}${K.rodOk ? '' : '；<span class="bom-red">螺桿淨距不足，請調整蜂巢鋼長度或角隅上頂樑位置</span>'}` });
       items.push({ key: 'diagSeatPin', name: '六角頭插銷組（斜拉桿座）', spec: '六角插銷', qty: K.pins * nl, unit: '組', note: '每個斜拉桿座 1 組' });
       items.push({ key: 'cornerRod', name: `角隅斜拉螺桿${o.tieOpt ? ` ${o.tieOpt.code} ${o.tieOpt.thread} Ø${o.tieOpt.dia}` : '（五分）'}`, spec: `長度不拘，夠長可鎖即可（約 ${K.rodLen} mm 以上）`, qty: K.rods * nl, unit: '支', note: `每層 ${K.rods} 支，對穿兩個斜拉桿座；連接器與斜拉角方向不拘` });
       if (K.chans) {
