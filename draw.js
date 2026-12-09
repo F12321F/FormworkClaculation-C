@@ -531,11 +531,6 @@
       }
     }
 
-    // 施工平台（柱，選用）：托架接水平蜂巢鋼（90° 斜撐座＋插銷 ×1），平台板 by site
-    if (c.plat && !c.plat.wall) c.plat.z.forEach((z) => {
-      s += Ln(bx0 - 100, Y(z + c.wPri / 2 + 60), bx0 + priLen + 100, Y(z + c.wPri / 2 + 60), 'platboard');
-      [0.25, 0.75].forEach((r) => { s += R(bx0 + priLen * r - 80, Y(z + c.wPri / 2 + 100), 160, 100, 'platb'); });
-    });
     // ---- 尺寸 ----
     const right = Math.max(bx0 + priLen, W, braceR);
     const left = Math.min(bx0, 0, braceL);
@@ -577,7 +572,6 @@
       items.push({ x: seatPt[0], y: seatPt[1], lines: [c.brace.label, `L≈${(c.brace.len / 1000).toFixed(2)} m，夾角 ${c.brace.ang}°`, '90° 斜撐座＋六角插銷 ×2'], size: fs * 0.85 });
       items.push({ x: basePt[0], y: basePt[1], lines: c.names.base, size: fs * 0.85 });
     }
-    if (c.plat && !c.plat.wall && c.plat.z.length) items.push({ x: bx0 + priLen * 0.25, y: Y(c.plat.z[0] + c.wPri / 2 + 50), lines: [`施工平台 ${c.plat.z.length} 層 × ${c.plat.perLv} 支`, '接水平蜂巢鋼，90° 斜撐座＋插銷 ×1；立桿 1.5 m＋扶手'], size: fs * 0.85 });
     if (L.sec.laps && L.sec.laps.length) {
       const lp = L.sec.laps[0];
       items.push({ x: f.secX[0] + 25, y: Y(lp.z0 + lp.len * 0.5), lines: [`上頂樑並排搭接 ${Math.round(lp.len)}`, '（2 排蜂巢鋼壓住搭接段）'], size: fs * 0.85 });
@@ -912,7 +906,7 @@
       s += R(cx0, Y(L.chanTop + 40), 75, 40, 'chan');
       if (L.chanBottom) s += R(cx0, Y(50), 75, 40, 'chan');
     });
-    if (c.plat) (c.plat.wall ? (symP ? [1, -1] : [1]) : [1, -1]).forEach((g) => c.plat.z.forEach((z) => {
+    if (c.plat && c.plat.wall) (symP ? [1, -1] : [1]).forEach((g) => c.plat.z.forEach((z) => {
       const a = c.plat.arm, zz = c.plat.wall ? z : z + wP / 2;
       // 托架依公司圖塊：□80×40×4t，內端舌板 70（插銷距端 30）、擋塊 50、座板 660×4.5t、外端立桿套管 Ø60.2
       const K = c.plat.bk || { H: 80, L: 748, tongue: 70, pinAt: 30, stopL: 50 };
@@ -923,14 +917,7 @@
         o += `<circle cx="${r1(xe + g * K.pinAt)}" cy="${r1(Y(zz - K.H / 2))}" r="10" class="plat"/>`;
         return { svg: o, xEnd };
       };
-      let bk;
-      if (c.plat.wall) bk = bracket(g * (xo - K.tongue)); // 舌板插入直立蜂巢鋼 50 縫，擋塊貼蜂巢鋼外緣
-      else {
-        // 柱：舌板夾於 90° 斜撐座二片鐵之間，以六角插銷固定（座以插銷鎖水平蜂巢鋼小孔）
-        const st = seat90(g * xo, Y(z), g, wP), xs0 = st.pin[0];
-        s += st.svg;
-        bk = bracket(xs0 - g * K.pinAt);
-      }
+      const bk = bracket(g * (xo - K.tongue)); // 舌板插入直立蜂巢鋼 50 縫，擋塊貼蜂巢鋼外緣
       s += bk.svg;
       s += Ln(bk.xEnd - g * (K.L - K.tongue - 8), Y(zz + 25), bk.xEnd - g * 80, Y(zz + 25), 'platboard');
       const xpst = bk.xEnd + g * 30; // 立桿套管 Ø60.2；立桿 1.5 m，扶手 ×2（萬向活扣）

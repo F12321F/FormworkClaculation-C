@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>模板側壓力計算及設計（柱／牆）</title>
-  <link rel="stylesheet" href="style.css?v=202612091223" />
+  <link rel="stylesheet" href="style.css?v=202612091307" />
 </head>
 <body>
   <header class="topbar">
@@ -206,7 +206,7 @@
         </fieldset>
 
         <fieldset id="platSet">
-          <legend>施工平台</legend>
+          <legend>施工平台（牆模）</legend>
           <label>層數<select id="platLv">
             <option value="auto" selected>預設</option>
             <option value="0">不設</option>
@@ -218,18 +218,12 @@
           </select></label>
           <label>層距下限 (mm)<input type="number" id="platGapMin" value="1800" step="100" min="1000" /></label>
           <label>層距上限 (mm)<input type="number" id="platGapMax" value="2400" step="100" min="1000" /></label>
-          <div class="hint">層距預設 1.8～2.4 m（先試 1.8～2.1 m）。柱模平台只能裝在水平蜂巢鋼（主墊條）層上，主墊條層距約 1.2～1.4 m，常只排得下 1 層；需要多層時可放寬層距上限（例如 3000）。</div>
+          <div class="hint">施工平台只提供牆模配置。層距預設 1.8～2.4 m（先試 1.8～2.1 m）；斜撐優先，平台避開斜撐通過之高度，排不下時可放寬層距或降低斜撐高度。</div>
           <label id="platSideRow">設置側（牆）<select id="platSides">
             <option value="1" selected>單側</option>
             <option value="2">雙側</option>
           </select></label>
-          <label id="platFaceRow" hidden>設置面數（柱）<select id="platFaces">
-            <option value="4" selected>四面</option>
-            <option value="2">兩面</option>
-            <option value="1">一面</option>
-          </select></label>
           <label>平台活載重 (kPa)<input type="number" id="platLive" value="2.45" step="0.05" min="0" /></label>
-          <label id="platRailRow" hidden>扶手／踏板長（柱，mm）<input type="number" id="platRail" value="2400" step="100" min="500" /></label>
           <div id="platInfo" class="hint"></div>
         </fieldset>
 
@@ -377,13 +371,13 @@
     <div class="pv-hint">雙指縮放或按 ＋／－ 檢視；分頁以實際列印為準。</div>
     <iframe id="pvFrame" title="PDF 預覽"></iframe>
   </div>
-  <script src="calc.js?v=202612091223"></script>
-  <script src="materials.js?v=202612091223"></script>
-  <script src="design.js?v=202612091223"></script>
-  <script src="layout.js?v=202612091223"></script>
-  <script src="draw.js?v=202612091223"></script>
-  <script src="zoom.js?v=202612091223"></script>
-  <script src="watermark.js?v=202612091223"></script>
-  <script src="app.js?v=202612091223"></script>
+  <script src="calc.js?v=202612091307"></script>
+  <script src="materials.js?v=202612091307"></script>
+  <script src="design.js?v=202612091307"></script>
+  <script src="layout.js?v=202612091307"></script>
+  <script src="draw.js?v=202612091307"></script>
+  <script src="zoom.js?v=202612091307"></script>
+  <script src="watermark.js?v=202612091307"></script>
+  <script src="app.js?v=202612091307"></script>
 </body>
 </html>

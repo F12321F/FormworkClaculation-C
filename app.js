@@ -192,7 +192,7 @@
     $('unitSet').hidden = !isWall; $('s2Rows').hidden = isWall; $('s2capRow').hidden = isWall;
     $('braceFaceRow').hidden = isWall; $('bracePerRow').hidden = isWall; const one = isWall && $('wallType').value === '1';
     $('tieLenRow').hidden = !one; $('wallTypeHint').hidden = !one;
-    $('braceSideRow').hidden = !isWall || one; $('braceSpRow').hidden = !isWall; $('platSideRow').hidden = !isWall || one; $('platFaceRow').hidden = isWall; $('platRailRow').hidden = isWall;
+    $('braceSideRow').hidden = !isWall || one; $('braceSpRow').hidden = !isWall; $('platSideRow').hidden = !isWall || one; $('platSet').hidden = !isWall;
     $('s3Row').hidden = !(isWall || $('tieMode').value !== 'outside');
     const mode = document.querySelector('input[name=rateMode]:checked').value;
     $('rateDirect').hidden = mode !== 'direct';
@@ -810,7 +810,7 @@
     let brace = null;
     // 施工平台高度搜尋（可傳入暫定斜撐，用來判斷斜撐是否擋到平台）
     const PFm = M.PLATFORM, platSel = $('platLv').value;
-    const nLv = platSel === 'auto' ? (c.isWall ? 1 : 0) : parseInt(platSel, 10) || 0;
+    const nLv = !c.isWall ? 0 : platSel === 'auto' ? 1 : parseInt(platSel, 10) || 0; // 柱模不提供施工平台
     const gMin = Math.max(1000, num('platGapMin') || 1800), gMax = Math.max(gMin, num('platGapMax') || 2400);
     const platLevels = (brace) => {
       const PF = PFm, platWarn = [];
@@ -844,7 +844,7 @@
           if (!done && nLv > 1) { const strict = zs; zs = []; relax = true; done = tops.some((z) => dfs([z])); if (!done && strict.length >= zs.length) zs = strict; }
           if (!done && !zs.length && okZ.length) { dfs([okZ[0]]); platWarn.push(`頂部 0.9 m 內無可設平台之高度（避開螺桿、緊結、斜撐），改設於距底 ${Math.round(zs[0])}。`); }
           if (!okZ.length) platWarn.push('找不到可設置施工平台之高度（與斜撐、螺桿或緊結衝突）。');
-          else if (zs.length < nLv) platWarn.push(`只能設 ${zs.length} 層：層距須 ${fmt(gMin / 1000, 1)}～${fmt(gMax / 1000, 1)} m，最上層距頂 ≤ 0.9 m，且平台不可與斜撐、螺桿、緊結衝突${c.isWall ? '' : `（柱：平台只能設於主墊條層，距底 ${L.priZ.map(Math.round).join('、')}）`}；可放寬層距上限，或降低斜撐高度。`);
+          else if (zs.length < nLv) platWarn.push(`只能設 ${zs.length} 層：層距須 ${fmt(gMin / 1000, 1)}～${fmt(gMax / 1000, 1)} m，最上層距頂 ≤ 0.9 m，且平台不可與斜撐、螺桿、緊結衝突；可放寬層距上限，或降低斜撐高度。`);
       return { zs, platWarn, okZ };
     };
     let bType = $('braceType').value;
@@ -873,21 +873,11 @@
       const zTarget = ratio * L.H;
       const zsAll = c.isWall ? (L.pinZ.length ? L.pinZ.filter((z) => z >= 300 && z <= L.H - 150) : Array.from({ length: Math.floor((L.H - 150) / 100) - 2 }, (_, i) => (i + 3) * 100)) : L.priZ;
       const candOf = (ty, zs) => { const [lo, hi] = range(ty); return zs.map((z) => ({ z, h: dc.prePour + z - base })).map((x) => ({ ...x, ...geo(x.h) })).filter((x) => x.len <= hi && x.len >= lo && angOk(x.ang)); };
-      // 使用者指定平台層數時，平台優先：預設斜撐上端若擋到平台（平台層數因此變少），改用較低、不擋平台之上端
-      const platFree = nLv > 1 && platSel !== 'auto' ? platLevels(null).zs.length : 0;
-      let braceLowered = null;
       const pick = (ty) => {
         const cand = candOf(ty, zsAll);
         if (!cand.length) return null;
         const ok = cand.find((x) => x.z >= zTarget - 1);
-        let top = ok || cand[cand.length - 1];
-        const n0 = platFree ? platLevels(top).zs.length : 0;
-        if (platFree && n0 < platFree) { // 由高往低找，取平台層數最多者（同層數取較高之斜撐）
-          let alt = null, nA = n0;
-          cand.filter((x) => x.z < top.z).reverse().forEach((x) => { const k = platLevels(x).zs.length; if (k > nA) { nA = k; alt = x; } });
-          if (alt) { braceLowered = { from: top.z, to: alt.z }; return { top: alt, reach: true }; }
-        }
-        braceLowered = null;
+        const top = ok || cand[cand.length - 1];
         return { top, reach: !!ok };
       };
       const Fy = num('braceFy') || 247, Es = (num('braceE') || 2.1e6) * M.KGF; // 鋼管／調整器：預設 Fy 2520 kgf/cm²（247 MPa）、E 2.1×10⁶ kgf/cm²，可修改
@@ -981,7 +971,6 @@
         if (!c.isWall && faces === 2) info += '<br>⚠ 只撐相鄰兩面時，每方向僅一支斜撐，風向相反時斜撐受拉：須用可受拉之斜撐（插銷／螺栓接合），底座膨脹螺絲須檢核拉拔。';
         if (!c.isWall && per === 1 && (Math.max(c.B, c.D) >= 1 || L.H >= 6000)) info += '<br>⚠ 每面 1 支（面中央）時斜撐通過柱心，無法抵抗扭轉；面寬 ≥ 1.0 m 或模板高 ≥ 6 m 建議每面 2 支。';
         if (c.isWall && sides === 1 && L.H >= 6000) info += L.oneSide ? '<br>⚠ 單面牆模只能撐模板側，牆高 ≥ 6 m 時斜撐須可受拉且底座須檢核拉拔。' : '<br>⚠ 牆高 ≥ 6 m 只撐單側，斜撐須可受拉且底座須檢核拉拔；建議改雙側。';
-        if (braceLowered && brace.z === braceLowered.to) info += `<br>⚠ 施工平台指定 ${nLv} 層：斜撐上端由距底 ${Math.round(braceLowered.from)} 降至 ${Math.round(braceLowered.to)}（約 ${Math.round(braceLowered.to / L.H * 100)}% 模板高），避免斜撐穿過平台；斜撐軸力已依新位置檢核。`;
         $('braceInfo').innerHTML = info;
       } else $('braceInfo').innerHTML = `無適用長度之主墊條層（${typeName}適用 ${fmt(minL / 1000, 2)}～${fmt(maxL / 1000, 2)} m），請調整夾角或水平距${dFix ? '（指定水平距時夾角限 30°～80°）' : ''}。`;
     } else $('braceInfo').innerHTML = '';
@@ -993,17 +982,17 @@
       if (nLv > 0) {
         const { zs, platWarn } = platLevels(brace);
         const sides = c.isWall && !L.oneSide ? ($('platSides').value === '2' ? 2 : 1) : 1;
-        const faces = c.isWall ? 0 : parseInt($('platFaces').value, 10) || 4;
-        const perLv = c.isWall ? L.priX.length * sides : faces * PF.colPerFace;
+        const faces = 0;
+        const perLv = L.priX.length * sides;
         // 每段（牆：每單元每側；柱：每面）：立桿 = 托架數（每支托架 1 支，至少 2 支）、扶手 ×2、萬向活扣 = 立桿 × 扶手數、踏板 ×3；扶手、踏板長 = 單元寬（柱手動）
         const uList = c.isWall ? (L.units || [{ w: Math.round(L.Bf || c.B * 1000), n: L.priX.length }]) : [];
         // 系統模：扶手、踏板以單元配置（每單元每側；柱每面），依單元寬選制式長度
-        const segLens = c.isWall ? uList.flatMap((u) => Array(sides).fill(u.w)) : Array(faces).fill(num('platRail') || 2400);
-        const segPosts = c.isWall ? uList.flatMap((u) => Array(sides).fill(Math.max(PF.post.n, u.n || 0))) : Array(faces).fill(Math.max(PF.post.n, PF.colPerFace));
+        const segLens = uList.flatMap((u) => Array(sides).fill(u.w));
+        const segPosts = uList.flatMap((u) => Array(sides).fill(Math.max(PF.post.n, u.n || 0)));
         const postsLv = segPosts.reduce((a, b) => a + b, 0);
         const pMin = Math.min(...segPosts), pMax = Math.max(...segPosts), postTx = pMin === pMax ? `${pMin}` : `${pMin}～${pMax}`;
-        const trib = Math.max(...segLens.map((l, i) => l / (c.isWall ? Math.max(1, (uList[Math.floor(i / sides)] || {}).n || 1) : PF.colPerFace)));
-        plat = { bk: PF.bracket, trib, z: zs, sides, faces, perLv, n: perLv * zs.length, wall: c.isWall, arm: PF.arm, x: c.isWall ? L.priX : null, segLens, segs: segLens.length * zs.length, posts: postsLv * zs.length, postTx };
+        const trib = Math.max(...segLens.map((l, i) => l / Math.max(1, (uList[Math.floor(i / sides)] || {}).n || 1)));
+        plat = { bk: PF.bracket, trib, z: zs, sides, faces, perLv, n: perLv * zs.length, wall: c.isWall, arm: PF.arm, x: L.priX, segLens, segs: segLens.length * zs.length, posts: postsLv * zs.length, postTx };
         $('platInfo').innerHTML = platWarn.map((w) => `⚠ ${w}`).join('<br>'); // 行動版只顯示警示
       } else $('platInfo').innerHTML = '';
     }
@@ -1100,8 +1089,7 @@
     if (plat && plat.n) {
       const PF = M.PLATFORM, nz = plat.z.length, lvTx = `${nz} 層（距底 ${plat.z.map(Math.round).join('、')}）`;
       items.push({ key: 'plat', name: PF.name, spec: PF.spec, qty: plat.n, unit: '支', note: `${lvTx} × 每層 ${plat.perLv} 支${plat.wall ? '，鎖直立蜂巢鋼小孔' : '，接水平蜂巢鋼'}` });
-      if (!plat.wall) items.push({ key: 'platSeat', name: `${PF.colSeat}（施工平台）`, spec: '扁方管 80×40×Ø21 + 二片鐵中間距 50 mm×Ø21 孔<br><span class="bom-red">110×90×9t</span>', qty: plat.n, unit: '組', note: '每支平台 1 組' });
-      { const pp = plat.wall ? PF.pins : PF.pins + 1; items.push({ key: 'platPin', name: `${M.BRACE_PARTS.pin}（施工平台）`, spec: '六角插銷', qty: plat.n * pp, unit: '組', note: plat.wall ? `每支平台 ${pp} 組（托架–蜂巢鋼）` : `每支平台 ${pp} 組（斜撐座–蜂巢鋼 1、托架–斜撐座 1）` }); }
+      items.push({ key: 'platPin', name: `${M.BRACE_PARTS.pin}（施工平台）`, spec: '六角插銷', qty: plat.n * PF.pins, unit: '組', note: `每支平台 ${PF.pins} 組（托架–蜂巢鋼）` });
       const segTx = plat.wall ? '每單元每側每層' : '每面每層';
       items.push({ key: 'platPost', name: '鋼管（施工平台立桿）', spec: `${PF.post.spec} L${PF.post.len}`, qty: plat.posts, unit: '支', note: `${segTx} ${plat.postTx} 支（每支托架 1 支）` });
       const railC = {}, plankC = {}, sideTx = plat.wall ? '每單元每側每層' : '每面每層';
