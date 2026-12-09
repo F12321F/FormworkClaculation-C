@@ -113,14 +113,52 @@
     return { pieces, total: pieces.reduce((a, b) => a + b, 0) };
   }
 
-  /** L 型柱模自由角之斜拉螺桿幾何（以角隅內角為原點；X 向蜂巢鋼沿 +x、Y 向沿 +y，外緣在 -x／-y 側，深 dPri）
-   *  shortX：X 向自由端距角隅內角（≥0 退離）；extY：Y 向自由端伸入角隅量（≥0）
-   *  斜拉桿座設於兩自由端、外伸至距蜂巢鋼外緣 e 處開孔；螺桿連兩孔，須由兩自由端及端部槽鋼（40）外側通過 */
-  function cornerRodGeo(dp, shortX, extY, e = 150) {
-    const a = [-dp - e, -extY], b = [shortX, -dp - e]; // a：Y 向蜂巢鋼端之座孔；b：X 向蜂巢鋼端之座孔
-    const yAt = (x) => a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]);
-    const clear = Math.min(-extY - 40 - yAt(-dp), shortX - 40 - (a[0] + (b[0] - a[0]) * (-dp - a[1]) / (b[1] - a[1]))); // > 0：不碰端部槽鋼
-    return { a, b, e, clear, holeDist: Math.hypot(b[0] - a[0], b[1] - a[1]) };
+  /** L 型柱模自由角之斜拉螺桿（穿蜂巢鋼中央 50 縫）：以角隅內角為原點，X 向蜂巢鋼沿 +x（佔 y∈[-dp,0]、自由端 x = xs），
+   *  Y 向蜂巢鋼沿 +y（佔 x∈[-dp,0]、自由端 y = ys）；兩者內側為上頂樑帶（深 ds），第一支上頂樑邊緣距內角 tb1。
+   *  螺桿須避開：兩支蜂巢鋼之封板（各段兩端 10t）、內部加勁板、自由端槽鋼（40 × 75），及角隅內上頂樑；
+   *  於兩支蜂巢鋼外緣上找穿出點 A（Y 向）、B（X 向），取可行解中最接近 45° 且淨距最大者。
+   *  o = { dp, ds, tb1, xs, ys, xPieces, yPieces, stiff, r }；回傳 { ok, A, B, clear, ang, holeDist } */
+  function cornerRodSolve(o) {
+    const dp = o.dp, r = o.r ?? 8.5 + 2; // 螺桿半徑＋最小淨距 2 mm
+    const obst = (start, pieces) => {
+      const list = []; let a = start;
+      pieces.forEach((l) => { list.push({ c: a + 5, t: 10 }, { c: a + l - 5, t: 10 }); ((o.stiff && o.stiff[l]) || []).forEach((d) => list.push({ c: a + d, t: o.stiffT ?? 6 })); a += l; });
+      return list;
+    };
+    const ox = obst(o.xs, o.xPieces), oy = obst(o.ys, o.yPieces);
+    const gap = (v, list) => Math.min(...list.map((q) => Math.abs(v - q.c) - q.t / 2));
+    const clearAt = (x, y) => { // 該點螺桿中心至障礙之淨距（負值＝干涉）
+      let m = Infinity;
+      if (y >= -dp && y <= 0 && x >= o.xs - 40) { // X 向蜂巢鋼（含自由端槽鋼）
+        if (x < o.xs) m = Math.min(m, Math.abs(y + dp / 2) < 37.5 ? -1 : Math.abs(y + dp / 2) - 37.5);
+        else m = Math.min(m, gap(x, ox));
+      }
+      if (x >= -dp && x <= 0 && y >= o.ys - 40) {
+        if (y < o.ys) m = Math.min(m, Math.abs(x + dp / 2) < 37.5 ? -1 : Math.abs(x + dp / 2) - 37.5);
+        else m = Math.min(m, gap(y, oy));
+      }
+      if (x > 0 && y > 0) { // 角隅內：上頂樑帶與合板
+        if (y < o.ds) m = Math.min(m, o.tb1 - x);
+        if (x < o.ds) m = Math.min(m, o.tb1 - y);
+        if (x >= o.ds && y >= o.ds) m = -1;
+      }
+      return m;
+    };
+    let best = null;
+    const lo = (v) => Math.floor(v / 10) * 10;
+    // 穿出點須在蜂巢鋼外緣上（距自由端 ≥ 75，斜拉桿座插入蜂巢鋼縫以插銷鎖小孔）
+    for (let ya = lo(o.ys + 75); ya <= o.ys + 700; ya += 10) {
+      for (let xb = lo(o.xs + 75); xb <= o.xs + 700; xb += 10) {
+        const A = [-dp, ya], B = [xb, -dp], L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+        if (B[0] <= A[0] || B[1] >= A[1]) continue;
+        let c = Infinity;
+        for (let d = 0; d <= L && c > -50; d += 4) { const t = d / L; c = Math.min(c, clearAt(A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t)); }
+        const ang = Math.atan2(A[1] - B[1], B[0] - A[0]) * 180 / Math.PI;
+        const score = (c >= r ? 0 : 1e4 + (r - c) * 100) + Math.abs(ang - 45) * 2 - Math.min(c, 60);
+        if (!best || score < best.score) best = { score, A, B, gap: c - 8.5, ok: c >= r, ang, holeDist: L }; // gap：螺桿表面至最近障礙淨距
+      }
+    }
+    return best;
   }
   /** Top Beam Clip：每支上頂樑與每支蜂巢鋼交點 2 組；搭接段內兩支上頂樑並排，各自與蜂巢鋼交點皆 2 組
    *  @param sec {pieces, starts}  @param pos 蜂巢鋼位置（同軸向）  @returns 每條上頂樑線之組數 */
@@ -847,11 +885,21 @@
         Ls.forEach((a1) => { tryC([a1]); Ls.forEach((a2) => { if (a2 <= a1) { tryC([a1, a2]); Ls.forEach((a3) => { if (a3 <= a2) tryC([a1, a2, a3]); }); } }); });
         return best || comb(n);
       };
-      const beams = needs.map((n, i) => (i < 2 ? fit(n) : comb(n)));
-      // 自由角幾何：X 向自由端退離角隅 shortX，Y 向伸入角隅 extY；斜拉螺桿須由兩自由端（含端部槽鋼 40）外側通過
-      const shortX = Math.max(0, needs[0] - beams[0].total), extY = Math.max(0, beams[2].total - needs[2]);
-      const geo = cornerRodGeo(p.dPri, shortX, extY);
-      const rodMin = Math.ceil((geo.holeDist + 240) / 100) * 100; // 兩斜拉桿座孔距＋兩端盤帽鎖固 2 × 120，取 100 進位；長度不拘
+      // 依柱斷面選蜂巢鋼組合：X、Y 向各試「不超過需求」與「不小於需求」，兩自由端（含槽鋼）不相碰且斜拉螺桿可穿過者優先
+      const optsX = [fit(needs[0]), comb(needs[0])], optsY = [comb(needs[2]), fit(needs[2])];
+      let pick = null;
+      [[0, 0], [1, 1], [0, 1], [1, 0]].forEach(([i, j]) => {
+        const bx = optsX[i], by = optsY[j];
+        const xs = needs[0] - bx.total, ys = needs[2] - by.total; // 自由端距內角（負＝伸入角隅）
+        if (xs - 40 < 0 && ys - 40 < 0) return; // 兩自由端（含槽鋼 40）皆伸入角隅 → 相碰
+        // 角隅內第一支上頂樑邊緣距內角 ≈ 次墊條深（上頂樑中心距面板邊 25、半寬 25）
+        const sol = cornerRodSolve({ dp: p.dPri, ds: p.dSec, tb1: p.dSec, xs, ys, xPieces: bx.pieces, yPieces: by.pieces, stiff: p.stiffeners, stiffT: p.stiffT });
+        const cand = { bx, by, xs, ys, sol };
+        if (!pick || (sol.ok && !pick.sol.ok) || (sol.ok === pick.sol.ok && sol.score < pick.sol.score)) pick = cand;
+      });
+      const beams = [pick.bx, pick.bx, pick.by, pick.by];
+      const shortX = pick.xs, extY = -pick.ys, geo = pick.sol;
+      const rodMin = Math.ceil((geo.holeDist + 2 * 150 + 2 * 120) / 100) * 100; // 兩外緣穿出點距＋兩端斜拉桿座約 150＋盤帽鎖固 120，取 100 進位；長度不拘
       // 槽鋼 75×40×5×7（直立，鎖各層蜂巢鋼端板）：兩自由角各 2 支（X、Y 向自由端各 1）＋兩連接器角各 1 支，共 6 支，開口朝外；每處 2 組螺栓
       const chanLen = Math.ceil(((priZ[priZ.length - 1] - priZ[0]) + 200) / 500) * 500;
       corner = { needs, beams, shortX, extY, geo, rods: 2, seats: 4, connectors: 2, bolts: 16, pins: 4, nuts: 4, rodLen: rodMin, chans: 6, chanLen, chanBoltsPer: 2 };
@@ -895,7 +943,7 @@
   }
 
   const api = { arrangeWallUnits, uniformWallUnits, packPlywood, distribute, priLevels, combineLengths, lapLengths, planSecondary, plywoodGrid, sheetsForPieces, computeLayout };
-  api.cornerRodGeo = cornerRodGeo;
+  api.cornerRodSolve = cornerRodSolve;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FormworkLayout = api;
 })(typeof self !== 'undefined' ? self : this);
