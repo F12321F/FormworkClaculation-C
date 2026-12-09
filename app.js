@@ -596,14 +596,16 @@
   function platCheckRow(pl, chk, warn) {
     const PF = M.PLATFORM, K = PF.bracket, Va = M.HEX_PIN.Va, q = Math.max(0, num('platLive') || 0);
     const s = pl.trib, w = q * s / 1e3; // N/mm（= kN/m）
-    const Lc = K.Lc, V = w * Lc / 1e3, Mo = w * Lc * Lc / 2 / 1e6; // kN、kN·m
+    const Lc = K.Lc, V = w * Lc / 1e3, Mq = w * Lc * Lc / 2 / 1e6; // kN、kN·m
+    // 護欄立桿：營造安全衛生設施標準第 20 條，任何方向 75 kgf 作用於立桿頂（距座板約 90 cm），保守全數疊加為托架彎矩
+    const Pr = 75 * 9.80665 / 1000, hr = 900, Mr = Pr * hr / 1000, Mo = Mq + Mr;
     const { H, B, t } = K, I = (B * H ** 3 - (B - 2 * t) * (H - 2 * t) ** 3) / 12, Sx = I / (H / 2), Aw = 2 * t * (H - 2 * t);
     const fb = Mo * 1e6 / Sx, Fb = 0.6 * K.Fy, fv = V * 1e3 / Aw, Fv = 0.4 * K.Fy;
     const dl = w * Lc ** 4 / (8 * K.E * I), da = Lc / K.deflRatio;
     const rb = fb / Fb, rv = fv / Fv, rd = dl / da, rA = Math.max(rb, rv, rd), sA = statusOf(rA, warn);
     $('designRows').insertAdjacentHTML('beforeend', `<tr><td>施工平台托架<br><span class="sub-cell">□${H}×${B}×${t}t 懸臂（公司圖塊），F<sub>y</sub> = ${K.Fy} MPa</span></td>
-      <td>M = w·L²/2、V = w·L<br><span class="sub-cell">w = q·s = ${fmt(q, 2)} kPa × ${fmt(s, 0)} = ${fmt(w, 2)} kN/m（q 含踏板、人員、機具；預設 2.45 kPa = 0.25 t/m²）；L = ${Lc}（擋塊面至托架端，保守全長均布）</span></td>
-      <td colspan="5">M = ${fmt(Mo, 3)} kN·m：f<sub>b</sub> = M/S = ${fmt(fb, 1)} / 0.6F<sub>y</sub> ${fmt(Fb, 0)} MPa ${pct2(rb, warn)}；V = ${fmt(V, 2)} kN：f<sub>v</sub> = V/A<sub>w</sub> = ${fmt(fv, 1)} / 0.4F<sub>y</sub> ${fmt(Fv, 0)} MPa ${pct2(rv, warn)}<br>
+      <td>M = w·L²/2 + P<sub>r</sub>·h、V = w·L<br><span class="sub-cell">護欄 P<sub>r</sub> = 75 kgf 作用於立桿 h = ${hr}（營造安全衛生設施標準第 20 條）：P<sub>r</sub>·h = ${fmt(Mr, 3)} kN·m；w = q·s = ${fmt(q, 2)} kPa × ${fmt(s, 0)} = ${fmt(w, 2)} kN/m（q 含踏板、人員、機具；預設 2.45 kPa = 0.25 t/m²）；L = ${Lc}（擋塊面至托架端，保守全長均布）</span></td>
+      <td colspan="5">M = ${fmt(Mq, 3)} + ${fmt(Mr, 3)} = ${fmt(Mo, 3)} kN·m：f<sub>b</sub> = M/S = ${fmt(fb, 1)} / 0.6F<sub>y</sub> ${fmt(Fb, 0)} MPa ${pct2(rb, warn)}；V = ${fmt(V, 2)} kN：f<sub>v</sub> = V/A<sub>w</sub> = ${fmt(fv, 1)} / 0.4F<sub>y</sub> ${fmt(Fv, 0)} MPa ${pct2(rv, warn)}<br>
         δ = wL⁴/8EI = ${fmt(dl, 2)} / L/${K.deflRatio} = ${fmt(da, 2)} mm ${pct2(rd, warn)}<span class="sub-cell">（S = ${fmt(Sx / 1e3, 1)}×10³ mm³、I = ${fmt(I / 1e4, 1)}×10⁴ mm⁴、A<sub>w</sub> = ${fmt(Aw, 0)} mm²）</span></td>
       <td>—</td><td>${TAG[sA]}</td></tr>`);
     chk.items.push({ label: '施工平台托架', ratio: rA, status: sA, ctrl: rA === rb ? '彎矩' : rA === rv ? '剪力' : '撓度' });
