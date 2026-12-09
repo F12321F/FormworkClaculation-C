@@ -138,6 +138,22 @@
     if (w >= h) return poly([[x, y], [x + w, y], [x + w, y + h], [x + w - k, y + h], [x + w - k, y + k], [x + k, y + k], [x + k, y + h], [x, y + h]], cls);
     return poly([[x, y], [x + w, y], [x + w, y + k], [x + k, y + k], [x + k, y + h - k], [x + w, y + h - k], [x + w, y + h], [x, y + h]], cls);
   }
+  /** 上頂樑斷面（型錄 p.11）：帶唇 C 型 135×50×2.3t，腹板沿深度方向（垂直合板），兩翼板貼合板與蜂巢鋼，翼板端向內捲唇；板厚放大示意
+   *  w < h：腹板在左、開口朝右；w ≥ h：腹板在上、開口朝下 */
+  function tbLip(x, y, w, h, cls = 'sec tbs') {
+    const k = 5, L = 16;
+    if (w >= h) return poly([[x, y], [x + w, y], [x + w, y + h], [x + w - L, y + h], [x + w - L, y + h - k], [x + w - k, y + h - k], [x + w - k, y + k], [x + k, y + k], [x + k, y + h - k], [x + L, y + h - k], [x + L, y + h], [x, y + h]], cls);
+    return poly([[x, y], [x + w, y], [x + w, y + L], [x + w - k, y + L], [x + w - k, y + k], [x + k, y + k], [x + k, y + h - k], [x + w - k, y + h - k], [x + w - k, y + h - L], [x + w, y + h - L], [x + w, y + h], [x, y + h]], cls);
+  }
+  /** 上頂樑腹板面減重孔 Ø58.3（翻邊外環 Ø70）：距端 200 起每 100 至 L−200；at(p) = 沿長度 p 之座標 */
+  function tbHoles(pieces, at, starts) {
+    let s = '';
+    pieces.forEach((l, i) => {
+      const a = starts ? starts[i] : 0;
+      for (let d = 200; d <= l - 200 + 1e-6; d += 100) { const [x, y] = at(a + d); s += Ci(x, y, 35, 'tbring') + Ci(x, y, 29.15, 'tbhole'); }
+    });
+    return s;
+  }
   /** 盤帽 WN-92P 側視：底板 118 × 12t ＋ 球座 Ø84（總高 84）；axis 'x' = 螺桿水平；dir = 球座朝向 */
   function nutSide(x, y, axis, dir) {
     if (axis === 'x') {
@@ -591,8 +607,8 @@
       s += R(-B / 2, D / 2, B + t, t, 'ply'); // 下由右下角起
       s += R(-B / 2 - t, -D / 2, t, D + t, 'ply'); // 左由左下角起
       // 上頂樑 C 型斷面（翼板貼合板與蜂巢鋼，開口朝向沿面方向）＋ Top Beam Clip（每交點 2 組，夾於蜂巢鋼側）
-      const tbSecV = (x, y, w, h, g) => tbSec(x, y, w, h) + R(x - 30, g < 0 ? y - 22 : y + h, 28, 22, 'tbclip') + R(x + w + 2, g < 0 ? y - 22 : y + h, 28, 22, 'tbclip');
-      const tbSecH = (x, y, w, h, g) => tbSec(x, y, w, h) + R(g > 0 ? x + w : x - 22, y - 30, 22, 28, 'tbclip') + R(g > 0 ? x + w : x - 22, y + h + 2, 22, 28, 'tbclip');
+      const tbSecV = (x, y, w, h, g) => tbLip(x, y, w, h) + R(x - 30, g < 0 ? y - 22 : y + h, 28, 22, 'tbclip') + R(x + w + 2, g < 0 ? y - 22 : y + h, 28, 22, 'tbclip');
+      const tbSecH = (x, y, w, h, g) => tbLip(x, y, w, h) + R(g > 0 ? x + w : x - 22, y - 30, 22, 28, 'tbclip') + R(g > 0 ? x + w : x - 22, y + h + 2, 22, 28, 'tbclip');
       // 上頂樑：各面自起始角沿順時針方向量測
       fX.secX.forEach((x) => {
         s += tbSecV(-B / 2 - t + x - 25, -D / 2 - t - ds, 50, ds, -1); // 上
@@ -754,7 +770,7 @@
       const y = g < 0 ? -tw / 2 - t : tw / 2;
       s += R(x0, y, show, t, 'ply');
       const ys = g < 0 ? y - ds : y + t;
-      s += R(x0, ys, show, ds, 'sec');
+      s += R(x0, ys, show, ds, 'sec') + tbHoles([show], (p) => [x0 + p, ys + ds / 2]);
       const yp = g < 0 ? -tw / 2 - t - ds - dp : tw / 2 + t + ds;
       // 蜂巢鋼中央 50 mm 縫，螺桿穿縫；外側盤帽（墊板＋螺帽）
       const half = (c.wPri - 50) / 2;
@@ -838,7 +854,7 @@
         // 上頂樑橫切（50 高 × ds 深）
         [x, w] = X(xp, xs);
         L.secZ.forEach((z) => {
-          s += tbSec(x, Y(z + 25), w, 50);
+          s += tbLip(x, Y(z + 25), w, 50);
           const xc2 = g > 0 ? x + w : x - 28; // Top Beam Clip（每交點 2 組，上下各 1）
           s += R(xc2, Y(z + 25) - 24, 28, 22, 'tbclip') + R(xc2, Y(z - 25) + 2, 28, 22, 'tbclip');
         });
@@ -852,6 +868,7 @@
         [x, w] = X(xp, xs);
         const st = L.sec.starts || [0];
         L.sec.pieces.forEach((len, i) => { s += R(x, Y(st[i] + len), w, len, i % 2 ? 'sec alt' : 'sec'); });
+        s += tbHoles(L.sec.pieces, (p) => [x + w / 2, Y(p)], st); // 腹板面減重孔
         // 主墊條橫切（wP 高 × dp 深）
         [x, w] = X(xs, xo);
         L.priZ.forEach((z) => { s += bbSec(x, Y(z + wP / 2), w, wP, true); });

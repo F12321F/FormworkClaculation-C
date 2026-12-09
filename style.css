@@ -318,3 +318,6 @@ code { font-size: .9em; }
 .drawing .seat90.plate { fill: #ca8a04; fill-opacity: .75; }
 .drawing .seat90pin { fill: #334155; stroke: #0f172a; vector-effect: non-scaling-stroke; }
 .drawing .seat90hole { fill: #fff; stroke: #0f172a; vector-effect: non-scaling-stroke; }
+.drawing .sec.tbs { fill: var(--sec); fill-opacity: 1; stroke: #1e40af; }
+.drawing .tbring { fill: none; stroke: #1e3a8a; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.drawing .tbhole { fill: #fff; fill-opacity: .9; stroke: #1e3a8a; vector-effect: non-scaling-stroke; }
