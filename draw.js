@@ -162,9 +162,9 @@
     return { svg, pin: [xp, yc] };
   }
   /** 斜拉桿座（公司 DXF，俯視）：座標 u 沿蜂巢鋼軸（正向遠離自由端）、v 自插銷向外，插銷為原點；T(u, v) → 圖面座標
-   *  扁方管 80×40×4t 長 60（插入蜂巢鋼中央縫，插銷距外緣 40）、底板 140.5×6t（伸出端缺口 25×45）、直立板 6t 高 89.5、
-   *  45° 斜板 6t（外面 u + v = 76，中央長孔 25×39）；螺桿垂直斜板，sh = 螺桿於長孔內偏移，盤帽壓斜板外側 */
-  const DIAG = { tube: [30, 40], base: [-110.5, 30, 40, 46], notch: 45, stand: [-71, -65, 46, 135.5], slope: [[-65.5, 141.5], [30, 46]], t: 6 };
+   *  扁方管 80×40×4t 長 60（插入蜂巢鋼中央縫，插銷距外緣 40）、底板 140.5×6t（伸出端缺口 25×45）、直立板 6t 高 89.5（u −65.5～−59.5）、
+   *  45° 斜板 6t（內緣 u + v = 76，長孔 25×39 中心 (−15.6, 95.9)）；螺桿垂直斜板，sh = 螺桿於長孔內偏移，盤帽壓斜板外側 */
+  const DIAG = { tube: [30, 40], base: [-110.5, 30, 40, 46], notch: 45, stand: [-65.5, -59.5, 46, 135.5], slope: [[-65.5, 141.5], [30, 46]], t: 6, slot: [-15.6, 95.9] };
   function diagSeat(T, sh) {
     const K = DIAG, q = (pts, cls) => poly(pts.map(([u, v]) => T(u, v)), cls), rc = (u0, u1, v0, v1, cls) => q([[u0, v0], [u1, v0], [u1, v1], [u0, v1]], cls);
     let s = rc(-K.tube[0], K.tube[0], -K.tube[1], K.tube[1], 'diagseat tube'); // 扁方管（插入縫）
@@ -172,8 +172,9 @@
     s += rc(K.base[0], K.base[0] + K.notch, K.base[2], K.base[3], 'diagseat notch');
     s += rc(K.stand[0], K.stand[1], K.stand[2], K.stand[3], 'diagseat'); // 直立板
     const [p0, p1] = K.slope, o = K.t / Math.SQRT2;
-    s += q([p0, p1, [p1[0] - o, p1[1] - o], [p0[0] - o, p0[1] - o]], 'diagseat'); // 45° 斜板
-    const hc = [(p0[0] + p1[0]) / 2 + sh / Math.SQRT2, (p0[1] + p1[1]) / 2 - sh / Math.SQRT2]; // 螺桿穿斜板外面點
+    s += q([p0, p1, [p1[0] + o, p1[1] + o], [p0[0] + o, p0[1] + o]], 'diagseat'); // 45° 斜板（內緣即 DXF 端點，板厚向外）
+    const e = (p0[0] + p0[1] + 2 * o - K.slot[0] - K.slot[1]) / 2; // 長孔中心沿螺桿至斜板外面
+    const hc = [K.slot[0] + e + sh / Math.SQRT2, K.slot[1] + e - sh / Math.SQRT2]; // 螺桿穿斜板外面點（盤帽壓此）
     const R2 = (a, b0, b1, w) => q([[hc[0] + a * b0 - w, hc[1] + a * b0 + w], [hc[0] + a * b1 - w, hc[1] + a * b1 + w], [hc[0] + a * b1 + w, hc[1] + a * b1 - w], [hc[0] + a * b0 + w, hc[1] + a * b0 - w]], 'nut');
     s += R2(1 / Math.SQRT2, 0, 22, 32 / Math.SQRT2); // 盤帽（壓斜板外面）
     return { svg: s, end: T(hc[0] + 60 / Math.SQRT2, hc[1] + 60 / Math.SQRT2), mid: T((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2) };
