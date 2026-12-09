@@ -146,7 +146,8 @@
    * - 蜂巢鋼斜撐：蜂巢鋼淨斷面、弱軸 r，全長 K=1；調整器 Ø45 牙條（根徑 40）外露段 K=2
    */
   function braceCapacity(o) {
-    const E = 200000;
+    const E = o.E || 205940; // 鋼管／調整器 E（預設 2.1×10⁶ kgf/cm²）；蜂巢鋼依型錄 E
+    const Ebb = (o.bb && o.bb.E) || 200000;
     const parts = [];
     if (o.type === 'adj') {
       const m = o.model, tb = pipe(m.D, m.t), sc = pipe(m.screwD, m.screwT);
@@ -155,7 +156,7 @@
       parts.push({ name: `牙管 Ø48.3×5.0t（外露 ${Math.round(e)}，K = 2）`, KLr: k2, Fa: FaASD(o.Fy, E, k2), A: sc.A });
     } else {
       const bb = o.bb, r = bb.ry || Math.sqrt(bb.Iy / bb.A), k1 = o.L / r;
-      parts.push({ name: `蜂巢鋼（淨斷面 ${bb.A} mm²，弱軸 r<sub>yy</sub> = ${r.toFixed(1)}）`, KLr: k1, Fa: FaASD(bb.Fy, E, k1), A: bb.A });
+      parts.push({ name: `蜂巢鋼（淨斷面 ${bb.A} mm²，弱軸 r<sub>yy</sub> = ${r.toFixed(1)}）`, KLr: k1, Fa: FaASD(bb.Fy, Ebb, k1), A: bb.A });
       const ad = o.adj, A = (Math.PI / 4) * ad.rootDia ** 2, r2 = ad.rootDia / 4, k2 = (2 * o.adjLen) / r2;
       parts.push({ name: `調整器 Ø${ad.dia}（根徑 ${ad.rootDia}，外露 ${Math.round(o.adjLen)}，K = 2）`, KLr: k2, Fa: FaASD(o.Fy, E, k2), A });
     }

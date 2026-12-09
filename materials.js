@@ -47,6 +47,13 @@
     };
   }
 
+  /** 合板預設容許值（kgf/cm²）：F<sub>b</sub> 140、F<sub>v</sub> 12、E 70,000（同公司計算書；可改依規範或自訂） */
+  const PLYWOOD_DEFAULT = { Fb: 140, Fv: 12, E: 70000 };
+  /** 由 kgf/cm² 值建立合板容許應力物件 */
+  function plywoodAllowableKgf(Fb, Fv, E) {
+    return { FbKgf: Fb, FvKgf: Fv, EKgf: E, Fb: Fb * KGF, Fv: Fv * KGF, E: E * KGF };
+  }
+
   /** 合板單位寬度 (b = 1000 mm) 斷面性質（全斷面） */
   function plywoodSection(t, mat) {
     const b = 1000;
@@ -204,10 +211,14 @@
     pipeMax: 2400, pipeMin: 1500, couplerMargin: 100,
   };
   const BASEBEAM_SLOT = { width: 50, endPlate: 10, stiffT: 6, stiffNote: '加勁板厚 6 mm', margin: 10, pinPitch: 150, bigDia: 90, bigFirst: 75, bigPitch: 150 }; // 大孔 Ø90：距端 75 起每 150（介於 Ø21 小孔之間，型錄 p.4）
-  /** 施工平台：蜂巢鋼用雙 C 平台（模板型錄 p.5）：踏板放置寬度 750，護欄鋼管 Ø48.6／Ø42.7，以六角頭插銷組 ×2 固定於蜂巢鋼小孔。
+  /** 施工平台：踏板放置寬度約 750，護欄鋼管 Ø48.6，以六角頭插銷固定於蜂巢鋼小孔。
    *  柱模接水平蜂巢鋼時另配 90° 蜂巢鋼斜撐座（同斜撐上端）。每單元（柱每面）每層：立桿 1.5 m 鋼管 ×2、扶手鋼管 ×2（長同單元寬，柱手動）、
    *  萬向活扣 ×4（立桿與扶手）、踏板 215 寬 ×3 片（長同單元寬，柱同扶手長） */
-  const PLATFORM = { name: '蜂巢鋼用雙 C 平台', spec: '踏板寬 750，護欄 Ø48.6／Ø42.7', pins: 2, colSeat: '90°蜂巢鋼斜撐座', colPerFace: 2, arm: 750,
+  /*  托架依公司圖塊（新式施工平台，搭配蜂巢鋼）：托架矩形管 □80（高）×40（寬）×4t，全長 748；內端 70 舌板插入蜂巢鋼 50 縫，距端 30 一支 Ø19.5 插銷（Ø23 孔）
+   *  穿蜂巢鋼小孔（雙剪）；舌板後擋塊 50×150（貼蜂巢鋼兩側 C 翼面承壓）；上方踏板座板 660×100×4.5t；外端護欄立桿套管 Ø60.2。
+   *  托架以懸臂檢核：自擋塊面起 Lc = 673，w = 活載重 × 托架負擔長；插銷承受 V 及力偶 H = M /（托架高/2） */
+  const PLATFORM = { name: '蜂巢鋼新式施工平台', spec: '托架 □80×40×4t L748＋踏板座板 660×100×4.5t，立桿套管 Ø60.2', pins: 1, colSeat: '90°蜂巢鋼斜撐座', colPerFace: 2, arm: 750,
+    bracket: { H: 80, B: 40, t: 4, L: 748, Lc: 673, deck: 660, tongue: 70, pinAt: 30, stopW: 150, stopL: 50, Fy: 245, E: 200000, deflRatio: 180 },
     post: { len: 1500, n: 2, spec: 'Ø48.6×1.8t' }, rail: { n: 2, spec: 'Ø48.6×1.8t', lens: [2400, 3000] }, swivel: 4,
     plank: { w: 215, t: 1.2, n: 3, lens: [2420, 3000] } };
   /** 以制式長度組合覆蓋長度 L（支數最少，其次總長最短；容許短少 tol） */
@@ -284,7 +295,7 @@
   }
 
   const api = {
-    PLYWOOD_SIZES, PLYWOOD_THICKNESS, PLYWOOD_CODE, KGF, plywoodAllowable, plywoodSection,
+    PLYWOOD_SIZES, PLYWOOD_THICKNESS, PLYWOOD_CODE, PLYWOOD_DEFAULT, KGF, plywoodAllowable, plywoodAllowableKgf, plywoodSection,
     SUCOOT, TIE_RODS, BRACES, BRACE_PARTS, PLATFORM, stdCombo, BB_ADJUSTER, WALL_UNITS, WALL_UNIT_PARTS, BASEBEAM_STIFFENERS, BASEBEAM_SLOT, PLATE_NUTS, PLATE_NUT_MODELS, tieWith, TOPBEAM_LENGTHS, BASEBEAM_LENGTHS, BASEBEAM_SPLICE, BB_BOLT, HEX_PIN,
     TUBE_THICKNESS, squareTubeProps, CHANNELS,
     SECONDARY_OPTIONS, PRIMARY_OPTIONS, steelSection,

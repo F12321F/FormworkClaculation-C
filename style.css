@@ -99,6 +99,8 @@ table { width: 100%; border-collapse: collapse; }
 .drawing .pipe.diag { stroke-dasharray: 10 5; }
 .drawing .clamp { fill: #134e4a; }
 .drawing .plat { fill: none; stroke: #7c3aed; stroke-width: 3; vector-effect: non-scaling-stroke; }
+.drawing .plat.platbk { fill: #ede9fe; stroke-width: 1.5; }
+.drawing .plat.platstop { fill: #c4b5fd; stroke-width: 1.5; }
 .drawing .platboard { stroke: #7c3aed; stroke-width: 2.5; stroke-dasharray: 10 5; vector-effect: non-scaling-stroke; }
 .drawing .platb { fill: #7c3aed; }
 .drawing .pipesec { fill: #fff; stroke: #0f766e; stroke-width: 2; vector-effect: non-scaling-stroke; }

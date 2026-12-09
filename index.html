@@ -4,13 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>模板側壓力計算及設計（柱／牆）</title>
-  <link rel="stylesheet" href="style.css?v=202612090513" />
+  <link rel="stylesheet" href="style.css?v=202612090652" />
 </head>
 <body>
   <header class="topbar">
     <div>
       <h1>模板側壓力計算及設計</h1>
-      <p class="sub">側壓力依 ACI 347R-14 · 合板依木構造規範 §4.6 · 墊條採實固型錄</p>
+      <p class="sub">側壓力依 ACI 347R-14 · 合板預設 F<sub>b</sub> 140／F<sub>v</sub> 12／E 70,000 kgf/cm²（可選規範或自訂） · 墊條採實固型錄</p>
     </div>
     <div class="actions">
       <span id="printInfo" class="print-only"></span>
@@ -72,10 +72,20 @@
             <option value="vertical">直放（長邊垂直）</option>
             <option value="horizontal">橫放（長邊水平）</option>
           </select></label>
-          <label>等級（CNS 11671 1 級）<select id="plyGrade">
+          <label>容許值依據<select id="plyBasis">
+            <option value="default" selected>預設（F<sub>b</sub> 140、F<sub>v</sub> 12、E 70,000 kgf/cm²）</option>
+            <option value="code">木構造規範（依等級、長短期）</option>
+            <option value="custom">合板容許值自訂</option>
+          </select></label>
+          <div id="plyCustomRow" hidden>
+            <label>F<sub>b</sub> (kgf/cm²)<input type="number" id="plyFb" value="140" step="1" min="1" /></label>
+            <label>F<sub>v</sub> (kgf/cm²)<input type="number" id="plyFv" value="12" step="0.5" min="0.1" /></label>
+            <label>E (kgf/cm²)<input type="number" id="plyE" value="70000" step="1000" min="1000" /></label>
+          </div>
+          <label id="plyGradeRow">等級（CNS 11671 1 級）<select id="plyGrade">
             <option value="A">A</option><option value="B">B</option><option value="C" selected>C</option>
           </select></label>
-          <label>容許應力<select id="plyTerm">
+          <label id="plyTermRow">容許應力<select id="plyTerm">
             <option value="short">短期（長期 × 2）</option>
             <option value="long">長期</option>
           </select></label>
@@ -189,7 +199,9 @@
           <label>斜撐水平距 (mm，空白＝依夾角)<input type="number" id="braceD" value="" step="100" min="0" placeholder="依夾角" /></label>
           <label>設計風壓 (kPa)<input type="number" id="braceWind" value="0.75" step="0.05" min="0" /></label>
           <label>斜撐指定設計軸力 (kN，空白＝只算風壓)<input type="number" id="braceP0" value="" step="1" min="0" placeholder="例 62（6.3 t）" /></label>
-          <label>斜撐鋼管／調整器 F<sub>y</sub> (MPa)<input type="number" id="braceFy" value="235" step="5" min="0" /></label>
+          <label class="inline check"><input type="checkbox" id="braceTieP" /> 設計荷重取螺桿最大拉力（保守）</label>
+          <label>斜撐鋼管／調整器 F<sub>y</sub> (MPa，預設 247 = 2520 kgf/cm²)<input type="number" id="braceFy" value="247" step="1" min="0" /></label>
+          <label>斜撐鋼管／調整器 E (kgf/cm²)<input type="number" id="braceE" value="2100000" step="10000" min="0" /></label>
           <div id="braceInfo" class="hint"></div>
         </fieldset>
 
@@ -339,7 +351,7 @@
       <ul>
         <li>下限 <code>30·C<sub>w</sub></code> kPa；上限液壓 <code>ρ·g·h</code>；h 為淨澆置高度（全高度扣除預澆置高度）。</li>
         <li>單位重係數 C<sub>w</sub>：w &lt; 2240 時 <code>0.5(1 + w/2320)</code>（≥ 0.80）；2240–2400 時 1.0；w &gt; 2400 時 <code>w/2320</code>；化學係數 C<sub>c</sub>：1.0／1.2／1.4。</li>
-        <li>合板：《木構造建築物設計及施工技術規範》§4.6 表 4.6-1～4.6-3、4.6-6（CNS 11671 結構用合板 1 級，全斷面，含水率 15%），剪力採層內剪斷容許應力；短期容許應力為長期之 2 倍。直放時跨距與面板纖維垂直（弱向），橫放時平行（強向）。</li>
+        <li>合板：容許值預設 F<sub>b</sub> = 140、F<sub>v</sub> = 12、E = 70,000 kgf/cm²（可改「木構造規範」或「合板容許值自訂」），矩形斷面最大剪應力 1.5V/A。選「木構造規範」時依《木構造建築物設計及施工技術規範》§4.6 表 4.6-1～4.6-3、4.6-6（CNS 11671 結構用合板 1 級，全斷面，含水率 15%），剪力採層內剪斷容許應力；短期容許應力為長期之 2 倍。直放時跨距與面板纖維垂直（弱向），橫放時平行（強向）。</li>
         <li>實固上頂樑、蜂巢鋼：採實固「系統模板」型錄（2022）之斷面性質及容許彎矩、容許剪力；蜂巢鋼續接以 4 組 5/8"（五分）A325 螺栓鎖固端板，有續接時採繫接點容許彎矩 13.0 kN·m。</li>
         <li>繫桿：實固官網「螺桿(牙條)」BS-84 珠牙、TR-81 鋼筋牙之安全荷重；Ø10、Ø12 另受 WN-95 螺帽安全荷重限制，取小值。</li>
         <li>一般型鋼：F<sub>b</sub> = 0.6F<sub>y</sub>、F<sub>v</sub> = 0.4F<sub>y</sub>，未考慮側向扭轉挫屈及局部挫屈。柱箍以兩端繫桿支承之簡支梁檢核，每支繫桿負擔一半。</li>
@@ -362,13 +374,13 @@
     <div class="pv-hint">雙指縮放或按 ＋／－ 檢視；分頁以實際列印為準。</div>
     <iframe id="pvFrame" title="PDF 預覽"></iframe>
   </div>
-  <script src="calc.js?v=202612090513"></script>
-  <script src="materials.js?v=202612090513"></script>
-  <script src="design.js?v=202612090513"></script>
-  <script src="layout.js?v=202612090513"></script>
-  <script src="draw.js?v=202612090513"></script>
-  <script src="zoom.js?v=202612090513"></script>
-  <script src="watermark.js?v=202612090513"></script>
-  <script src="app.js?v=202612090513"></script>
+  <script src="calc.js?v=202612090652"></script>
+  <script src="materials.js?v=202612090652"></script>
+  <script src="design.js?v=202612090652"></script>
+  <script src="layout.js?v=202612090652"></script>
+  <script src="draw.js?v=202612090652"></script>
+  <script src="zoom.js?v=202612090652"></script>
+  <script src="watermark.js?v=202612090652"></script>
+  <script src="app.js?v=202612090652"></script>
 </body>
 </html>
