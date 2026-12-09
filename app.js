@@ -82,7 +82,7 @@
   $('secType').addEventListener('change', syncTube);
 
   const elementType = () => document.querySelector('input[name=element]:checked').value;
-  const dims = { column: { width: '1.3', depth: '1.3', orient: 'vertical' }, wall: { width: '6.0', depth: '0.3', orient: 'horizontal' } }; // 合板預設：柱直放、牆橫放
+  const dims = { column: { width: '1.3', depth: '1.3', orient: 'vertical' }, wall: { width: '10.0', depth: '0.3', orient: 'horizontal' } }; // 合板預設：柱直放、牆橫放
   let lastElement = elementType();
   document.querySelectorAll('input[name=element]').forEach((el) => el.addEventListener('change', () => {
     dims[lastElement] = { width: $('width').value, depth: $('depth').value, orient: $('plyOrient').value };
@@ -198,6 +198,8 @@
     $('rateDirect').hidden = mode !== 'direct';
     $('rateTime').hidden = mode !== 'time';
     $('s1').disabled = $('s1auto').checked;
+    // 欄位顏色：選單選「自動／預設」時標示為自動值
+    document.querySelectorAll('#inputs select').forEach((el) => { const o = el.options[el.selectedIndex]; el.classList.toggle('is-auto', !!o && (el.value === 'auto' || /自動|預設/.test(o.textContent))); });
     $('s2').disabled = $('s2auto').checked;
     $('s2round').disabled = !$('s2auto').checked;
 
@@ -572,10 +574,9 @@
   /** 斜撐軸壓檢核（AISC-ASD89），附加於檢核表 */
   function braceCheckRow(b, chk, warn, tag = '', pair = null) {
     const k = b.check, st = statusOf(k.ratio, warn);
-    const hTxt = pair ? `F·${fmt(k.arm, 0)}/(${fmt(b.h + 100, 0)}+${fmt(pair.h + 100, 0)})` : `F·${fmt(k.arm, 0)}/${fmt(b.h + 100, 0)}`;
     const parts = k.cap.parts.map((p) => `${p.name}：KL/r = ${fmt(p.KLr, 0)}，F<sub>a</sub> = ${fmt(p.Fa, 1)} MPa，P<sub>a</sub> = ${fmt(p.Pa, 1)} kN`).join('<br>');
     $('designRows').insertAdjacentHTML('beforeend', `<tr><td>斜撐軸壓${tag}<br><span class="sub-cell">${b.label}，L = ${fmt(b.len, 0)}、θ = ${b.ang}°</span></td>
-      <td>${k.P0 || k.PT ? `P = max(H<sub>b</sub> / cosθ${k.P0 ? ', P<sub>0</sub>' : ''}${k.PT ? ', T<sub>max</sub>' : ''})` : 'P = H<sub>b</sub> / cosθ'}<br><span class="sub-cell"><b>設計荷重</b>：風壓 ${fmt(k.wind, 2)} kPa × 寬 ${fmt(k.bw, 0)} × 模板高，合力 F = ${fmt(k.Fh, 2)} kN 作用於距地 ${fmt(k.arm, 0)}；H<sub>b</sub> = ${hTxt} = ${fmt(k.Hb, 2)} kN，H<sub>b</sub>/cosθ = ${fmt(k.Pw, 2)} kN${k.P0 ? `；指定設計軸力 P<sub>0</sub> = ${fmt(k.P0, 1)} kN（${fmt(k.P0 / 9.80665, 2)} t）` : ''}${k.PT ? `；設計荷重取螺桿最大拉力 T<sub>max</sub> = ${fmt(k.PT, 1)} kN（${fmt(k.PT / 9.80665, 2)} t，保守）` : ''}${k.P0 || k.PT ? '，取大者' : ''}</span></td>
+      <td>P = ${k.P0 ? 'max(T<sub>max</sub>, P<sub>0</sub>)' : 'T<sub>max</sub>'}<br><span class="sub-cell"><b>設計荷重取螺桿最大拉力</b> T<sub>max</sub> = ${fmt(k.PT, 1)} kN（${fmt(k.PT / 9.80665, 2)} t，保守）${k.P0 ? `；指定設計軸力 P<sub>0</sub> = ${fmt(k.P0, 1)} kN（${fmt(k.P0 / 9.80665, 2)} t），取大者` : ''}</span></td>
       <td colspan="5">P = ${fmt(k.P, 2)} kN（${fmt(k.P / 9.80665, 2)} t）/ 容許 P<sub>a</sub> = ${fmt(k.Pa, 1)} kN　<span class="pct ${st}">${fmt(k.ratio * 100, 0)}%</span> ${TAG[st]}<br><span class="sub-cell"><b>容許軸力依 AISC 計算</b>（ASD-89 E2，P<sub>a</sub> = F<sub>a</sub>·A）：${parts}（鋼管／調整器 F<sub>y</sub> = ${k.Fy} MPa ≈ ${fmt(Math.round(k.Fy / M.KGF / 10) * 10, 0)} kgf/cm²、E = ${fmt(k.E / M.KGF / 1e6, 2)}×10⁶ kgf/cm²，取小者）</span></td>
       <td>—</td><td>${TAG[st]}</td></tr>`);
     chk.items.push({ label: `斜撐${tag}`, ratio: k.ratio, status: st, ctrl: '軸壓' });
@@ -866,7 +867,7 @@
         per = pv === 'auto' ? (Math.max(c.B, c.D) >= 1 - 1e-9 || L.H >= 6000 ? 2 : 1) : (pv === '2' ? 2 : 1);
         nB = faces * per;
       }
-      const ratio = Math.min(0.95, Math.max(0.3, (num('braceHt') || 50) / 100));
+      const ratio = 0.5; // 斜撐上端高度 ≥ 模板高 50%（固定）
       const AD = M.BB_ADJUSTER, BBL = M.SUCOOT.BaseBeam.lengths;
       const range = (ty) => (ty === 'bb' ? [BBL[0] + 2 * AD.min, 3 * BBL[BBL.length - 1] + 2 * AD.max] : [M.BRACES[0].min, M.BRACES[M.BRACES.length - 1].max]);
       const base = 100; // 斜撐底座插銷高
@@ -880,7 +881,7 @@
         const top = ok || cand[cand.length - 1];
         return { top, reach: !!ok };
       };
-      const Fy = num('braceFy') || 247, Es = (num('braceE') || 2.1e6) * M.KGF; // 鋼管／調整器：預設 Fy 2520 kgf/cm²（247 MPa）、E 2.1×10⁶ kgf/cm²，可修改
+      const Fy = 247, Es = 2.1e6 * M.KGF; // 鋼管／調整器材料固定：Fy 2520 kgf/cm²（247 MPa）、E 2.1×10⁶ kgf/cm²
       // 依上端位置與型式組成斜撐（蜂巢鋼 1～3 支＋調整器，或可調斜撐桿），回傳容量
       const build = (top, ty) => {
         const b = { type: ty, z: top.z, h: top.h, len: top.len, d: top.d, ang: Math.round(top.ang * 180 / Math.PI), angR: top.ang };
@@ -915,19 +916,10 @@
       if (sel) {
         let top = sel.top;
         brace = { ...build(top, bType), n: nB, wall: c.isWall, x: braceX, faces, per, sides, nSide, perRow: 1 };
-        // 軸力：風壓 × 受風面寬 × 模板高，合力作用於模板中高，換算至斜撐上端水平力，再除以 cosθ
-        // 保守：每方向只計一面（一側）斜撐受力，對面／另一側斜撐不分擔；柱每面 2 支時平分該面寬；牆每排負擔牆長取最大
-        const wind = Math.max(0, num('braceWind') || 0);
-        const Wl = L.Bf || c.B * 1000, bx = braceX || [];
-        const bw = c.isWall ? Math.max(...bx.map((x, i) => ((i + 1 < bx.length ? (x + bx[i + 1]) / 2 : Wl) - (i > 0 ? (bx[i - 1] + x) / 2 : 0))))
-          : (Math.max(c.B, c.D) * 1000 + 2 * t) / per;
-        const Fh = wind * bw * L.H / 1e6; // kN
-        const arm = dc.prePour + L.H / 2;
-        // 設計軸力：風壓換算值與指定設計軸力（如計算書 AISC 檢核用 6.3 t）取大者
-        // 另可勾選「設計荷重取螺桿最大拉力（保守）」：P = max(風壓換算, P0, T_max)
-        const P0 = Math.max(0, num('braceP0') || 0), PT = $('braceTieP').checked ? (o.tieT || 0) : 0;
-        const chk1 = (b, Hb) => { const Pw = Hb / Math.cos(b.angR), P = Math.max(Pw, P0, PT); return { P, Pw, P0, PT, E: Es, Pa: b.cap.Pa, ratio: b.cap.Pa > 0 ? P / b.cap.Pa : 0, cap: b.cap, Fh, Hb, wind, bw, arm, Fy }; };
-        brace.check = chk1(brace, Fh * arm / (top.h + base));
+        // 設計荷重：取螺桿最大拉力（保守，同公司計算書）；另可輸入指定設計軸力 P0，取大者。容許軸力依 AISC-ASD89 計算
+        const P0 = Math.max(0, num('braceP0') || 0), PT = o.tieT || 0;
+        const chk1 = (b) => { const P = Math.max(P0, PT); return { P, P0, PT, E: Es, Pa: b.cap.Pa, ratio: b.cap.Pa > 0 ? P / b.cap.Pa : 0, cap: b.cap, Fy }; };
+        brace.check = chk1(brace);
         // 自動型式：可調斜撐桿檢核不過（> 100%）改用蜂巢鋼斜撐
         let swTxt = '';
         if (autoType && bType === 'adj' && brace.check.ratio > 1) {
@@ -936,35 +928,28 @@
             const r0 = brace.check.ratio;
             sel = sb; top = sb.top; bType = 'bb'; typeName = '蜂巢鋼斜撐';
             brace = { ...build(top, 'bb'), n: nB, wall: c.isWall, x: braceX, faces, per, sides, nSide, perRow: 1 };
-            brace.check = chk1(brace, Fh * arm / (top.h + base));
+            brace.check = chk1(brace);
             swTxt = `（可調斜撐桿檢核 ${fmt(r0 * 100, 0)}% 不過，改用蜂巢鋼斜撐）`;
           }
         }
-        // 牆：每排 1 支檢核 NG（> 100%）時自動改 2 支（下支約於上支高度一半），兩支水平力相同：H = F·arm / (h₁ + h₂)
+        // 牆：每排可選 2 支（下支約於上支高度一半），兩支各以螺桿最大拉力檢核
         const rowSel = $('braceRowN').value;
-        const want2 = c.isWall && (rowSel === '2' || (rowSel === 'auto' && brace.check.ratio > 1));
+        const want2 = c.isWall && rowSel === '2';
         let lowTxt = '';
         if (want2) {
           const zs2 = zsAll.filter((z) => z <= top.z - 1500);
           const tgt = top.z / 2;
           const near = (ty) => candOf(ty, zs2).sort((a, b) => Math.abs(a.z - tgt) - Math.abs(b.z - tgt))[0];
           // 下支型式：可調斜撐桿檢核 OK 則用，否則改蜂巢鋼斜撐
-          const opts = ['adj', 'bb'].filter((ty) => near(ty)).map((ty) => {
-            const b = build(near(ty), ty);
-            const Hb2 = Fh * arm / (top.h + base + b.h + base);
-            b.check = chk1(b, Hb2); b.Hb2 = Hb2;
-            return b;
-          });
+          const opts = ['adj', 'bb'].filter((ty) => near(ty)).map((ty) => { const b = build(near(ty), ty); b.check = chk1(b); return b; });
           const lo = opts.find((b) => b.check.ratio <= 1) || opts[opts.length - 1];
           if (lo) {
-            const Hb2 = lo.Hb2;
-            brace.check = chk1(brace, Hb2);
             brace.lower = lo; brace.perRow = 2;
-            lowTxt = `<br>下支：上端距底 ${Math.round(lo.z)}，斜撐長 ${fmt(lo.len / 1000, 2)} m、水平距 ${fmt(lo.d / 1000, 2)} m、夾角 ${lo.ang}° → ${lo.partTxt}。兩支水平力 H = F·arm/(h₁+h₂) = ${fmt(Hb2, 2)} kN。`;
+            lowTxt = `<br>下支：上端距底 ${Math.round(lo.z)}，斜撐長 ${fmt(lo.len / 1000, 2)} m、水平距 ${fmt(lo.d / 1000, 2)} m、夾角 ${lo.ang}° → ${lo.partTxt}。`;
           } else lowTxt = '<br>⚠ 找不到適用之下支斜撐高度。';
         }
         const nRow = brace.perRow;
-        const head = `${c.isWall ? `${sides === 2 ? '雙側' : '單側'}，每單元 2 排（單元兩端蜂巢鋼，距左端 ${braceX.map((x) => Math.round(x)).join('、')}），每排 ${nRow} 支${rowSel === 'auto' && nRow === 2 ? '（1 支檢核 NG，自動改 2 支）' : ''}，共 ${nB * nRow} 支；${nRow === 2 ? '上支：' : ''}` : `${faces === 4 ? '四面' : '相鄰兩面'}，每面 ${per} 支共 ${nB} 支；`}${where0(top.z)}${c.isWall ? '（' : '，'}模板高 ${fmt(top.z / L.H * 100, 0)}%），斜撐長 ${fmt(brace.len / 1000, 2)} m、水平距 ${fmt(brace.d / 1000, 2)} m${dFix ? '（指定）' : ''}、夾角 ${brace.ang}° → `;
+        const head = `${c.isWall ? `${sides === 2 ? '雙側' : '單側'}，每單元 2 排（單元兩端蜂巢鋼，距左端 ${braceX.map((x) => Math.round(x)).join('、')}），每排 ${nRow} 支，共 ${nB * nRow} 支；${nRow === 2 ? '上支：' : ''}` : `${faces === 4 ? '四面' : '相鄰兩面'}，每面 ${per} 支共 ${nB} 支；`}${where0(top.z)}${c.isWall ? '（' : '，'}模板高 ${fmt(top.z / L.H * 100, 0)}%），斜撐長 ${fmt(brace.len / 1000, 2)} m、水平距 ${fmt(brace.d / 1000, 2)} m${dFix ? '（指定）' : ''}、夾角 ${brace.ang}° → `;
         let info = `${head}${brace.partTxt}${swTxt}。${lowTxt}`;
         if (!sel.reach) info += `<br>⚠ ${typeName}最長 ${fmt(maxL / 1000, 1)} m，撐不到模板高 ${fmt(ratio * 100, 0)}%（距底 ${Math.round(zTarget)}）${bType === 'adj' ? '，建議改用蜂巢鋼斜撐' : '，請調整夾角／水平距或降低高度比例'}。`;
         if (brace.angR > 75 * Math.PI / 180) info += `<br>⚠ 夾角 ${brace.ang}° 偏陡，斜撐水平分力小、軸力放大，且底座承受較大上拔／下壓，建議水平距 ≥ 上端高度 × 0.27。`;
@@ -1003,7 +988,7 @@
     $('plan').innerHTML = WM.wrap(pv.svg, pv.vb, wmText()); zPlan.setBase(...pv.vb);
     const sv = DR.section(L, { ...dc, title: c.isWall ? '牆模斷面圖（切於直立蜂巢鋼）' : '柱模斷面圖（切於 X 向面中央）' });
     $('sect').innerHTML = WM.wrap(sv.svg, sv.vb, wmText()); zSect.setBase(...sv.vb);
-    // PDF：立面、斷面各一頁 A4，同框同比例（同一 y 範圍，地面線對齊）
+    // PDF：立面、斷面各一頁 A4，原則同框同比例（同一 y 範圍，地面線對齊）
     {
       // 圖面頁依各案例自動取 A4 直向或橫向（可放較大者）：直向圖框 190×248、橫向 277×172 mm
       const canLand = !!(window.CSS && CSS.supports && CSS.supports('page', 'land')); // 不支援具名頁面（橫向）之瀏覽器一律直向
@@ -1012,12 +997,17 @@
       const y0 = Math.min(ev.vb[1], sv.vb[1]), y1 = Math.max(ev.vb[1] + ev.vb[3], sv.vb[1] + sv.vb[3]);
       // 構件中心對齊於頁面中線（兩頁柱／牆中心位置相同）
       const half = (r) => Math.max(r.cx - r.vb[0], r.vb[0] + r.vb[2] - r.cx);
-      const esLand = land(2 * Math.max(half(ev), half(sv)), y1 - y0); // 立面、斷面同比例，取相同方向
-      ['elevBox', 'sectBox'].forEach((id) => $(id).classList.toggle('land', esLand));
-      const A = esLand ? 277 / 172 : 190 / 248;
-      const Hc = Math.max(y1 - y0, 2 * half(ev) / A, 2 * half(sv) / A), Wc = Hc * A, yc = (y0 + y1) / 2;
-      const fit = (r) => [r.cx - Wc / 2, yc - Hc / 2, Wc, Hc].map((v) => Math.round(v)).join(' ');
-      printVb = { elev: fit(ev), sect: fit(sv) };
+      // 牆很長時立面遠寬於斷面，強制同比例會讓斷面縮得很小：寬度差超過 1.6 倍時兩頁各自依圖面放大（仍同 y 中線）
+      const wE = 2 * half(ev), wS = 2 * half(sv), same = Math.max(wE, wS) <= 1.6 * Math.max(Math.min(wE, wS), y1 - y0);
+      const fitOf = (wList) => {
+        const ld = land(Math.max(...wList), y1 - y0), A = ld ? 277 / 172 : 190 / 248;
+        const Hc = Math.max(y1 - y0, ...wList.map((w) => w / A));
+        return { ld, Hc, Wc: Hc * A };
+      };
+      const fE = fitOf(same ? [wE, wS] : [wE]), fS = same ? fE : fitOf([wS]), yc = (y0 + y1) / 2;
+      $('elevBox').classList.toggle('land', fE.ld); $('sectBox').classList.toggle('land', fS.ld);
+      const fit = (r, f) => [r.cx - f.Wc / 2, yc - f.Hc / 2, f.Wc, f.Hc].map((v) => Math.round(v)).join(' ');
+      printVb = { elev: fit(ev, fE), sect: fit(sv, fS) };
     }
 
     // 材料數量表
@@ -1082,7 +1072,7 @@
         }
       });
       const nAll = n * list.length;
-      if (!brace.wall) items.push({ key: 'braceSeat', name: P.topSeat, spec: '扁方管 80×40×Ø21 + 二片鐵中間距 50 mm×Ø21 孔<br><span class="bom-red">110×90×9t</span>', qty: nAll, unit: '組', note: '斜撐上端' });
+      if (!brace.wall) items.push({ key: 'braceSeat', name: P.topSeat, spec: '扁方管 80×40×Ø21 + 二片鐵中間距 50 mm×Ø21 孔', qty: nAll, unit: '組', note: '斜撐上端' });
       items.push({ key: 'braceBase', name: '斜撐底座', spec: '200×161×10t 熱浸鍍鋅', qty: nAll, unit: '組', note: '斜撐下端，膨脹螺絲（Ø18 孔）by site' });
       items.push({ key: 'bracePin', name: P.pin, spec: '六角插銷', qty: nAll * (topPins + P.basePins), unit: '組', note: `上端 ${topPins}＋下端 ${P.basePins}／支${brace.wall ? '（牆模免 90° 斜撐座，上端直接插銷接蜂巢鋼）' : ''}` });
     }

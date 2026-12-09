@@ -250,7 +250,7 @@
   function elevationWall(L, c) {
     const f = L.faces[0];
     const W = f.width, H = L.H;
-    const fs = Math.max(W + 2000, c.Htotal) / 52;
+    const fs = Math.max(Math.min(W, 1.3 * c.Htotal) + 2000, c.Htotal) / 38; // 標註文字、尺寸放大
     const Y = (z) => -z;
     let s = hatchDefs;
     const secR = Math.max(W, L.sec.total, L.units && L.unitGap > 0 ? W + L.unitGap : 0);
@@ -412,7 +412,7 @@
     const xd3 = xd2 + fs * 2.4;
     s += dimV(xd3, Y(-c.prePour), Y(H), `全高 ${Math.round(c.Htotal)}`, fs);
     s += T(W / 2, Y(-c.prePour) + fs * 6.5, c.title, { size: fs * 1.3, cls: 'title' });
-    const minX = Math.min(lx - fs * 24, lx - lastSpan), maxX = xd3 + fs * 1.5;
+    const minX = Math.min(lx - fs * 14, lx - lastSpan - fs), maxX = xd3 + fs * 1.5;
     const minY = Math.min(yt - fs * 4.5, lastYmin - fs), maxY = Math.max(Y(-c.prePour) + fs * 8, lastYmax + fs);
     return { svg: s, vb: [minX, minY, maxX - minX, maxY - minY], cx: W / 2 };
   }
@@ -422,7 +422,7 @@
     const f = L.faces[0];
     const W = f.width, H = L.H;
     const priLen = L.pri.total;
-    const fs = Math.max(W + 2000, c.Htotal) / 52;
+    const fs = Math.max(W + 2000, c.Htotal) / 38;
     // 主墊條水平範圍
     const bx0 = c.isWall ? -(priLen - W) / 2 : W / 2 - priLen / 2;
     const Y = (z) => -z; // SVG y
@@ -592,7 +592,7 @@
 
     s += T((left + right) / 2, Y(-c.prePour) + fs * 7.5, c.title, { size: fs * 1.3, cls: 'title' });
 
-    const minX = Math.min(lx - fs * 24, lx - lastSpan);
+    const minX = Math.min(lx - fs * 14, lx - lastSpan - fs);
     const maxX = xd3 + fs * 1.5;
     const minY = Math.min(yt - fs * 4, lastYmin - fs);
     const maxY = Math.max(Y(-c.prePour) + fs * 9, lastYmax + fs);
@@ -604,7 +604,7 @@
     let s = hatchDefs;
     const inside = L.tieMode === 'inside';
     const t = c.tPly, ds = c.dSec, dp = c.dPri;
-    const fs = (c.isWall ? Math.min(c.B, 4000) + 2000 : Math.max(c.B, c.D) + 2 * (t + ds + dp) + 1500) / 45;
+    const fs = (c.isWall ? Math.min(c.B, 4000) + 2000 : Math.max(c.B, c.D) + 2 * (t + ds + dp) + 1500) / 33;
     const priLen = L.pri.total;
 
     if (!c.isWall) {
@@ -825,7 +825,7 @@
         { x: bpt[2], y: bpt[3], lines: c.names.base, size: fs * 0.85 }] : []),
     ], lx, fs, { rx: rxPW });
     s += T(0, -top + fs * 4 + bExt, c.title + `（剖於螺桿高度，顯示 ${show} mm 段）`, { size: fs * 1.2, cls: 'title' });
-    const minX = Math.min(lx - fs * 25, lx - lastSpan), maxX = Math.max(x0 + show + fs * 5.5, rxPW + lastSpanR);
+    const minX = Math.min(lx - fs * 14, lx - lastSpan - fs), maxX = Math.max(x0 + show + fs * 5.5, rxPW + lastSpanR);
     const y0v = Math.min(top - tExt - fs * 4, lastYmin - fs), y1v = Math.max(-top + fs * 6 + bExt, lastYmax + fs);
     return { svg: s, vb: [minX, y0v, maxX - minX, y1v - y0v] };
   }
@@ -840,7 +840,7 @@
   function section(L, c) {
     const H = L.H, t = c.tPly, ds = c.dSec, dp = c.dPri, wP = c.wPri;
     const T0 = c.isWall ? c.D : c.D; // 斷面厚度（牆厚／柱深）
-    const fs = Math.max(T0 + 2 * (t + ds + dp) + 3500, c.Htotal) / 52;
+    const fs = Math.max(T0 + 2 * (t + ds + dp) + 3500, c.Htotal) / 38;
     const Y = (z) => -z;
     let s = hatchDefs;
     const xc = T0 / 2, xp = xc + t, xs = xp + ds, xo = xs + dp; // 各層外緣（右側；左側取負）
@@ -1009,7 +1009,7 @@
     const xd3 = xd2 + fs * 2.4;
     s += dimV(xd3, Y(-c.prePour), Y(H), `全高 ${Math.round(c.Htotal)}`, fs);
     s += T((lx + xd3) / 2, Y(-c.prePour) + fs * 5, c.title, { size: fs * 1.3, cls: 'title' });
-    const minX = Math.min(lx - fs * 25, lx - lastSpan), maxX = xd3 + fs * 1.5;
+    const minX = Math.min(lx - fs * 14, lx - lastSpan - fs), maxX = xd3 + fs * 1.5;
     const minY = Math.min(yt - fs * 4, lastYmin - fs), maxY = Math.max(Y(-c.prePour) + fs * 7, lastYmax + fs);
     return { svg: s, vb: [minX, minY, maxX - minX, maxY - minY], cx: 0 };
   }

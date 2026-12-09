@@ -325,3 +325,15 @@ code { font-size: .9em; }
 .drawing .tbhole { fill: #fff; fill-opacity: .9; stroke: #1e3a8a; vector-effect: non-scaling-stroke; }
 .drawing .tbslot { stroke: #1e3a8a; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .drawing .tbin { fill: #dbeafe; stroke: none; }
+
+/* 高度定義示意圖 */
+.hdiag { display: block; width: 100%; max-width: 360px; margin: .4rem auto; background: #fff; border: 1px solid var(--border); border-radius: 6px; }
+/* 欄位顏色：可手動輸入＝白底藍框；預設值／自動值（空白自動、勾選自動、選單「自動／預設」、計算帶出）＝淡灰底灰字 */
+#inputs input[type=number], #inputs input[type=text], #inputs select { background: #fff; border: 1px solid #93c5fd; }
+#inputs input.is-auto, #inputs select.is-auto, #inputs input:disabled, #inputs input[readonly] { background: #eef1f5; border: 1px dashed #b6bfcc; color: #64748b; }
+#inputs input:placeholder-shown { background: #eef1f5; border: 1px dashed #b6bfcc; }
+.field-legend { display: flex; gap: .8rem; font-size: .8rem; color: var(--muted, #64748b); margin: .2rem 0 .6rem; }
+.field-legend i { display: inline-block; width: 1.6em; height: .9em; vertical-align: middle; margin-right: .25em; border-radius: 3px; }
+.field-legend .m { background: #fff; border: 1px solid #93c5fd; }
+.field-legend .a { background: #eef1f5; border: 1px dashed #b6bfcc; }
+@media print { .hdiag, .field-legend { display: none; } }
