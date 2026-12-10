@@ -184,6 +184,10 @@
     $('widthLabel').textContent = isWall ? '牆長 L (m)' : '柱寬 B (m)';
     $('depthLabel').textContent = isWall ? '牆厚 t (m)' : '柱深 D (m)';
     $('tieModeRow').hidden = isWall;
+    // L 型柱模只支援蜂巢鋼（斜拉桿座插蜂巢鋼中央縫、插銷鎖出廠小孔）：選 L 型時主墊條固定為蜂巢鋼，其他選項停用
+    const lType = !isWall && $('tieMode').value === 'corner';
+    [...$('priType').options].forEach((op) => { op.disabled = lType && op.value !== 'BaseBeam'; });
+    if (lType && $('priType').value !== 'BaseBeam') $('priType').value = 'BaseBeam';
     $('braceLegend').textContent = isWall ? '牆模斜撐' : '柱角斜撐';
     $('planHead').textContent = isWall ? '平面圖（剖於螺桿高度）' : '平面圖（主墊條處）';
     $('botLabel').textContent = isWall ? '最下一支螺桿距模板底 (mm)' : '最下一支水平蜂巢鋼距模板底 (mm)';
