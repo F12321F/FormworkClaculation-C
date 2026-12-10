@@ -144,7 +144,7 @@ svg text { fill: var(--fg); font-family: system-ui, "Noto Sans TC", "Microsoft J
 .drawing .conn { fill: #475569; stroke: #111; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .drawing .diagseat { fill: #94a3b8; stroke: #111; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .drawing .diagseat.tube { fill: #cbd5e1; stroke-dasharray: 4 3; }
-.drawing .diagseat.notch { fill: none; stroke-dasharray: 3 3; }
+.drawing .diagseat.rib { fill: #e2e8f0; }
 .drawing .concrete { fill: var(--conc); }
 .drawing .hatch { fill: url(#hatch); }
 .drawing .hatchline { stroke: var(--muted); stroke-width: 6; }
