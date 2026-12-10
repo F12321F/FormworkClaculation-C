@@ -224,6 +224,12 @@
         }
       }
     }
+    if (!best) { // 無任何組合可讓兩座同時對準小孔（例如主墊條斷面非蜂巢鋼）→ 以 45° 示意，標記不可行
+      const Tm = T[45], ue = Math.round((Tm.lo + Tm.hi) / 2), px = o.xs + pitch * 2, B = [px + ue, -dp], ay = B[0], A = [-dp, ay];
+      const j = Math.max(1, Math.round((ay - ue - o.ys) / pitch)), py = o.ys + pitch * j, c = Math.max(-50, lineClear(A, B, Math.SQRT1_2, Math.SQRT1_2));
+      const nX = [B[0] + Tm.tc * Math.SQRT1_2, B[1] - Tm.tc * Math.SQRT1_2], nY = [A[0] - Tm.tc * Math.SQRT1_2, A[1] + Tm.tc * Math.SQRT1_2];
+      best = { score: 1e9, ok: false, k: 2, j, deg: 45, ueX: ue, ueY: ay - py, A, B, pinX: [px, -dp + S.pinIn], pinY: [-dp + S.pinIn, py], gap: c - 8.5, ang: 45, holeDist: Math.hypot(nX[0] - nY[0], nX[1] - nY[1]) };
+    }
     return best;
   }
   /** Top Beam Clip：每支上頂樑與每支蜂巢鋼交點 2 組；搭接段內兩支上頂樑並排，各自與蜂巢鋼交點皆 2 組
@@ -954,7 +960,7 @@
       // 依柱斷面選蜂巢鋼組合：X、Y 向皆可退離或伸入角隅（長度不拘），兩自由端（含槽鋼）不相碰、
       // 斜拉桿座插銷對準小孔且螺桿可穿過（閃封板、加勁板、槽鋼、角隅上頂樑）者優先；段數少、伸出少者次之
       const cands = (n) => {
-        if (!p.priLengths) return [{ pieces: [n], total: n }];
+        if (!p.priLengths) { const out = []; for (let d = -300; d <= p.dPri; d += 50) out.push({ pieces: [n + d], total: n + d }); return out; } // 非制式長度：自由端退離／伸入角隅每 50 試算
         const Ls = [...p.priLengths].sort((x, y) => y - x), out = [], seen = new Set();
         const add = (arr) => { const t = arr.reduce((q, v) => q + v, 0); if (t >= n - 450 && t <= n + p.dPri && !seen.has(t)) { seen.add(t); out.push({ pieces: arr, total: t }); } };
         Ls.forEach((a1) => add([a1])); Ls.forEach((a1) => Ls.forEach((a2) => { if (a2 <= a1) add([a1, a2]); }));
@@ -982,7 +988,9 @@
       };
       // 角隅第一支上頂樑邊緣距內角 ≈ 次墊條深（上頂樑中心距面板邊 25、半寬 25）；仍穿不過時將該支上頂樑內移（每 5 mm，至多 50），
       // 先以內移 50 篩出可行組合，再由小到大找最小內移量
+      if (!pairs.length) pairs.push({ bx: fit(needs[0]), by: comb(needs[2] + p.dPri), xs: needs[0] - fit(needs[0]).total, ys: -p.dPri }); // 防呆：至少一組
       tryAll(p.dSec, pairs);
+      if (!pick) { const q = pairs[0]; pick = { ...q, sol: cornerRodSolve({ dp: dpP, ds: p.dSec, tb1: p.dSec, xs: q.xs, ys: q.ys, xPieces: q.bx.pieces, yPieces: q.by.pieces, stiff: p.stiffeners, stiffT: p.stiffT }), rank: 1e9, tbShift: 0 }; }
       if (!pick.sol.ok) {
         const first = pick; pick = null;
         const feas = tryAll(p.dSec + 50, pairs);
