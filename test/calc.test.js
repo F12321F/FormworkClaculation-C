@@ -98,9 +98,9 @@ assert.strictEqual(pa.FbKgf, 100); assert.strictEqual(pa.EKgf, 40e3);
 
 // 實固產品（型錄值）
 const tb = M.steelSection(M.SECONDARY_OPTIONS[3], { steel });
-near(tb.I, 175.4e4); near(tb.Z, 26.0e3); near(tb.Mallow, 5.5e6); near(tb.Vallow, 17e3);
+near(tb.I, 175.4e4); near(tb.Z, 26.0e3); near(tb.Mallow, 5.5e6); near(tb.Vallow / 1e3, 79.5, 0.1);
 const bb = M.steelSection(M.PRIMARY_OPTIONS[4], { steel });
-near(bb.I, 1260e4); near(bb.Mallow, 26.8e6); near(bb.Vallow, 90.9e3);
+near(bb.I, 1260e4); near(bb.Mallow, 26.8e6); near(bb.Vallow / 1e3, 200.5, 0.1);
 const bbj = M.steelSection(M.PRIMARY_OPTIONS[4], { steel, joint: true });
 near(bbj.Mallow, 13.0e6); near(bbj.Vallow, 90e3);
 // 以容許彎矩檢核：TopBeam 簡支 w = 10 N/mm、L = 2000 → M = 5 kN·m (91%)

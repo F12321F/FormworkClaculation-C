@@ -107,18 +107,19 @@
   // ---------- 實固股份有限公司（SUCOOT）產品 ----------
   // 出處：實固官網產品頁及「系統模板」型錄（2022）
   //   上頂樑 Top Beam：型錄 p.11；蜂巢鋼 Base Beam：型錄 p.3
-  // 容許彎矩、容許剪力為廠商公布值，直接用於檢核
+  // 容許彎矩為廠商公布值；剪力依公司 Excel 計算書：fv = V / Aw ≦ Fv = 1440 kgf/cm²（Aw 同計算書），型錄容許剪力 Vcat 僅供參考
+  const FV_SUCOOT = 1440 * 0.0980665; // MPa
   const SUCOOT = {
     TopBeam: {
       name: '上頂樑 TopBeam 135×50×2.3', depth: 135, material: 'SGH490',
       Fy: 365, E: 200000, A: 560, I: 175.4e4, Z: 26.0e3, kg: 5.5,
-      Mallow: 5.5e6, Vallow: 17e3, // N·mm、N
+      Mallow: 5.5e6, Aw: 563, Fv: FV_SUCOOT, Vallow: 563 * FV_SUCOOT, Vcat: 17e3, // N·mm、mm²、MPa、N
       width: 50,
     },
     BaseBeam: {
       name: '蜂巢鋼 BaseBeam 200×161×3.2t', depth: 200, material: 'SM490A',
       Fy: 355, E: 200000, A: 1655, Ag: 2300, I: 1260e4, Z: 126e3,
-      Mallow: 26.8e6, Vallow: 90.9e3,
+      Mallow: 26.8e6, Aw: 1420, Fv: FV_SUCOOT, Vallow: 1420 * FV_SUCOOT, Vcat: 90.9e3,
       MallowJoint: 13.0e6, VallowJoint: 90e3, // 繫接點（4 顆 A325 5/8" 螺栓）
       width: 160,
     },
@@ -283,7 +284,7 @@
         kg: n * c.kg, E, Fb, Fv,
       };
     }
-    // 實固產品：以廠商容許彎矩、容許剪力檢核
+    // 實固產品：以廠商容許彎矩、計算書 Aw·Fv 容許剪力檢核（續接點仍 90 kN）
     const d = SUCOOT[opt.sucoot];
     const joint = !!(o.joint && d.MallowJoint);
     return {
@@ -291,7 +292,7 @@
       lengths: d.lengths, unitWeights: d.unitWeights,
       I: d.I, Z: d.Z, A: d.A, kg: d.kg, E: d.E, Fy: d.Fy,
       Mallow: joint ? d.MallowJoint : d.Mallow,
-      Vallow: joint ? d.VallowJoint : d.Vallow,
+      Vallow: joint ? d.VallowJoint : d.Vallow, AwS: d.Aw, FvS: d.Fv,
     };
   }
 

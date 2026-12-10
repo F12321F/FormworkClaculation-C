@@ -118,7 +118,7 @@
    *  底板 140.5×125×6t：u∈[−110.5,30]、v∈[40,46]，中央長槽寬 25 自伸出端至 u = 6；
    *  直立板 6t：u∈[−65.5,−59.5]、v∈[46,141.5]，中央開口寬 25 自底板頂至 v = 116；兩側三角肋板 6t；
    *  45° 斜板 6t：內緣 (−65.5,141.5)–(30,46)，中央長孔寬 25、沿斜向 s∈[−106.35,−51.33]（s = (u − v)/√2）。
-   *  螺桿穿底板長槽、直立板開口、斜板長孔，角度可微調（取 45° ± tilt），盤帽壓斜板外面 */
+   *  螺桿穿底板長槽、直立板開口、斜板長孔，角度可微調（取 45° ± tilt）；盤帽 WN-92P 底板 118×118×8 壓斜板外面、頭部活動式可隨螺桿角度轉動 */
   const DIAG_SEAT = (() => {
     const R2 = Math.SQRT2, ni = 76 / R2, no = ni + 6, sn = (q, n) => [(n + q) / R2, (n - q) / R2];
     const slot = [-106.35, -51.33];
@@ -129,7 +129,7 @@
       [sn(-146.4, ni), sn(slot[0], ni), sn(slot[0], no), sn(-146.4, no)], // 斜板長孔兩側
       [sn(slot[1], ni), sn(-11.3, ni), sn(-11.3, no), sn(slot[1], no)],
     ];
-    return { pinIn: 40, ni, no, slot, solids, tilt: 10, r: 8.5 + 1 };
+    return { pinIn: 40, ni, no, slot, solids, tilt: 15, r: 8.5 + 1, nutB: 118, plateS: [-146.4, -11.3], overhang: 15 };
   })();
   const d2seg = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1]; let t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1); t = Math.max(0, Math.min(1, t)); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
   const segX = (a, b, c, d) => { const o = (p, q, w) => Math.sign((q[0] - p[0]) * (w[1] - p[1]) - (q[1] - p[1]) * (w[0] - p[0])); return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b); };
@@ -146,6 +146,7 @@
     const n0 = (ue + 40) / R2, dn = (c + sn) / R2, tc = (S.no - n0) / dn;
     const q = ((ue + c * tc) - (40 + sn * tc)) / R2;
     if (q < S.slot[0] || q > S.slot[1]) return { c: -1, tc };
+    if (q - S.nutB / 2 < S.plateS[0] - S.overhang || q + S.nutB / 2 > S.plateS[1] + S.overhang) return { c: -1, tc }; // 盤帽底板 118 須壓於斜板上（兩端外伸 ≤ 15）
     const t0 = -80 / sn, t1 = tc + 3 / dn, a = [ue + c * t0, 40 + sn * t0], b = [ue + c * t1, 40 + sn * t1];
     return { c: Math.min(...S.solids.map((P) => segPoly(a, b, P))), tc };
   }
@@ -204,13 +205,15 @@
       for (const dg in T) {
         const deg = +dg, Ty = T[90 - deg]; if (!Ty) continue;
         const th = deg * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th), Tx = T[deg];
-        for (let ue = Tx.lo; ue <= Tx.hi; ue += 2) {
+        for (let ue = Tx.lo; ue <= Tx.hi; ue += 3) {
           const B = [px + ue, -dp], ay = -dp + (B[0] + dp) * sn / cs, A = [-dp, ay];
           if (B[0] + dp <= 0) continue;
+          let c = null;
           for (let j = 1; j <= 10; j++) {
             const py = o.ys + pitch * j, uy = ay - py;
             if (uy < Ty.lo || uy > Ty.hi) continue;
-            const c = lineClear(A, B, sn, cs), ok = c >= r;
+            if (c === null) c = lineClear(A, B, sn, cs); // 與 j 無關，只算一次
+            const ok = c >= r;
             const mx = Math.min(ue - Tx.lo, Tx.hi - ue), my = Math.min(uy - Ty.lo, Ty.hi - uy); // 座內餘裕
             const score = (ok ? 0 : 1e4 + (r - c) * 100) - Math.min(c, r + 5) * 5 + Math.abs(deg - 45) * 4 - Math.min(mx, my, 10) * 2 + (k + j) * 3;
             if (!best || score < best.score) {
@@ -964,19 +967,28 @@
         || (xs - 40 < 0 && xs > -dpP - 40 && ys - 40 < -half + 37.5) // X 向槽鋼打到 Y 向蜂巢鋼
         || (ys - 40 < 0 && ys > -dpP - 40 && xs - 40 < -half + 37.5);
       let pick = null;
-      const tryAll = (tb1) => {
-        cx.forEach((bx) => cy.forEach((by) => {
-          const xs = needs[0] - bx.total, ys = needs[2] - by.total; // 自由端距內角（負＝伸入角隅）
-          if (collide(xs, ys)) return;
+      const pairs = [];
+      cx.forEach((bx) => cy.forEach((by) => { const xs = needs[0] - bx.total, ys = needs[2] - by.total; if (!collide(xs, ys)) pairs.push({ bx, by, xs, ys }); })); // 自由端距內角（負＝伸入角隅）
+      const tryAll = (tb1, list) => {
+        const okList = [];
+        list.forEach(({ bx, by, xs, ys }) => {
           const sol = cornerRodSolve({ dp: dpP, ds: p.dSec, tb1, xs, ys, xPieces: bx.pieces, yPieces: by.pieces, stiff: p.stiffeners, stiffT: p.stiffT });
           if (!sol) return;
+          if (sol.ok) okList.push({ bx, by, xs, ys });
           const rank = (sol.ok ? 0 : 1e6) + (bx.pieces.length + by.pieces.length) * 1000 + (Math.max(0, -xs) + Math.max(0, -ys)) + Math.max(0, xs) + Math.max(0, ys) + sol.score * 0.01;
           if (!pick || rank < pick.rank) pick = { bx, by, xs, ys, sol, rank, tbShift: tb1 - p.dSec };
-        }));
+        });
+        return okList;
       };
-      // 角隅第一支上頂樑邊緣距內角 ≈ 次墊條深（上頂樑中心距面板邊 25、半寬 25）；仍穿不過時將該支上頂樑內移（每 5 mm，至多 50）
-      for (let sh = 0; sh <= 50 && !(pick && pick.sol.ok); sh += 5) { pick = null; tryAll(p.dSec + sh); }
-      if (!pick.sol.ok) { pick = null; tryAll(p.dSec); }
+      // 角隅第一支上頂樑邊緣距內角 ≈ 次墊條深（上頂樑中心距面板邊 25、半寬 25）；仍穿不過時將該支上頂樑內移（每 5 mm，至多 50），
+      // 先以內移 50 篩出可行組合，再由小到大找最小內移量
+      tryAll(p.dSec, pairs);
+      if (!pick.sol.ok) {
+        const first = pick; pick = null;
+        const feas = tryAll(p.dSec + 50, pairs);
+        if (feas.length) for (let sh = 5; sh <= 50; sh += 5) { pick = null; tryAll(p.dSec + sh, feas); if (pick && pick.sol.ok) break; }
+        else pick = first;
+      }
       const beams = [pick.bx, pick.bx, pick.by, pick.by];
       const shortX = pick.xs, extY = -pick.ys, geo = pick.sol;
       const rodMin = Math.ceil((geo.holeDist + 2 * 100) / 100) * 100; // 兩斜拉桿座盤帽點距＋兩端盤帽鎖固各約 100，取 100 進位；長度不拘

@@ -679,7 +679,7 @@
     const pct = (ratio) => `<span class="pct ${st(ratio)}">${fmt(ratio * 100, 0)}%</span> ${TAG[st(ratio)]}`;
     const cell = (x, ratio) => `${fmt(x.act, dp(x))} / ${fmt(x.allow, dp(x))} ${x.unit}<br>${pct(ratio)}`;
     const items = [];
-    // 蜂巢鋼有續接：主墊條本體以全斷面容許值（26.8 kN·m／90.9 kN）列一行，另列「續接點」一行以繫接點容許值（13.0 kN·m／90 kN）檢核（保守取最大彎矩、最大剪力）
+    // 蜂巢鋼有續接：主墊條本體以全斷面容許值（26.8 kN·m／Aw·Fv 200.5 kN）列一行，另列「續接點」一行以繫接點容許值（13.0 kN·m／90 kN）檢核（保守取最大彎矩、最大剪力）
     const BBd = M.SUCOOT.BaseBeam, mem = [];
     res.members.forEach((m) => {
       if (!(m.sec && m.sec.joint)) { mem.push(m); return; }
@@ -767,7 +767,7 @@
     else if (o.L.corner && o.L.tieDir) notes.push(`L 型柱模（角隅＋${o.L.tieDir} 向長邊面補穿柱螺桿）：長邊蜂巢鋼以角隅及穿柱螺桿為支點之連續梁（最大跨距 ${Math.round(o.L.s3act)} mm），穿柱螺桿拉力取中間支點反力 1.25·p·h·L（保守）；短邊蜂巢鋼以角隅為支點之單跨簡支梁（跨距 ${Math.round(o.L.shortSpan)} mm）；角隅斜拉螺桿拉力 = 長、短邊端部反力（各取 ½·p·h·L，保守）之合力；矩形連接器螺栓受拉取兩者大值；蜂巢鋼另以相鄰面反力為軸拉，與彎矩組合檢核。`);
     else if (o.L.corner) notes.push('L 型柱模（已補穿柱螺桿）：蜂巢鋼以穿柱螺桿為支點檢核；角隅斜拉螺桿與矩形連接器僅承受邊跨反力，照常配置。');
     else if (!o.c.isWall) notes.push('柱模：主墊條（柱箍）為兩端繫桿支承之單跨，以簡支梁檢核，每支繫桿承受柱箍載重之一半。');
-    if (o.primary.joint) notes.push('蜂巢鋼有續接：主墊條本體以全斷面容許彎矩 26.8 kN·m、容許剪力 90.9 kN 檢核；另列「續接點」一行，以繫接點容許彎矩 13.0 kN·m、容許剪力 90 kN 檢核（4 組 5/8" A325 螺栓，保守取最大彎矩、剪力；配置間距以續接點控制）。');
+    if (o.primary.joint) notes.push('蜂巢鋼有續接：主墊條本體以全斷面容許彎矩 26.8 kN·m、容許剪力 Aw·Fv = 14.2 cm² × 1440 kgf/cm² = 200.5 kN 檢核；另列「續接點」一行，以繫接點容許彎矩 13.0 kN·m、容許剪力 90 kN 檢核（4 組 5/8" A325 螺栓，保守取最大彎矩、剪力；配置間距以續接點控制）。');
     if (o.c.isWall) notes.push(`牆模：上頂樑橫放、蜂巢鋼直立、螺桿沿蜂巢鋼上下排列。合板跨距 = 上頂樑列距 s₁；上頂樑跨距 = 直立蜂巢鋼間距 s₂；蜂巢鋼跨距 = 螺桿上下間距（連續梁）；牆端上頂樑懸臂 ${Math.round(o.L.bottomGap)}／${Math.round(o.L.topGap)} mm、蜂巢鋼上下端懸臂 ${Math.round(o.L.tieGapBot)}／${Math.round(o.L.tieGapTop)} mm 以懸臂檢核；螺桿拉力 = p × 上下負擔高度 × 蜂巢鋼負擔寬度。`);
     else notes.push(`次墊條端部懸臂：底部 ${Math.round(o.L.bottomGap)} mm、頂部 ${Math.round(o.L.topGap)} mm${o.L.sec.total > o.L.H ? `（上頂樑另伸出模板頂 ${o.L.sec.total - o.L.H} mm，不受力）` : ''}，取大者以懸臂檢核（M = w·a²/2、V = w·a、δ = w·a⁴/8EI ≤ 2a/${o.deflSteelRatio || 360}）；主墊條層數依「間距 ≤ 容許跨距、懸臂 ≤ 容許懸臂」取最少層數。`);
     notes.push('主墊條之次墊條集中反力以均布載重近似；繫桿拉力以負擔面積計算。');
@@ -775,7 +775,7 @@
 
     const prow = (label, s) => `<tr><td>${label}</td><td>${s.name}</td>
       <td>${fmt(s.I / 1e4, 1)}</td><td>${fmt(s.Z / 1e3, 2)}</td>
-      <td>${s.Mallow ? `M<sub>a</sub> = ${fmt(s.Mallow / 1e6, 1)} kN·m，V<sub>a</sub> = ${fmt(s.Vallow / 1e3, 1)} kN`
+      <td>${s.Mallow ? `M<sub>a</sub> = ${fmt(s.Mallow / 1e6, 1)} kN·m，V<sub>a</sub> = ${s.AwS && !s.joint ? `A<sub>w</sub>·F<sub>v</sub> = ${fmt(s.AwS / 100, 2)} cm² × 1440 kgf/cm² = ` : ''}${fmt(s.Vallow / 1e3, 1)} kN`
         : `F<sub>b</sub> = ${fmt(s.Fb, 2)}，F<sub>v</sub> = ${fmt(s.Fv, s.Fv < 5 ? 3 : 1)} MPa`}</td>
       <td>${fmt(s.E, 0)}</td><td>${s.kg ? fmt(s.kg, 2) : '—'}</td></tr>`;
     $('sectionRows').innerHTML = prow('合板（每 m 寬）', o.plywood) + prow('次墊條', o.secondary) + prow('主墊條', o.primary);
