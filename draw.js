@@ -226,14 +226,16 @@
     });
     return s;
   }
-  /** 盤帽 WN-92P 側視：底板 118 × 12t ＋ 球座 Ø84（總高 84）；axis 'x' = 螺桿水平；dir = 球座朝向 */
+  /** 盤帽 WN-92P 側視（與 L 型斜拉桿座同一畫法）：底板 118×8 貼蜂巢鋼外緣、錐座（8→30，寬 80→40）、活動頭部（30→50，寬 66）
+   *  axis 'x' = 螺桿水平；dir = 朝外方向 */
   function nutSide(x, y, axis, dir) {
-    if (axis === 'x') {
-      const xp = dir > 0 ? x : x - 12, xd = x + dir * 12;
-      return R(xp, y - 59, 12, 118, 'nut') + `<path d="M${r1(xd)} ${r1(y - 42)} A72 42 0 0 ${dir > 0 ? 1 : 0} ${r1(xd)} ${r1(y + 42)} Z" class="nut"/>`;
-    }
-    const yp = dir > 0 ? y : y - 12, yd = y + dir * 12;
-    return R(x - 59, yp, 118, 12, 'nut') + `<path d="M${r1(x - 42)} ${r1(yd)} A42 72 0 0 ${dir > 0 ? 0 : 1} ${r1(x + 42)} ${r1(yd)} Z" class="nut"/>`;
+    const P = (a, w) => (axis === 'x' ? [x + dir * a, y + w] : [x + w, y + dir * a]);
+    const q = (pts, cls) => poly(pts.map(([a, w]) => P(a, w)), cls);
+    return q([[0, -59], [8, -59], [8, 59], [0, 59]], 'nut') + q([[8, -40], [30, -20], [30, 20], [8, 40]], 'nut cone') + q([[30, -33], [50, -33], [50, 33], [30, 33]], 'nut');
+  }
+  /** 盤帽 WN-92P 正視（立面）：底板 118×118、錐座 Ø80、頭部 Ø66、螺桿 Ø17 */
+  function nutFace(x, y) {
+    return R(x - 59, y - 59, 118, 118, 'nut') + Ci(x, y, 40, 'nut cone') + Ci(x, y, 33, 'nut') + Ci(x, y, 8.5, 'tie');
   }
   /** 斜撐底座側視：底板 200×10t ＋ 插銷耳板（Ø21 孔、Ø50 凸座） */
   function baseSide(xc, yg) {
@@ -353,7 +355,7 @@
       let zz = pz0;
       L.pri.pieces.slice(0, -1).forEach((l) => { zz += l; s += Ln(x - c.wPri / 2, Y(zz), x + c.wPri / 2, Y(zz), 'splice'); });
       (L.priObst || []).forEach((o) => { s += Ln(x - c.wPri / 2, Y(o.z), x + c.wPri / 2, Y(o.z), 'splice', `stroke-width="${o.t}"`); });
-      L.tieZ.forEach((z) => { s += `<circle cx="${r1(x)}" cy="${r1(Y(z))}" r="${r1(Math.max(28, fs * 0.25))}" class="tie"/>`; });
+      L.tieZ.forEach((z) => { s += nutFace(x, Y(z)); });
     });
     // 系統模單元：單元分界、頂端槽鋼、蜂巢鋼緊結＋水平鋼管、斜拉鋼管、補板
     if (L.units) {
@@ -547,7 +549,7 @@
       s += bbPlates(pcs, (p) => [bx0 + p, Y(z)], true);
       let xx = bx0;
       pcs.slice(0, -1).forEach((l) => { xx += l; s += Ln(xx, Y(z + c.wPri / 2), xx, Y(z - c.wPri / 2), 'splice'); });
-      if (!(KC && !inside)) tiesX.forEach((tx) => { s += `<circle cx="${r1(tx)}" cy="${r1(Y(z))}" r="${r1(Math.max(28, fs * 0.25))}" class="tie"/>`; }); // L 型不穿柱：無繫桿
+      if (!(KC && !inside)) tiesX.forEach((tx) => { s += nutFace(tx, Y(z)); }); // L 型不穿柱：無繫桿
       if (!c.isWall) {
         // Y 向蜂巢鋼端面（一般柱模上下錯開一個斷面寬度；L 型同一高度：左為 Y 向蜂巢鋼自由端、右為矩形連接器）
         [-1, 1].forEach((sgn) => {
@@ -562,9 +564,9 @@
     if (!c.isWall && L.corner && L.corner.chans) {
       const z0 = L.priZ[0] - 100, cl = L.corner.chanLen;
       [-1, 1].forEach((sgn) => {
-        const xc = W / 2 + sgn * (c.B / 2 + c.tPly + c.dSec + c.dPri / 2);
+        const xc = W / 2 + sgn * (c.B / 2 + c.tPly + c.dSec + c.dPri - 40); // 對準封板螺栓孔（距外緣 40）
         s += R(xc - 37.5, Y(z0 + cl), 75, cl, 'chan chanv');
-        L.priZ.forEach((z) => { [-20, 20].forEach((d) => { s += `<circle cx="${r1(xc)}" cy="${r1(Y(z + d))}" r="9" class="nut"/>`; }); });
+        L.priZ.forEach((z) => { [-50, 50].forEach((d) => { s += `<circle cx="${r1(xc)}" cy="${r1(Y(z + d))}" r="9" class="nut"/>`; }); });
       });
     }
 
@@ -734,11 +736,11 @@
         };
         cornerPts = { tl: rodAt(-1), br: rodAt(1), conn: [ox + dp / 2, -oy - dp / 2] };
         if (K.chans) {
-          const sx = K.shortX || 0, ey = K.extY || 0;
-          s += chanC(-ox + sx, -oy - dp / 2, -1, 0) + chanC(-ox - dp / 2, -oy - ey, 0, -1); // 左上自由角：X、Y 向自由端各 1
-          s += chanC(ox - sx, oy + dp / 2, 1, 0) + chanC(ox + dp / 2, oy + ey, 0, 1); // 右下自由角
-          s += chanC(ox + dp, -oy - dp / 2, 1, 0) + chanC(-ox - dp, oy + dp / 2, -1, 0); // 兩連接器角：連接器外側各 1
-          cornerPts.chan = [ox + dp + 20, -oy - dp / 2];
+          const sx = K.shortX || 0, ey = K.extY || 0, hc = 40; // 槽鋼中心對準蜂巢鋼封板螺栓孔（距外緣 40，寬向 ±50）
+          s += chanC(-ox + sx, -oy - dp + hc, -1, 0) + chanC(-ox - dp + hc, -oy - ey, 0, -1); // 左上自由角：X、Y 向自由端各 1
+          s += chanC(ox - sx, oy + dp - hc, 1, 0) + chanC(ox + dp - hc, oy + ey, 0, 1); // 右下自由角
+          s += chanC(ox + dp, -oy - dp + hc, 1, 0) + chanC(-ox - dp, oy + dp - hc, -1, 0); // 兩連接器角：連接器外側各 1
+          cornerPts.chan = [ox + dp + 20, -oy - dp + 40];
         }
       } else [-1, 1].forEach((g) => {
         s += R(-priLen / 2, g < 0 ? -oy - dp : oy, priLen, dp, 'pri');
@@ -879,7 +881,7 @@
       const half = (c.wPri - 50) / 2;
       px.forEach((x) => {
         s += R(x0 + x - c.wPri / 2, yp, half, dp, 'pri') + R(x0 + x + 25, yp, half, dp, 'pri');
-        s += R(x0 + x - 60, g < 0 ? yp - 14 : yp + dp, 120, 14, 'braceseat');
+        s += nutSide(x0 + x, g < 0 ? yp : yp + dp, 'y', g); // 盤帽 WN-92P
       });
     });
     if (!one) px.forEach((x) => { s += R(x0 + x - 20, -tw / 2, 40, tw, 'sleeve'); }); // PVC 套管（穿牆段）
@@ -1008,7 +1010,7 @@
       [...L.pipeZ, ...(L.units.some((u) => u.pipes.length > 1) ? L.pipeAlt : [])].forEach((z) => {
         s += clampSec(g, z);
       });
-      const cx0 = g > 0 ? xs + (dp - 75) / 2 : -xo + (dp - 75) / 2;
+      const cx0 = g > 0 ? xo - 40 - 37.5 : -xo + 40 - 37.5; // 槽鋼中心對準封板螺栓孔（距外緣 40）
       s += R(cx0, Y(L.chanTop + 40), 75, 40, 'chan');
       if (L.chanBottom) s += R(cx0, Y(L.priZ0 ?? 50), 75, 40, 'chan');
     });
