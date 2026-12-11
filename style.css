@@ -342,3 +342,6 @@ code { font-size: .9em; }
 @media print { .hdiag, .field-legend { display: none; } }
 /* 配置圖：先平面圖（整列），再立面、斷面圖並排 */
 @media screen and (min-width: 1100px) { #planBox { grid-column: 1 / -1; } }
+.drawing .bbpin { fill: #fff; stroke: #111; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.drawing .bbpin.st { fill: #64748b; }
+.drawing .bbstiff { stroke: #111; stroke-width: 1; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }

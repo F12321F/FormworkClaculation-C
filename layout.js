@@ -160,6 +160,13 @@
     }
     return t;
   })();
+  /** 蜂巢鋼可插六角插銷之小孔位置（型錄 p.4）：各段距端 150 起每 150（兩大孔之間），扣除與加勁板同位置者；
+   *  pieces 依序自量測起點排列，回傳距起點之距離 */
+  function bbPinHoles(pieces, stiff) {
+    const out = []; let a = 0;
+    pieces.forEach((l) => { const st = (stiff && stiff[l]) || []; for (let d = 150; d <= l - 150 + 1e-6; d += 150) if (!st.some((q) => Math.abs(q - d) < 1)) out.push(a + d); a += l; });
+    return out;
+  }
   /** L 型柱模自由角之斜拉螺桿（穿蜂巢鋼中央 50 縫）：以角隅內角為原點，X 向蜂巢鋼沿 +x（佔 y∈[-dp,0]、自由端 x = xs），
    *  Y 向蜂巢鋼沿 +y（佔 x∈[-dp,0]、自由端 y = ys）；兩者內側為上頂樑帶（深 ds），第一支上頂樑邊緣距內角 tb1。
    *  螺桿須避開：兩支蜂巢鋼之封板（各段兩端 10t）、內部加勁板、自由端槽鋼（40 × 75），及角隅內上頂樑；
@@ -200,8 +207,9 @@
       return c;
     };
     let best = null;
-    for (let k = 1; k <= 8; k++) {
-      const px = o.xs + pitch * k;
+    const hX = bbPinHoles(o.xPieces, o.stiff).slice(0, 10), hY = bbPinHoles(o.yPieces, o.stiff).slice(0, 12); // 可用小孔（扣加勁板位置）
+    for (let k = 1; k <= hX.length; k++) {
+      const px = o.xs + hX[k - 1];
       for (const dg in T) {
         const deg = +dg, Ty = T[90 - deg]; if (!Ty) continue;
         const th = deg * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th), Tx = T[deg];
@@ -209,8 +217,8 @@
           const B = [px + ue, -dp], ay = -dp + (B[0] + dp) * sn / cs, A = [-dp, ay];
           if (B[0] + dp <= 0) continue;
           let c = null;
-          for (let j = 1; j <= 10; j++) {
-            const py = o.ys + pitch * j, uy = ay - py;
+          for (let j = 1; j <= hY.length; j++) {
+            const py = o.ys + hY[j - 1], uy = ay - py;
             if (uy < Ty.lo || uy > Ty.hi) continue;
             if (c === null) c = lineClear(A, B, sn, cs); // 與 j 無關，只算一次
             const ok = c >= r;
@@ -218,17 +226,17 @@
             const score = (ok ? 0 : 1e4 + (r - c) * 100) - Math.min(c, r + 5) * 5 + Math.abs(deg - 45) * 4 - Math.min(mx, my, 10) * 2 + (k + j) * 3;
             if (!best || score < best.score) {
               const nX = [B[0] + cs * Tx.tc, B[1] - sn * Tx.tc], nY = [A[0] - cs * Ty.tc, A[1] + sn * Ty.tc]; // 盤帽點
-              best = { score, ok, k, j, deg, ueX: ue, ueY: uy, A, B, pinX: [px, -dp + S.pinIn], pinY: [-dp + S.pinIn, py], gap: c - 8.5, ang: deg, holeDist: Math.hypot(nX[0] - nY[0], nX[1] - nY[1]) };
+              best = { score, ok, k, j, dX: hX[k - 1], dY: hY[j - 1], deg, ueX: ue, ueY: uy, A, B, pinX: [px, -dp + S.pinIn], pinY: [-dp + S.pinIn, py], gap: c - 8.5, ang: deg, holeDist: Math.hypot(nX[0] - nY[0], nX[1] - nY[1]) };
             }
           }
         }
       }
     }
     if (!best) { // 無任何組合可讓兩座同時對準小孔（例如主墊條斷面非蜂巢鋼）→ 以 45° 示意，標記不可行
-      const Tm = T[45], ue = Math.round((Tm.lo + Tm.hi) / 2), px = o.xs + pitch * 2, B = [px + ue, -dp], ay = B[0], A = [-dp, ay];
+      const Tm = T[45], ue = Math.round((Tm.lo + Tm.hi) / 2), px = o.xs + (hX[1] ?? pitch * 2), B = [px + ue, -dp], ay = B[0], A = [-dp, ay];
       const j = Math.max(1, Math.round((ay - ue - o.ys) / pitch)), py = o.ys + pitch * j, c = Math.max(-50, lineClear(A, B, Math.SQRT1_2, Math.SQRT1_2));
       const nX = [B[0] + Tm.tc * Math.SQRT1_2, B[1] - Tm.tc * Math.SQRT1_2], nY = [A[0] - Tm.tc * Math.SQRT1_2, A[1] + Tm.tc * Math.SQRT1_2];
-      best = { score: 1e9, ok: false, k: 2, j, deg: 45, ueX: ue, ueY: ay - py, A, B, pinX: [px, -dp + S.pinIn], pinY: [-dp + S.pinIn, py], gap: c - 8.5, ang: 45, holeDist: Math.hypot(nX[0] - nY[0], nX[1] - nY[1]) };
+      best = { score: 1e9, ok: false, k: 2, j, dX: px - o.xs, dY: py - o.ys, deg: 45, ueX: ue, ueY: ay - py, A, B, pinX: [px, -dp + S.pinIn], pinY: [-dp + S.pinIn, py], gap: c - 8.5, ang: 45, holeDist: Math.hypot(nX[0] - nY[0], nX[1] - nY[1]) };
     }
     return best;
   }
@@ -575,7 +583,7 @@
     const priCount = {};
     pri.pieces.forEach((l) => { priCount[l] = (priCount[l] || 0) + priX.length * 2; });
     return {
-      wall: true, faces: [face], pw, ph, H, B, edge: 0, tieMode: 'wall',
+      wall: true, faces: [face], pw, ph, H, B, edge: 0, tieMode: 'wall',  bbStiff: p.stiffeners || null,
       secZ, s1act, sec, secJointX: plan.joints, priX, s2act, trib, tribMax,
       bottomGap: pzl.bottomGap, topGap: pzl.topGap, // 上頂樑左、右端懸臂
       tieZ, tieTrib, s3act, priObst: obst, tieClear: rr, pinZ: pinZ.filter((z) => obst.every((o) => Math.abs(o.z - z) >= o.t / 2 + 10.5 + 10)), tieSpan: s3act, tieGapBot: tieZ[0], tieGapTop: H - tieZ[tieZ.length - 1],
@@ -1034,7 +1042,7 @@
       s1act, s2act, s3act, trib, tribMax, bottomGap: pz.bottomGap, topGap: pz.topGap, tieSpan, tieX, tiesPerLevel, tieLen, shortSpan, tieDir,
       sec, secJointZ, secLines, priZ, levels,
       pri, priNeed, splicesPerBeam, beamsPerLevel,
-      splices: splicesAll, corner,
+      splices: splicesAll, corner, bbStiff: p.stiffeners || null,
       quantities: {
         plywood: ply, beamClips: secLines * clipsPerLine(sec, priZ), // L 型同樣每支上頂樑與蜂巢鋼交點 2 組
         secondary: secCount,
@@ -1045,7 +1053,7 @@
   }
 
   const api = { arrangeWallUnits, uniformWallUnits, packPlywood, distribute, priLevels, combineLengths, lapLengths, planSecondary, plywoodGrid, sheetsForPieces, computeLayout };
-  api.cornerRodSolve = cornerRodSolve; api.DIAG_SEAT = DIAG_SEAT;
+  api.cornerRodSolve = cornerRodSolve; api.DIAG_SEAT = DIAG_SEAT; api.bbPinHoles = bbPinHoles;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FormworkLayout = api;
 })(typeof self !== 'undefined' ? self : this);

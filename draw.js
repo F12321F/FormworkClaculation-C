@@ -5,6 +5,7 @@
   'use strict';
 
   const r1 = (v) => Math.round(v * 10) / 10;
+  const FL = root.FormworkLayout || (typeof require === 'function' ? require('./layout.js') : null);
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
   function T(x, y, s, o = {}) {
@@ -126,10 +127,18 @@
     return poly([[x1 + nx, y1 + ny], [x2 + nx, y2 + ny], [x2 - nx, y2 - ny], [x1 - nx, y1 - ny]], cls);
   }
   /** 蜂巢鋼孔面（200 面）大孔 Ø90（外環 Ø108）：各段距端 75 起每 150；at(p) = 沿長度 p 之座標 */
-  function bbHoles(pieces, at, lim = Infinity) {
+  function bbHoles(pieces, at, lim = Infinity, nrm = null, stiff = null) {
     let s = '', a = 0;
     pieces.forEach((l) => {
       for (let d = 75; d <= l - 75 + 1e-6; d += 150) { if (a + d > lim - 54) break; const [x, y] = at(a + d); s += Ci(x, y, 54, 'bbring') + Ci(x, y, 45, 'bbhole'); }
+      if (nrm) { // 俯視：Ø21 小孔（距端 150 起每 150，兩大孔之間，距中心 ±60）＋加勁板（虛線，位於小孔上，該孔不可插插銷）
+        const st = (stiff && stiff[l]) || [];
+        for (let d = 150; d <= l - 150 + 1e-6; d += 150) {
+          const [x, y] = at(a + d), onSt = st.some((q) => Math.abs(q - d) < 1);
+          [-60, 60].forEach((v) => { s += Ci(x + nrm[0] * v, y + nrm[1] * v, 10.5, onSt ? 'bbpin st' : 'bbpin'); });
+        }
+        st.forEach((d) => { const [x, y] = at(a + d); s += Ln(x - nrm[0] * 100, y - nrm[1] * 100, x + nrm[0] * 100, y + nrm[1] * 100, 'bbstiff'); });
+      }
       a += l;
     });
     return s;
@@ -698,8 +707,10 @@
         const tX = K.beams[0].total, tY = K.beams[2].total;
         s += R(ox - tX, -oy - dp, tX, dp, 'pri') + R(-ox, oy, tX, dp, 'pri'); // X 向：上（右端接連接器）、下（左端接連接器）
         s += R(-ox - dp, oy - tY, dp, tY, 'pri') + R(ox, -oy, dp, tY, 'pri'); // Y 向：左（下端接連接器）、右（上端接連接器）
-        s += bbHoles(K.beams[0].pieces, (p) => [ox - p, -oy - dp / 2]) + bbHoles(K.beams[1].pieces, (p) => [-ox + p, oy + dp / 2]);
-        s += bbHoles(K.beams[2].pieces, (p) => [-ox - dp / 2, oy - p]) + bbHoles(K.beams[3].pieces, (p) => [ox + dp / 2, -oy + p]);
+        // 各支自自由端起算（與角隅求解一致）
+        const sf = L.bbStiff;
+        s += bbHoles(K.beams[0].pieces, (p) => [ox - tX + p, -oy - dp / 2], Infinity, [0, 1], sf) + bbHoles(K.beams[1].pieces, (p) => [-ox + tX - p, oy + dp / 2], Infinity, [0, 1], sf);
+        s += bbHoles(K.beams[2].pieces, (p) => [-ox - dp / 2, oy - tY + p], Infinity, [1, 0], sf) + bbHoles(K.beams[3].pieces, (p) => [ox + dp / 2, -oy + tY - p], Infinity, [1, 0], sf);
         s += R(ox, -oy - dp, dp, dp, 'conn') + R(-ox - dp, oy, dp, dp, 'conn');
         // 槽鋼 75×40（直立）開口朝外：dir = 朝外方向，(x, y) = 貼合面中點
         const chanC = (x, y, dx, dy) => {
@@ -727,7 +738,7 @@
         }
       } else [-1, 1].forEach((g) => {
         s += R(-priLen / 2, g < 0 ? -oy - dp : oy, priLen, dp, 'pri');
-        s += bbHoles(L.pri.pieces, (p) => [-priLen / 2 + p, g * (oy + dp / 2)]);
+        s += bbHoles(L.pri.pieces, (p) => [-priLen / 2 + p, g * (oy + dp / 2)], Infinity, [0, 1], L.bbStiff);
         s += R(g < 0 ? -ox - dp : ox, -priLen / 2, dp, priLen, 'pri other');
       });
       // 繫桿
@@ -754,7 +765,22 @@
         dirs.forEach(([dx, dy]) => {
           const half = dy ? B / 2 : D / 2;
           const eo = K ? 550 : 150; // L 型：避開自由角斜拉桿座
-          const offs = per === 2 ? [-Math.max(200, half - eo), Math.max(200, half - eo)] : [260];
+          const offs0 = per === 2 ? [-Math.max(200, half - eo), Math.max(200, half - eo)] : [260];
+          // 90° 斜撐座插銷須鎖蜂巢鋼小孔（扣加勁板位置）：吸附至最近可用小孔；L 型另避開斜拉桿座 ±350
+          const H = (pieces) => (FL ? FL.bbPinHoles(pieces, L.bbStiff) : []);
+          let holes, avoid = [];
+          if (K) {
+            const G = K.geo, tX = K.beams[0].total, tY = K.beams[2].total;
+            if (dy < 0) { holes = H(K.beams[0].pieces).map((h) => ox - tX + h); avoid = [ox - tX + G.dX]; }
+            else if (dy > 0) { holes = H(K.beams[1].pieces).map((h) => -ox + tX - h); avoid = [-ox + tX - G.dX]; }
+            else if (dx > 0) { holes = H(K.beams[3].pieces).map((h) => -oy + tY - h); avoid = [-oy + tY - G.dY]; }
+            else { holes = H(K.beams[2].pieces).map((h) => oy - tY + h); avoid = [oy - tY + G.dY]; }
+          } else holes = H(L.pri.pieces).map((h) => -priLen / 2 + h);
+          holes = holes.filter((h) => avoid.every((q) => Math.abs(h - q) >= 350));
+          const tieAt = cornerOnly ? [] : (dy ? xs : ys); // 繫桿穿同一支蜂巢鋼中央縫處（含盤帽）不可再插斜撐座
+          holes = holes.filter((h) => tieAt.every((q) => Math.abs(h - q) >= 130));
+          const used = [];
+          const offs = holes.length ? offs0.map((o) => { const c = holes.filter((h) => !used.includes(h)).sort((a, b) => Math.abs(a - o) - Math.abs(b - o))[0] ?? o; used.push(c); return c; }) : offs0;
           offs.forEach((o) => {
             const xe = dx * (ox + dp) + (dy ? o : 0), ye = dy * (oy + dp) + (dx ? o : 0);
             // 90° 斜撐座（俯視）：端板 100×15、二片鐵 80 長（內淨距 50、厚 9）自端板外伸，斜撐自插銷孔接出
