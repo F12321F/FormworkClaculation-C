@@ -736,7 +736,7 @@
         };
         cornerPts = { tl: rodAt(-1), br: rodAt(1), conn: [ox + dp / 2, -oy - dp / 2] };
         if (K.chans) {
-          const sx = K.shortX || 0, ey = K.extY || 0, hc = 40; // 槽鋼中心對準蜂巢鋼封板螺栓孔（距外緣 40，寬向 ±50）
+          const sx = K.shortX || 0, ey = K.extY || 0, hc = 40; // 封板（公司 B0900）：Ø18 小孔 6 個（寬向 ±50 × 深 40／160、中央 × 深 23／177）＋中央 Ø50 大孔；槽鋼中心對準距外緣 40 那排（寬向 ±50）
           s += chanC(-ox + sx, -oy - dp + hc, -1, 0) + chanC(-ox - dp + hc, -oy - ey, 0, -1); // 左上自由角：X、Y 向自由端各 1
           s += chanC(ox - sx, oy + dp - hc, 1, 0) + chanC(ox + dp - hc, oy + ey, 0, 1); // 右下自由角
           s += chanC(ox + dp, -oy - dp + hc, 1, 0) + chanC(-ox - dp, oy + dp - hc, -1, 0); // 兩連接器角：連接器外側各 1
