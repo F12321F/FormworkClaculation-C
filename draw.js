@@ -758,29 +758,30 @@
       }
 
       // 柱角斜撐（四面或相鄰兩面；每面 1 支偏中央、2 支靠兩側；示意：實際水平距見標註）
-      let bLine = null, bBase = null, bSeat = null;
+      let bLine = null, bBase = null, bSeat = null, rightOffs = [];
       if (c.brace) {
         const ext = 650, faces = c.brace.faces || 4, per = c.brace.per || 1;
         const dirs = faces === 2 ? [[0, -1], [1, 0]] : [[0, -1], [1, 0], [0, 1], [-1, 0]];
         dirs.forEach(([dx, dy]) => {
           const half = dy ? B / 2 : D / 2;
-          const eo = K ? 550 : 150; // L 型：避開自由角斜拉桿座
+          const eo = 150; // 兩支斜撐儘量拉開（L 型由下方小孔篩選避開斜拉桿座）
           const offs0 = per === 2 ? [-Math.max(200, half - eo), Math.max(200, half - eo)] : [260];
-          // 90° 斜撐座插銷須鎖蜂巢鋼小孔（扣加勁板位置）：吸附至最近可用小孔；L 型另避開斜拉桿座 ±350
+          // 90° 斜撐座插銷須鎖蜂巢鋼小孔（扣加勁板位置）：吸附至最近可用小孔；L 型另避開斜拉桿座
           const H = (pieces) => (FL ? FL.bbPinHoles(pieces, L.bbStiff) : []);
-          let holes, avoid = [];
+          let holes, avoid = [], fd = 1;
           if (K) {
             const G = K.geo, tX = K.beams[0].total, tY = K.beams[2].total;
-            if (dy < 0) { holes = H(K.beams[0].pieces).map((h) => ox - tX + h); avoid = [ox - tX + G.dX]; }
-            else if (dy > 0) { holes = H(K.beams[1].pieces).map((h) => -ox + tX - h); avoid = [-ox + tX - G.dX]; }
-            else if (dx > 0) { holes = H(K.beams[3].pieces).map((h) => -oy + tY - h); avoid = [-oy + tY - G.dY]; }
-            else { holes = H(K.beams[2].pieces).map((h) => oy - tY + h); avoid = [oy - tY + G.dY]; }
+            if (dy < 0) { holes = H(K.beams[0].pieces).map((h) => ox - tX + h); avoid = [ox - tX + G.dX]; fd = -1; }
+            else if (dy > 0) { holes = H(K.beams[1].pieces).map((h) => -ox + tX - h); avoid = [-ox + tX - G.dX]; fd = 1; }
+            else if (dx > 0) { holes = H(K.beams[3].pieces).map((h) => -oy + tY - h); avoid = [-oy + tY - G.dY]; fd = 1; }
+            else { holes = H(K.beams[2].pieces).map((h) => oy - tY + h); avoid = [oy - tY + G.dY]; fd = -1; }
           } else holes = H(L.pri.pieces).map((h) => -priLen / 2 + h);
-          holes = holes.filter((h) => avoid.every((q) => Math.abs(h - q) >= 350));
+          holes = holes.filter((h) => avoid.every((q) => { const d = (h - q) * fd; return d <= -150 || d >= 300; })); // 斜拉桿座底板自插銷往自由端伸 110.5：該側留 2 孔、另一側留 1 孔
           const tieAt = cornerOnly ? [] : (dy ? xs : ys); // 繫桿穿同一支蜂巢鋼中央縫處（含盤帽）不可再插斜撐座
           holes = holes.filter((h) => tieAt.every((q) => Math.abs(h - q) >= 130));
           const used = [];
           const offs = holes.length ? offs0.map((o) => { const c = holes.filter((h) => !used.includes(h)).sort((a, b) => Math.abs(a - o) - Math.abs(b - o))[0] ?? o; used.push(c); return c; }) : offs0;
+          if (dx > 0) rightOffs = offs;
           offs.forEach((o) => {
             const xe = dx * (ox + dp) + (dy ? o : 0), ye = dy * (oy + dp) + (dx ? o : 0);
             // 90° 斜撐座（俯視）：端板 100×15、二片鐵 80 長（內淨距 50、厚 9）自端板外伸，斜撐自插銷孔接出
@@ -796,7 +797,7 @@
             if (!bLine && dy < 0) { bLine = [(x0 + x1) / 2, (y0 + y1) / 2]; bBase = [x1, y1]; bSeat = [xe + dx * (SEAT90.endT / 2), ye + dy * (SEAT90.endT / 2)]; }
           });
         });
-        const yBt = L.corner ? -fs * 1.2 : (per === 2 ? D / 2 - 150 : 260); // L 型：避開右下角斜拉螺桿
+        const yBt = (rightOffs.length ? Math.max(...rightOffs) : 260) - fs * 0.6; // 標於右面最下一支斜撐下方
         s += T(ox + dp + 60 + (faces === 2 ? 0 : 0), yBt + fs * 1.6, `斜撐（${faces === 4 ? '四面' : '相鄰兩面'}）`, { size: fs * 0.75, cls: 'bracet', anchor: 'start' });
         s += T(ox + dp + 60, yBt + fs * 2.6, `水平距 ${Math.round(c.brace.d)}（示意）`, { size: fs * 0.7, cls: 'bracet', anchor: 'start' });
       }
