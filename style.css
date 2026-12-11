@@ -97,7 +97,11 @@ table { width: 100%; border-collapse: collapse; }
 .drawing .chan { fill: #0f766e; fill-opacity: .85; stroke: #134e4a; vector-effect: non-scaling-stroke; }
 .drawing .pipe { stroke: #0d9488; stroke-width: 3; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .drawing .pipe.diag { stroke-dasharray: 10 5; }
-.drawing .clamp { fill: #134e4a; }
+.drawing .clamp { fill: #134e4a; stroke: #0b2e2b; stroke-width: 2; }
+.drawing .clamp.hid { fill: none; stroke: #134e4a; stroke-dasharray: 10 6; }
+.drawing .clamp.pin { fill: #94a3b8; stroke: #334155; stroke-width: 2; }
+.drawing path.clamp.pin { fill: none; stroke-width: 4; }
+.drawing .clamp.pinln { fill: none; stroke: #334155; stroke-width: 8; }
 .drawing .plat { fill: none; stroke: #7c3aed; stroke-width: 3; vector-effect: non-scaling-stroke; }
 .drawing .plat.platbk { fill: #ede9fe; stroke-width: 1.5; }
 .drawing .plat.platstop { fill: #c4b5fd; stroke-width: 1.5; }

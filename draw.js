@@ -345,7 +345,7 @@
     });
     (L.sec.laps || []).forEach((lp) => { s += Ln(lp.z0, Y(0), lp.z0, Y(H), 'secjoint') + Ln(lp.z1, Y(0), lp.z1, Y(H), 'secjoint'); });
     // 直立蜂巢鋼與螺桿
-    const pz0 = 50;
+    const pz0 = L.priZ0 ?? 50;
     L.priX.forEach((x) => {
       s += R(x - c.wPri / 2, Y(pz0 + L.pri.total), c.wPri, L.pri.total, 'pri');
       s += Ln(x - 25, Y(pz0 + 10), x - 25, Y(pz0 + L.pri.total - 10), 'bbslot') + Ln(x + 25, Y(pz0 + 10), x + 25, Y(pz0 + L.pri.total - 10), 'bbslot'); // 中央 50 縫
@@ -364,13 +364,17 @@
         (u.chans || []).forEach((c, ci) => { // 槽鋼串接：相鄰槽鋼共用一支蜂巢鋼（封板上並排），圖上錯開 20 示意
           const cm = (u.bbX[c.i0] + u.bbX[c.i1]) / 2 + (c.off || 0), dy = ci % 2 ? 20 : 0;
           s += R(cm - c.len / 2, Y(zc + 75 + dy), c.len, 75, 'chan');
-          if (L.chanBottom) s += R(cm - c.len / 2, Y(50 + dy), c.len, 75, 'chan');
+          if (L.chanBottom) s += R(cm - c.len / 2, Y(pz0 + dy), c.len, 75, 'chan');
         });
         L.pipeZ.forEach((z, k) => {
           (u.pipes || []).forEach((c, ci) => { // 串接：奇數段鎖於錯開層（相鄰小孔），各自以緊結鎖蜂巢鋼
             const zz = ci % 2 ? L.pipeAlt[k] : z, cm = (u.bbX[c.i0] + u.bbX[c.i1]) / 2 + (c.off || 0);
             s += Ln(cm - c.len / 2, Y(zz), cm + c.len / 2, Y(zz), 'pipe');
-            for (let i = c.i0; i <= c.i1; i++) s += R(u.bbX[i] - 77, Y(zz) - 52, 154, 104, 'clamp');
+            for (let i = c.i0; i <= c.i1; i++) { // 緊結正視：扣件 65 寬置中、插銷橫穿蜂巢鋼（髮夾端外露）
+              const bx = u.bbX[i];
+              s += Ln(bx - 98, Y(zz), bx + 42, Y(zz), 'clamp pinln') + R(bx + 32, Y(zz) - 9, 10, 18, 'clamp pin');
+              s += R(bx - 32, Y(zz) - 46, 65, 95, 'clamp');
+            }
           });
         });
         (sg.diags || []).forEach((dg, j) => { // 相鄰兩層間各 1 支，方向交替；水平投影依實際長度
@@ -959,8 +963,9 @@
         });
         // 直立蜂巢鋼縱切
         [x, w] = X(xs, xo);
-        s += R(x, Y(50 + L.pri.total), w, L.pri.total, 'pri');
-        s += bbHoles(L.pri.pieces, (p) => [x + w / 2, Y(50 + p)]) + bbPlates(L.pri.pieces, (p) => [x + w / 2, Y(50 + p)], false);
+        const z0 = L.priZ0 ?? 50;
+        s += R(x, Y(z0 + L.pri.total), w, L.pri.total, 'pri');
+        s += bbHoles(L.pri.pieces, (p) => [x + w / 2, Y(z0 + p)], Infinity, [1, 0], L.bbStiff) + bbPlates(L.pri.pieces, (p) => [x + w / 2, Y(z0 + p)], false);
         (L.priObst || []).forEach((o) => { s += R(x, Y(o.z + o.t / 2), w, o.t, 'priend'); });
       } else {
         // 上頂樑縱切（直立）
@@ -985,17 +990,30 @@
     });
     // 牆系統單元：蜂巢鋼緊結（插入蜂巢鋼外側）＋水平鋼管斷面、頂（底）端槽鋼；施工平台托架
     const symP = !!c.plat && c.plat.wall && c.plat.sides === 2;
+    // 蜂巢鋼緊結（依公司圖塊）：U 形插板 37 寬插入中央縫、六角插銷穿小孔（距外緣 40）＋髮夾；
+    // 外側扣件靠蜂巢鋼外緣，鋼管 Ø48.6 中心距外緣約 38，楔形鎖桿斜上
+    const clampSec = (g, z) => {
+      const ux = (d) => r1(g * (xo + d)), y = Y(z);
+      let t = '';
+      t += R(g > 0 ? xo - 85 : -xo + 6, y - 35, 79, 70, 'clamp hid'); // 插板（縫內）
+      t += `<path d="M${ux(-40)} ${r1(y - 12)} C${ux(-40)} ${r1(y - 62)} ${ux(-8)} ${r1(y - 62)} ${ux(-8)} ${r1(y - 30)}" class="clamp pin"/>`; // 髮夾
+      t += `<polygon points="${[0, 60, 120, 180, 240, 300].map((a) => `${r1(g * (xo - 40) + 12 * Math.cos(a * Math.PI / 180))},${r1(y + 12 * Math.sin(a * Math.PI / 180))}`).join(' ')}" class="clamp pin"/>`; // 六角插銷
+      t += `<path d="M${ux(0)} ${r1(y - 42)} L${ux(14)} ${r1(y - 42)} L${ux(14)} ${r1(y + 42)} L${ux(0)} ${r1(y + 42)} Z" class="clamp"/>`; // 靠板
+      t += `<circle cx="${ux(38)}" cy="${r1(y)}" r="36" class="clamp"/>`; // 扣環
+      t += `<polygon points="${ux(40)},${r1(y - 30)} ${ux(92)},${r1(y - 64)} ${ux(86)},${r1(y - 74)} ${ux(32)},${r1(y - 40)}" class="clamp"/>`; // 楔形鎖桿
+      t += `<circle cx="${ux(38)}" cy="${r1(y)}" r="24.3" class="pipesec"/>`;
+      return t;
+    };
     if (L.units) (one ? [1] : [-1, 1]).forEach((g) => {
       [...L.pipeZ, ...(L.units.some((u) => u.pipes.length > 1) ? L.pipeAlt : [])].forEach((z) => {
-        s += R(g > 0 ? xo : -xo - 104, Y(z) - 30, 104, 60, 'clamp');
-        s += `<circle cx="${r1(g * (xo + 104 + 25))}" cy="${r1(Y(z))}" r="24.3" class="pipesec"/>`;
+        s += clampSec(g, z);
       });
       const cx0 = g > 0 ? xs + (dp - 75) / 2 : -xo + (dp - 75) / 2;
       s += R(cx0, Y(L.chanTop + 40), 75, 40, 'chan');
-      if (L.chanBottom) s += R(cx0, Y(50), 75, 40, 'chan');
+      if (L.chanBottom) s += R(cx0, Y(L.priZ0 ?? 50), 75, 40, 'chan');
     });
     if (c.plat && c.plat.wall) (symP ? [1, -1] : [1]).forEach((g) => c.plat.z.forEach((z) => {
-      const a = c.plat.arm, zz = c.plat.wall ? z : z + wP / 2;
+      const a = c.plat.arm, zz = c.plat.wall ? z + (c.plat.bk ? c.plat.bk.H : 80) / 2 : z + wP / 2; // 牆：托架插銷對準小孔 z（托架高 80 置中）
       // 托架依公司圖塊：□80×40×4t，內端舌板 70（插銷距端 30）、擋塊 50、座板 660×4.5t、外端立桿套管 Ø60.2
       const K = c.plat.bk || { H: 80, L: 748, tongue: 70, pinAt: 30, stopL: 50 };
       const bracket = (xe) => { // xe：舌板端（插銷在 xe + g·30）
