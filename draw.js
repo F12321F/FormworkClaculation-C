@@ -564,7 +564,7 @@
     if (!c.isWall && L.corner && L.corner.chans) {
       const z0 = L.priZ[0] - 100, cl = L.corner.chanLen;
       [-1, 1].forEach((sgn) => {
-        const xc = W / 2 + sgn * (c.B / 2 + c.tPly + c.dSec + c.dPri - 40); // 對準封板螺栓孔（距外緣 40）
+        const xc = W / 2 + sgn * (c.B / 2 + c.tPly + c.dSec + 40); // 對準封板螺栓孔（距內緣 40，靠模板側）
         s += R(xc - 37.5, Y(z0 + cl), 75, cl, 'chan chanv');
         L.priZ.forEach((z) => { [-50, 50].forEach((d) => { s += `<circle cx="${r1(xc)}" cy="${r1(Y(z + d))}" r="9" class="nut"/>`; }); });
       });
@@ -736,11 +736,11 @@
         };
         cornerPts = { tl: rodAt(-1), br: rodAt(1), conn: [ox + dp / 2, -oy - dp / 2] };
         if (K.chans) {
-          const sx = K.shortX || 0, ey = K.extY || 0, hc = 40; // 封板（公司 B0900）：Ø18 小孔 6 個（寬向 ±50 × 深 40／160、中央 × 深 23／177）＋中央 Ø50 大孔；槽鋼中心對準距外緣 40 那排（寬向 ±50）
+          const sx = K.shortX || 0, ey = K.extY || 0, hc = dp - 40; // 封板（公司 B0900）：Ø18 小孔 6 個（寬向 ±50 × 深 40／160、中央 × 深 23／177）＋中央 Ø50 大孔；槽鋼螺栓鎖靠模板側（距內緣 40）那排寬向 ±50 兩孔（公司圖）
           s += chanC(-ox + sx, -oy - dp + hc, -1, 0) + chanC(-ox - dp + hc, -oy - ey, 0, -1); // 左上自由角：X、Y 向自由端各 1
           s += chanC(ox - sx, oy + dp - hc, 1, 0) + chanC(ox + dp - hc, oy + ey, 0, 1); // 右下自由角
           s += chanC(ox + dp, -oy - dp + hc, 1, 0) + chanC(-ox - dp, oy + dp - hc, -1, 0); // 兩連接器角：連接器外側各 1
-          cornerPts.chan = [ox + dp + 20, -oy - dp + 40];
+          cornerPts.chan = [ox + dp + 20, -oy - 40];
         }
       } else [-1, 1].forEach((g) => {
         s += R(-priLen / 2, g < 0 ? -oy - dp : oy, priLen, dp, 'pri');
@@ -1010,7 +1010,7 @@
       [...L.pipeZ, ...(L.units.some((u) => u.pipes.length > 1) ? L.pipeAlt : [])].forEach((z) => {
         s += clampSec(g, z);
       });
-      const cx0 = g > 0 ? xo - 40 - 37.5 : -xo + 40 - 37.5; // 槽鋼中心對準封板螺栓孔（距外緣 40）
+      const cx0 = g > 0 ? xs + 40 - 37.5 : -xs - 40 - 37.5; // 槽鋼中心對準封板螺栓孔（距內緣 40，靠模板側）
       s += R(cx0, Y(L.chanTop + 40), 75, 40, 'chan');
       if (L.chanBottom) s += R(cx0, Y(L.priZ0 ?? 50), 75, 40, 'chan');
     });
