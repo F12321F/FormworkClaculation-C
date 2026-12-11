@@ -1036,7 +1036,7 @@
       pri, priNeed, splicesPerBeam, beamsPerLevel,
       splices: splicesAll, corner,
       quantities: {
-        plywood: ply, beamClips: corner ? 0 : secLines * clipsPerLine(sec, priZ),
+        plywood: ply, beamClips: secLines * clipsPerLine(sec, priZ), // L 型同樣每支上頂樑與蜂巢鋼交點 2 組
         secondary: secCount,
         primary: priCount,
         ties: tiesPerLevel * levels,
