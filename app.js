@@ -354,7 +354,7 @@
       if ($('s1auto').checked) { s1max = Math.max(50, floor10(Math.min(s1max, sSpan, sCant))); $('s1').value = s1max; }
       // 依側壓分段：列距（下緣 z）≤ 該高度側壓下之合板、上頂樑跨距、單元端懸臂容許值，且 ≤ 分段列距上限
       if ($('s1auto').checked && pDist && $('s1grade').checked) {
-        const cap = Math.max(s1max, num('s1cap') || 350); // 分段列距上限（預設 350）
+        const cap = Math.max(s1max, num('s1cap') || 430); // 分段列距上限（預設 430）
         base.s1fn = (z) => {
           const pk = Math.max(pz(z), 0.5) / 1000;
           const ply = D.maxSpan(plywood, (pk * plywood.b) / target, coef, deflPly);
