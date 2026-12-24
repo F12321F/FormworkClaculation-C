@@ -599,7 +599,7 @@
     const k = b.check, st = statusOf(k.ratio, warn);
     const parts = k.cap.parts.map((p) => `${p.name}：KL/r = ${fmt(p.KLr, 0)}，F<sub>a</sub> = ${fmt(p.Fa, 1)} MPa，P<sub>a</sub> = ${fmt(p.Pa, 1)} kN`).join('<br>');
     $('designRows').insertAdjacentHTML('beforeend', `<tr><td>斜撐軸壓${tag}<br><span class="sub-cell">${b.label}，L = ${fmt(b.len, 0)}、θ = ${b.ang}°</span></td>
-      <td>P = ${k.P0 ? 'max(T<sub>max</sub>, P<sub>0</sub>)' : 'T<sub>max</sub>'}<br><span class="sub-cell"><b>設計荷重取螺桿最大拉力</b> T<sub>max</sub> = ${fmt(k.PT, 1)} kN（${fmt(k.PT / 9.80665, 2)} t，保守）${k.P0 ? `；指定設計軸力 P<sub>0</sub> = ${fmt(k.P0, 1)} kN（${fmt(k.P0 / 9.80665, 2)} t），取大者` : ''}</span></td>
+      <td>${k.P0 ? 'P = P<sub>0</sub>（指定）' : 'P = H / cosθ'}<br><span class="sub-cell"><b>側向力</b> q = ${fmt(k.qH, 2)} kN/m 作用於模板頂（風力、施工側推力；混凝土側壓由螺桿承受），每支負擔寬度 b = ${fmt(k.bTrib, 0)} mm；對底座取力矩 H = q·b·${fmt(k.hTop, 0)} / ${fmt(k.hB, 0)} = ${fmt(k.H, 2)} kN，P = ${fmt(k.PL, 2)} kN${k.P0 ? `；指定設計軸力 P<sub>0</sub> = ${fmt(k.P0, 1)} kN 取代` : ''}</span></td>
       <td colspan="5">P = ${fmt(k.P, 2)} kN（${fmt(k.P / 9.80665, 2)} t）/ 容許 P<sub>a</sub> = ${fmt(k.Pa, 1)} kN　<span class="pct ${st}">${fmt(k.ratio * 100, 0)}%</span> ${TAG[st]}<br><span class="sub-cell"><b>容許軸力依 AISC 計算</b>（ASD-89 E2，P<sub>a</sub> = F<sub>a</sub>·A）：${parts}（鋼管／調整器 F<sub>y</sub> = ${k.Fy} MPa ≈ ${fmt(Math.round(k.Fy / M.KGF / 10) * 10, 0)} kgf/cm²、E = ${fmt(k.E / M.KGF / 1e6, 2)}×10⁶ kgf/cm²，取小者）</span></td>
       <td>—</td><td>${TAG[st]}</td></tr>`);
     chk.items.push({ label: `斜撐${tag}`, ratio: k.ratio, status: st, ctrl: '軸壓' });
@@ -954,9 +954,16 @@
       if (sel) {
         let top = sel.top;
         brace = { ...build(top, bType), n: nB, wall: c.isWall, x: braceX, faces, per, sides, nSide, perRow: 1 };
-        // 設計荷重：取螺桿最大拉力（保守，同公司計算書）；另可輸入指定設計軸力 P0，取大者。容許軸力依 AISC-ASD89 計算
-        const P0 = Math.max(0, num('braceP0') || 0), PT = o.tieT || 0;
-        const chk1 = (b) => { const P = Math.max(P0, PT); return { P, P0, PT, E: Es, Pa: b.cap.Pa, ratio: b.cap.Pa > 0 ? P / b.cap.Pa : 0, cap: b.cap, Fy }; };
+        // 設計荷重：斜撐僅調整垂直度、抵抗風力與施工側推力（混凝土側壓由螺桿承受）→ 側向力 q（kN/m，作用於模板頂）× 每支負擔寬度，
+        // 對底座插銷取力矩：H = q·b·h頂 / h撐，軸力 P = H / cosθ；另可輸入指定設計軸力 P0（取代）。容許軸力依 AISC-ASD89 計算
+        const P0 = Math.max(0, num('braceP0') || 0), qv = num('braceQ'), qH = Number.isFinite(qv) ? Math.max(0, qv) : 1.5;
+        const bTrib = c.isWall ? (c.B * 1000) / Math.max(1, nSide) : (Math.max(c.B, c.D) * 1000) / Math.max(1, per);
+        const hTop = dc.prePour + L.H - base;
+        const chk1 = (b) => {
+          const H = qH * bTrib / 1000 * hTop / Math.max(1, b.h), PL = H / Math.cos(b.angR);
+          const P = P0 > 0 ? P0 : PL;
+          return { P, P0, PL, H, qH, bTrib, hTop, hB: b.h, E: Es, Pa: b.cap.Pa, ratio: b.cap.Pa > 0 ? P / b.cap.Pa : 0, cap: b.cap, Fy };
+        };
         brace.check = chk1(brace);
         // 自動型式：可調斜撐桿檢核不過（> 100%）改用蜂巢鋼斜撐
         let swTxt = '';
@@ -970,7 +977,7 @@
             swTxt = `（可調斜撐桿檢核 ${fmt(r0 * 100, 0)}% 不過，改用蜂巢鋼斜撐）`;
           }
         }
-        // 牆：每排可選 2 支（下支約於上支高度一半），兩支各以螺桿最大拉力檢核
+        // 牆：每排可選 2 支（下支約於上支高度一半），兩支各以全部側向力檢核（保守）
         const rowSel = $('braceRowN').value;
         const want2 = c.isWall && rowSel === '2';
         let lowTxt = '';

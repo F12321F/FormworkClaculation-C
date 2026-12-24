@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>模板側壓力計算及設計（柱／牆）</title>
-  <link rel="stylesheet" href="style.css?v=202612241259" />
+  <link rel="stylesheet" href="style.css?v=202612241331" />
 </head>
 <body>
   <header class="topbar">
@@ -227,8 +227,9 @@
           </select></label>
           <label>斜撐與地面夾角 (°)<input type="number" id="braceAng" value="60" step="5" min="40" max="70" /></label>
           <label>斜撐水平距 (mm，空白＝依夾角)<input type="number" id="braceD" value="" step="100" min="0" placeholder="依夾角" /></label>
-          <label>斜撐指定設計軸力 (kN，空白＝取螺桿最大拉力)<input type="number" id="braceP0" value="" step="1" min="0" placeholder="螺桿最大拉力" /></label>
-          <div class="hint">斜撐上端高度 ≥ 模板高 50%；設計荷重取螺桿最大拉力（保守），容許軸力依 AISC-ASD89 計算；鋼管／調整器 F<sub>y</sub> 2520 kgf/cm²、E 2.1×10⁶ kgf/cm²（固定）。</div>
+          <label>斜撐側向設計力 (kN/m，作用於模板頂)<input type="number" id="braceQ" value="1.5" step="0.1" min="0" /></label>
+          <label>斜撐指定設計軸力 (kN，空白＝依側向力計算)<input type="number" id="braceP0" value="" step="1" min="0" placeholder="依側向力" /></label>
+          <div class="hint">斜撐上端高度 ≥ 模板高 50%；斜撐用於調整模板垂直度、抵抗風力及施工側推力，混凝土側壓由螺桿承受（兩面平衡），故設計軸力取側向力 q（預設 1.5 kN/m，ACI 347 建議之最小值，作用於模板頂）× 每支負擔寬度，對斜撐底座取力矩換算；容許軸力依 AISC-ASD89 計算；鋼管／調整器 F<sub>y</sub> 2520 kgf/cm²、E 2.1×10⁶ kgf/cm²（固定）。</div>
           <div id="braceInfo" class="hint"></div>
         </fieldset>
 
@@ -398,13 +399,13 @@
     <div class="pv-hint">雙指縮放或按 ＋／－ 檢視；分頁以實際列印為準。</div>
     <iframe id="pvFrame" title="PDF 預覽"></iframe>
   </div>
-  <script src="calc.js?v=202612241259"></script>
-  <script src="materials.js?v=202612241259"></script>
-  <script src="design.js?v=202612241259"></script>
-  <script src="layout.js?v=202612241259"></script>
-  <script src="draw.js?v=202612241259"></script>
-  <script src="zoom.js?v=202612241259"></script>
-  <script src="watermark.js?v=202612241259"></script>
-  <script src="app.js?v=202612241259"></script>
+  <script src="calc.js?v=202612241331"></script>
+  <script src="materials.js?v=202612241331"></script>
+  <script src="design.js?v=202612241331"></script>
+  <script src="layout.js?v=202612241331"></script>
+  <script src="draw.js?v=202612241331"></script>
+  <script src="zoom.js?v=202612241331"></script>
+  <script src="watermark.js?v=202612241331"></script>
+  <script src="app.js?v=202612241331"></script>
 </body>
 </html>
