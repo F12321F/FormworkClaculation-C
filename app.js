@@ -1149,6 +1149,12 @@
       if (o.tieOpt && !plate && o.tieOpt.nutAlt) items.push({ key: `nut-${o.tieOpt.key}`, name: '螺母＋墊板', spec: o.tieOpt.nutAlt, qty: L.quantities.ties * (L.oneSide ? 1 : 2), unit: '組', note: `${L.oneSide ? '每支螺桿外端 1' : '每支螺桿兩端各 1'}，墊板 by site` });
       else items.push({ key: `platenut-${plate ? plate.code : ''}-${o.tieOpt ? o.tieOpt.thread : ''}`, name: `${nutName}（墊板＋螺帽）`, spec: o.tieOpt ? `${o.tieOpt.thread} Ø${o.tieOpt.dia}（與螺桿${o.tieOpt.code}同牙型）${plate ? `，底板 ${plate.base}` : ''}` : '配繫桿', qty: L.quantities.ties * (L.oneSide ? 1 : 2), unit: '個', note: `${L.oneSide ? '每支螺桿外端 1' : '每支螺桿兩端各 1'}${plate ? `，安全荷重 ${plate.safe.toLocaleString()} kgf` : '，規格另洽'}${L.wall ? '，壓於蜂巢鋼 50 mm 縫外側' : ''}` });
     }
+    // 牆模系統單元：相鄰單元接縫以跨片續接螺桿（橫穿兩單元端部直立蜂巢鋼）＋兩端盤帽拉緊，每縫預設 3 層，每面皆計
+    if (L.wall && L.units && L.units.length > 1) {
+      const seams = (L.units.length - 1) * (L.oneSide ? 1 : 2), lv = Math.max(1, Math.round(num('seamLv') || 3)), len = num('seamLen') || 1200;
+      items.push({ key: 'seamRod', name: '跨片續接螺桿', spec: `鋼筋牙 Ø17 長 ${len} mm`, qty: seams * lv, unit: '支', note: `單元接縫 ${L.units.length - 1} 處 × ${L.oneSide ? 1 : 2} 面 = ${seams} 縫，每縫 ${lv} 層` });
+      items.push({ key: 'seamNut', name: '跨片續接盤帽 WN-92P（墊板＋螺帽）', spec: '鋼筋牙 Ø17（與續接螺桿同牙型），底板 118×118', qty: seams * lv * 2, unit: '個', note: '每支續接螺桿兩端各 1' });
+    }
     // L 型柱模：矩形連接器、斜拉桿座、角隅斜拉螺桿＋盤帽
     if (L.corner) {
       const K = L.corner, nl = L.levels;
