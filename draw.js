@@ -739,14 +739,13 @@
         };
         cornerPts = { tl: rodAt(-1), br: rodAt(1), conn: [ox + dp / 2, -oy - dp / 2] };
         if (K.chans) {
-          const sx = K.shortX || 0, ey = K.extY || 0, hc = 40, hk = dp - 40;
+          const sx = K.shortX || 0, ey = K.extY || 0, hc = 40;
           // 封板（公司 B0900）：Ø18 小孔 6 個（寬向 ±50 × 深 40／160、中央 × 深 23／177）＋中央 Ø50 大孔
-          // 自由角：槽鋼鎖外側（距外緣 40）那排 ±50 兩孔，讓出中央大孔——斜拉螺桿調不過時，可由封板大孔穿至對向斜拉桿座鎖盤帽
-          // 連接器角：槽鋼鎖靠模板側（距內緣 40）那排（公司圖）
+          // 槽鋼一律鎖外側（距外緣 40）那排 ±50 兩孔，讓出中央大孔——斜拉螺桿調不過時，可由封板大孔穿至對向斜拉桿座鎖盤帽
           s += chanC(-ox + sx, -oy - dp + hc, -1, 0) + chanC(-ox - dp + hc, -oy - ey, 0, -1); // 左上自由角：X、Y 向自由端各 1
           s += chanC(ox - sx, oy + dp - hc, 1, 0) + chanC(ox + dp - hc, oy + ey, 0, 1); // 右下自由角
-          s += chanC(ox + dp, -oy - dp + hk, 1, 0) + chanC(-ox - dp, oy + dp - hk, -1, 0); // 兩連接器角：連接器外側各 1
-          cornerPts.chan = [ox + dp + 20, -oy - 40];
+          s += chanC(ox + dp, -oy - dp + hc, 1, 0) + chanC(-ox - dp, oy + dp - hc, -1, 0); // 兩連接器角：連接器外側各 1
+          cornerPts.chan = [ox + dp + 20, -oy - dp + 40];
         }
       } else [-1, 1].forEach((g) => {
         s += R(-priLen / 2, g < 0 ? -oy - dp : oy, priLen, dp, 'pri');
