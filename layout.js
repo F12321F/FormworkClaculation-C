@@ -35,6 +35,29 @@
   }
 
   /**
+   * 依側壓分段配置（下密上疏）：相鄰必要點間，各間距 ≤ sFn(下緣 z)（下緣壓力較大）；
+   * 以最少支數排列，並以同一比例 λ 縮小各間距使末點恰落在必要點上
+   */
+  function distributeFn(required, sFn, mergeTol = 60, keep = []) {
+    const base = distribute(required, Infinity, mergeTol, keep).positions;
+    const pos = [base[0]];
+    let maxGap = 0;
+    const walk = (a, lam, n) => { let x = a; for (let k = 0; k < n; k++) x += lam * Math.max(50, sFn(x)); return x; };
+    for (let i = 1; i < base.length; i++) {
+      const a = base[i - 1], b = base[i];
+      let n = 1;
+      while (walk(a, 1, n) < b - 1e-6) n++;
+      let lo = 0, hi = 1; // 求 λ：n 步恰到 b
+      for (let it = 0; it < 40; it++) { const m = (lo + hi) / 2; if (walk(a, m, n) < b) lo = m; else hi = m; }
+      let x = a;
+      for (let k = 1; k < n; k++) { const nx = x + hi * Math.max(50, sFn(x)); pos.push(Math.round(nx)); maxGap = Math.max(maxGap, Math.round(nx) - Math.round(x)); x = nx; }
+      maxGap = Math.max(maxGap, b - Math.round(x));
+      pos.push(b);
+    }
+    return { positions: pos, maxGap };
+  }
+
+  /**
    * 主墊條高度位置（距模板底 z）
    * - 必要位置（上頂樑搭接段內之主墊條）必設
    * - 容許間距可隨高度變化：sFn(z) = 下緣在 z 之間距上限（依實際側壓分佈，上段壓力小、間距可放大）
@@ -537,7 +560,7 @@
     const face = { key: 'W', label: '牆面', width: B, count: 2 };
     face.grid = plywoodGrid(B, H, pw, ph);
     const half = 25;
-    const dz = distribute([half, H - half, ...face.grid.jointZ], p.s1max, 60, face.grid.jointZ);
+    const dz = p.s1fn ? distributeFn([half, H - half, ...face.grid.jointZ], p.s1fn, 60, face.grid.jointZ) : distribute([half, H - half, ...face.grid.jointZ], p.s1max, 60, face.grid.jointZ);
     const secZ = dz.positions, s1act = dz.maxGap;
     face.secZ = secZ; face.secX = [];
     const plyPieces = [];
@@ -587,7 +610,7 @@
     pri.pieces.forEach((l) => { priCount[l] = (priCount[l] || 0) + priX.length * 2; });
     return {
       wall: true, faces: [face], pw, ph, H, B, edge: 0, tieMode: 'wall', priZ0,  bbStiff: p.stiffeners || null,
-      secZ, s1act, sec, secJointX: plan.joints, priX, s2act, trib, tribMax,
+      secZ, s1act, s1graded: !!p.s1fn, sec, secJointX: plan.joints, priX, s2act, trib, tribMax,
       bottomGap: pzl.bottomGap, topGap: pzl.topGap, // 上頂樑左、右端懸臂
       tieZ, tieTrib, s3act, priObst: obst, tieClear: rr, pinZ: pinZ.filter((z) => obst.every((o) => Math.abs(o.z - z) >= o.t / 2 + 10.5 + 10)), tieSpan: s3act, tieGapBot: tieZ[0], tieGapTop: H - tieZ[tieZ.length - 1],
       tieX: priX, tieY: null, tieWidth: tribMax, tiesPerLevel: priX.length, tieLen,
@@ -720,7 +743,7 @@
     const secSpan = Math.max(...units.map((u) => (u.n > 1 ? u.s : 0)));
     const secCant = Math.max(...units.map((u) => u.cant));
     const face = { key: 'W', label: '牆面', width: Bf, count: 2, grid: { cols, rows, jointX: [], jointZ } };
-    const dz = distribute([25, H - 25, ...jointZ], p.s1max, 60, jointZ);
+    const dz = p.s1fn ? distributeFn([25, H - 25, ...jointZ], p.s1fn, 60, jointZ) : distribute([25, H - 25, ...jointZ], p.s1max, 60, jointZ);
     const secZ = dz.positions, s1act = dz.maxGap;
     face.secZ = secZ; face.secX = [];
 
@@ -834,7 +857,7 @@
     const sec = { pieces: units.map((u) => u.tb), starts: units.map((u) => u.tbX), total: Bf, laps: [] };
     return {
       wall: true, oneSide: !!p.oneSide, sides: NS, units, unitList: arr.list, unitGap: arr.gap, unitType: type, faces: [face], pw, ph, H, B, Bf, edge: 0, tieMode: 'wall', bbStiff: p.stiffeners || null,
-      secZ, s1act, sec, secJointX: [], priX, s2act: secSpan, secSpan, secCant, trib, tribMax,
+      secZ, s1act, s1graded: !!p.s1fn, sec, secJointX: [], priX, s2act: secSpan, secSpan, secCant, trib, tribMax,
       bottomGap: secCant, topGap: secCant,
       tieZ, tieTrib, s3act, priObst: obst, tieClear: rr, pinZ, tieSpan: s3act, tieGapBot: tieZ[0], tieGapTop: H - tieZ[tieZ.length - 1],
       tieX: priX, tieY: null, tieWidth: tribMax, tiesPerLevel: priX.length, tieLen,
@@ -1056,7 +1079,7 @@
   }
 
   const api = { arrangeWallUnits, uniformWallUnits, packPlywood, distribute, priLevels, combineLengths, lapLengths, planSecondary, plywoodGrid, sheetsForPieces, computeLayout };
-  api.cornerRodSolve = cornerRodSolve; api.DIAG_SEAT = DIAG_SEAT; api.bbPinHoles = bbPinHoles;
+  api.distributeFn = distributeFn; api.cornerRodSolve = cornerRodSolve; api.DIAG_SEAT = DIAG_SEAT; api.bbPinHoles = bbPinHoles;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FormworkLayout = api;
 })(typeof self !== 'undefined' ? self : this);

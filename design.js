@@ -97,16 +97,18 @@
     };
 
     // 合板：取 1 m 寬板帶，跨距 = 次墊條間距
-    add('plywood', '合板', p.plywood, q * p.plywood.b, p.s1, '1 m 寬板帶');
-    // 依實際側壓分佈檢核時，各構件取控制位置之局部壓力（p.cases）
+    // 依實際側壓分佈檢核時，各構件取控制位置之局部壓力（p.cases）；牆模上頂樑分段配置時合板取 p·s² 最大之列距
     const cs = p.cases || {};
+    if (cs.plywood) add('plywood', '合板', p.plywood, cs.plywood.q / 1000 * p.plywood.b, cs.plywood.L, `1 m 寬板帶，${cs.plywood.label}`);
+    else add('plywood', '合板', p.plywood, q * p.plywood.b, p.s1, '1 m 寬板帶');
     const qq = (cse) => (cse && cse.q > 0 ? cse.q / 1000 : q);
     const at = (cse) => (cse && cse.label ? `，${cse.label}` : '');
     // 次墊條：負擔寬度 s1，跨距 = 主墊條間距
-    add('secondary', '次墊條', p.secondary, qq(cs.secondary) * p.s1, cs.secondary ? cs.secondary.L : p.s2, `負擔寬度 ${Math.round(p.s1)} mm${at(cs.secondary)}`);
+    const b1 = (cse) => (cse && cse.s1 > 0 ? cse.s1 : p.s1);
+    add('secondary', '次墊條', p.secondary, qq(cs.secondary) * b1(cs.secondary), cs.secondary ? cs.secondary.L : p.s2, `負擔寬度 ${Math.round(b1(cs.secondary))} mm${at(cs.secondary)}`);
     // 次墊條端部懸臂（模板上下端最外一層主墊條以外）
     const aC = cs.cantilever ? cs.cantilever.L : p.cantilever;
-    if (aC > 0) add('cantilever', '次墊條端部懸臂', p.secondary, qq(cs.cantilever) * p.s1, aC, `負擔寬度 ${Math.round(p.s1)} mm${at(cs.cantilever)}`, SUPPORT.cantilever, cantDefl(deflSteel));
+    if (aC > 0) add('cantilever', '次墊條端部懸臂', p.secondary, qq(cs.cantilever) * b1(cs.cantilever), aC, `負擔寬度 ${Math.round(b1(cs.cantilever))} mm${at(cs.cantilever)}`, SUPPORT.cantilever, cantDefl(deflSteel));
     // 主墊條：負擔寬度（次墊條反力以均布載重近似），跨距 = 繫桿間距
     const t2 = cs.primary ? cs.primary.trib : p.trib2 > 0 ? p.trib2 : p.s2;
     add('primary', '主墊條', p.primary, qq(cs.primary) * t2, p.s3, `負擔寬度 ${Math.round(t2)} mm${at(cs.primary)}`, coefPrimary);

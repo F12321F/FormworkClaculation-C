@@ -193,7 +193,7 @@
     $('botLabel').textContent = isWall ? '最下一支螺桿距模板底 (mm)' : '最下一支水平蜂巢鋼距模板底 (mm)';
     $('botFigTxt').textContent = isWall ? '最下一支螺桿' : '最下一支水平蜂巢鋼';
     $('s3Label').textContent = isWall ? '螺桿最大上下間距（沿直立蜂巢鋼，底部）' : '繫桿最大水平間距';
-    $('unitSet').hidden = !isWall; $('s2Rows').hidden = isWall; $('s2capRow').hidden = isWall;
+    $('unitSet').hidden = !isWall; $('s1gradeRow').hidden = !isWall; $('s2Rows').hidden = isWall; $('s2capRow').hidden = isWall;
     $('braceFaceRow').hidden = isWall; $('bracePerRow').hidden = isWall; const one = isWall && $('wallType').value === '1';
     $('tieLenRow').hidden = !one; $('wallTypeHint').hidden = !one;
     $('braceSideRow').hidden = !isWall || one; $('braceSpRow').hidden = !isWall; $('platSideRow').hidden = !isWall || one; $('platSet').hidden = !isWall;
@@ -352,6 +352,17 @@
       const sCant = cant > 0 ? (D.maxLoad(secondary, cant, D.SUPPORT.cantilever, D.cantDefl(deflSteel)) * target) / p0 : Infinity;
       const s1ply = s1max;
       if ($('s1auto').checked) { s1max = Math.max(50, floor10(Math.min(s1max, sSpan, sCant))); $('s1').value = s1max; }
+      // 依側壓分段：列距（下緣 z）≤ 該高度側壓下之合板、上頂樑跨距、單元端懸臂容許值，上限 2 s₁
+      if ($('s1auto').checked && pDist && $('s1grade').checked) {
+        const cap = 2 * s1max;
+        base.s1fn = (z) => {
+          const pk = Math.max(pz(z), 0.5) / 1000;
+          const ply = D.maxSpan(plywood, (pk * plywood.b) / target, coef, deflPly);
+          const sp = span > 0 ? (D.maxLoad(secondary, span, coef, deflSteel) * target) / pk : Infinity;
+          const ct = cant > 0 ? (D.maxLoad(secondary, cant, D.SUPPORT.cantilever, D.cantDefl(deflSteel)) * target) / pk : Infinity;
+          return Math.max(50, Math.floor(Math.min(cap, ply, sp, ct) / 10) * 10);
+        };
+      } else delete base.s1fn;
       const unitOverride = {};
       M.WALL_UNITS.forEach((u) => {
         unitOverride[u.w] = { chan: num(`chan${u.w}`) || 0, pipe: num(`pipe${u.w}`) || 0, diag: num(`diag${u.w}`) || 0 };
@@ -437,8 +448,8 @@
         cases = c.isWall ? governingWall(L, pz) : governing(L, pz, s1a);
         const tieWd = c.isWall ? L.tribMax : tieW;
         const rs = [
-          D.checkBeam(cases.secondary.q / 1000 * L.s1act, cases.secondary.L, secondary, coef, deflSteel).ratio,
-          D.checkBeam(cases.cantilever.q / 1000 * L.s1act, cases.cantilever.L, secondary, D.SUPPORT.cantilever, D.cantDefl(deflSteel)).ratio,
+          D.checkBeam(cases.secondary.q / 1000 * (cases.secondary.s1 || L.s1act), cases.secondary.L, secondary, coef, deflSteel).ratio,
+          D.checkBeam(cases.cantilever.q / 1000 * (cases.cantilever.s1 || L.s1act), cases.cantilever.L, secondary, D.SUPPORT.cantilever, D.cantDefl(deflSteel)).ratio,
           D.checkBeam(cases.primary.q / 1000 * cases.primary.trib, cases.primary.L || L.s3act, primary, coefPri, deflSteel).ratio,
           tieCap > 0 ? (tieShare * cases.tie.q / 1000 * cases.tie.trib * tieWd / 1000) / tieCap : 0,
           cases.priCantilever ? D.checkBeam(cases.priCantilever.q / 1000 * cases.primary.trib, cases.priCantilever.L, primary, D.SUPPORT.cantilever, D.cantDefl(deflSteel)).ratio : 0,
@@ -530,6 +541,14 @@
     }
     if (bom.plat && bom.plat.n) platCheckRow(bom.plat, chk, target);
     renderSummary(chk, bom, L);
+  }
+
+  /** 上頂樑列距文字：分段配置時列出下段～上段範圍 */
+  function s1Tx(L, u = '') {
+    const Z = L.secZ || [];
+    if (!L.s1graded || Z.length < 3) return `列距 ≤ ${Math.round(L.s1act)}${u}`;
+    const g = Z.slice(1).map((z, i) => z - Z[i]).filter((x) => x > 60);
+    return `列距依側壓分段 ${Math.round(Math.min(...g))}～${Math.round(L.s1act)}${u}，下密上疏`;
   }
 
   /** 依實際側壓分佈找出各構件控制位置 */
@@ -655,9 +674,23 @@
     let gx = 0;
     if (L.units) gx = L.secSpan;
     else for (let i = 1; i < X.length; i++) gx = Math.max(gx, X[i] - X[i - 1]);
-    const sec = { q: p0, L: gx || L.s2act, label: `${L.units ? '單元內' : ''}直立蜂巢鋼最大間距 ${Math.round(gx)} mm，底部 p = ${fmt(p0, 1)} kPa` };
+    // 上頂樑負擔寬度：各列（上下半距）× 負擔範圍下緣壓力，取 p·b 最大者；合板跨距：取 p·s² 最大之列距
+    const SZ = L.secZ || [];
+    let tb = { q: p0, b: L.s1act, label: '' }, ply = null;
+    if (L.s1graded && SZ.length > 1) {
+      tb = null;
+      SZ.forEach((z, i) => {
+        const lo = i === 0 ? 0 : (z + SZ[i - 1]) / 2, hi = i === SZ.length - 1 ? H : (z + SZ[i + 1]) / 2, pk = pz(lo), b = hi - lo;
+        if (!tb || pk * b > tb.q * tb.b) tb = { q: pk, b, label: `距底 ${Math.round(z)} 之上頂樑，負擔 ${Math.round(b)} mm` };
+      });
+      for (let i = 1; i < SZ.length; i++) {
+        const g = SZ[i] - SZ[i - 1], pk = pz(SZ[i - 1]);
+        if (!ply || pk * g * g > ply.q * ply.L * ply.L) ply = { q: pk, L: g, label: `上頂樑列距 ${Math.round(SZ[i - 1])}～${Math.round(SZ[i])}，p = ${fmt(pk, 1)} kPa` };
+      }
+    }
+    const sec = { q: tb.q, s1: tb.b, L: gx || L.s2act, label: `${L.units ? '單元內' : ''}直立蜂巢鋼最大間距 ${Math.round(gx)} mm，${tb.label ? `${tb.label}，` : '底部 '}p = ${fmt(tb.q, 1)} kPa` };
     const aC = Math.max(L.bottomGap, L.topGap);
-    const cant = { q: p0, L: aC, label: `上頂樑${L.units ? '單元端' : '牆端'}懸臂 ${Math.round(aC)} mm，p = ${fmt(p0, 1)} kPa` };
+    const cant = { q: tb.q, s1: tb.b, L: aC, label: `上頂樑${L.units ? '單元端' : '牆端'}懸臂 ${Math.round(aC)} mm，p = ${fmt(tb.q, 1)} kPa` };
     let pri = null;
     for (let i = 1; i < Z.length; i++) {
       const g = Z[i] - Z[i - 1], pk = pz(Z[i - 1]);
@@ -674,7 +707,7 @@
       const pk = pz(lo), trib = hi - lo;
       if (!tie || pk * trib > tie.q * tie.trib) tie = { q: pk, trib, label: `第 ${i + 1} 支（距底 ${Math.round(z)}），p = ${fmt(pk, 1)} kPa` };
     });
-    return { secondary: sec, cantilever: cant, primary: pri, priCantilever: pc, tie };
+    return { secondary: sec, cantilever: cant, primary: pri, priCantilever: pc, tie, plywood: ply };
   }
 
   function renderChecks(res, o) {
@@ -762,7 +795,7 @@
     badge.textContent = OVERALL[overall];
     badge.className = `badge ${overall}`;
 
-    const notes = [`設計側壓力 P = ${fmt(o.pd, 2)} kPa；間距採配置圖之實際最大值：s₁ = ${fmt(o.L.s1act, 0)}、s₂ = ${fmt(o.L.s2act, 0)}、s₃ = ${fmt(o.L.s3act, 0)} mm。`];
+    const notes = [`設計側壓力 P = ${fmt(o.pd, 2)} kPa；間距採配置圖之實際最大值：s₁ = ${fmt(o.L.s1act, 0)}、s₂ = ${fmt(o.L.s2act, 0)}、s₃ = ${fmt(o.L.s3act, 0)} mm${o.L.s1graded ? '；上頂樑依側壓分段配置，合板、上頂樑各取 p·s² 及 p·負擔寬度最大之列檢核' : ''}。`];
     res.members.filter((m) => !m.ok).forEach((m) => notes.push(`${m.label}不足：跨距須 ≤ ${fmt(floor10(m.Lmax), 0)} mm，或改用較大斷面。`));
     res.members.filter((m) => m.ok && m.ratio > o.warn).forEach((m) => notes.push(`⚠ ${m.label}使用率 ${fmt(m.ratio * 100, 0)}% 接近上限，建議縮小間距預留餘裕。`));
     if (t.capacity && t.ok && t.ratio > o.warn) notes.push(`⚠ 繫桿使用率 ${fmt(t.ratio * 100, 0)}% 接近上限。`);
@@ -798,7 +831,7 @@
     const shortName = (s) => s.name.replace(/（.*）/, '');
     const names = {
       ply: [`${thkName} t=${t}`, `${size.w}×${size.l}（${orientName}）`],
-      sec: [`次墊條 ${shortName(secondary)}`, `間距 ≤ ${Math.round(L.s1act)}`, `長 ${secPieces}`],
+      sec: [`次墊條 ${shortName(secondary)}`, L.s1graded ? `間距 ${s1Tx(L).replace(/^列距依側壓分段 |，下密上疏$/g, '')}` : `間距 ≤ ${Math.round(L.s1act)}`, `長 ${secPieces}`],
       pri: [`主墊條 ${shortName(primary)}`, `間距 ≤ ${Math.round(L.s2act)}`, `長 ${priPieces}`],
       nut: o.tieOpt && o.tieOpt.plate ? [`盤帽 ${o.tieOpt.plate.code}`, `${o.tieOpt.thread} Ø${o.tieOpt.dia}`] : ['盤帽／螺帽'],
       base: ['斜撐底座 200×161×10t'],
@@ -1147,7 +1180,7 @@
     const notes = L.units ? [
       `牆模系統單元：每面 ${L.unitList.map((w) => (w / 1000).toFixed(2)).join(' + ')} = ${(L.Bf / 1000).toFixed(2)} m${L.unitGap > 0 ? `，差額 ${Math.round(L.unitGap)} mm 以補板（by site）補足` : L.unitGap < 0 ? `，超出牆長 ${Math.round(-L.unitGap)} mm（牆端封頭板置於模板內）` : ''}；兩面相同。`,
       ...L.units.filter((u, i, a) => a.findIndex((v) => v.w === u.w) === i).map((u) => `${(u.w / 1000).toFixed(2)} m 單元：上頂樑 TB${u.tb} 橫放，直立蜂巢鋼 ${u.n} 支（間距 ${u.s}，上頂樑端懸臂 ${Math.round(u.cant)}），${L.chanBottom ? '頂、底端' : '頂端'}槽鋼 ${u.chans.map((c) => `L${c.len}`).join('＋') || '—'}，水平鋼管 ${u.pipes.map((c) => `L${c.len}`).join('＋') || '—'}，斜拉鋼管 ${[...new Set(u.segs[0].diags.map((d) => `L${d.len}`))].join('／') || '—'}。${u.note ? `（${u.note}）` : ''}`),
-      `合板${orientName}，各單元分別配置；水平接縫（${f0.grid.jointZ.map(Math.round).join('、') || '無'} mm）處皆配置上頂樑，上頂樑共 ${L.secZ.length} 列／面（列距 ≤ ${Math.round(L.s1act)}）。`,
+      `合板${orientName}，各單元分別配置；水平接縫（${f0.grid.jointZ.map(Math.round).join('、') || '無'} mm）處皆配置上頂樑，上頂樑共 ${L.secZ.length} 列／面（${s1Tx(L)}）。`,
       `直立蜂巢鋼每面 ${L.priX.length} 支（距左端 ${L.priX.map(Math.round).join('、')} mm），長 ${priPieces}${L.splices > 0 ? `，每支續接 ${L.splicesPerBeam} 處（${M.BASEBEAM_SPLICE.bolts} 組 ${M.BASEBEAM_SPLICE.spec}）` : ''}。`,
       `螺桿沿每支蜂巢鋼 ${L.levels} 支（距底 ${L.tieZ.map(Math.round).join('、')} mm，最大間距 ${Math.round(L.s3act)}），避開上頂樑列，穿過蜂巢鋼中央 50 mm 縫，並閃過縫內焊接加勁板（${M.BASEBEAM_SLOT.stiffNote}）及續接封板（10 mm）；${L.oneSide ? `外端以${nutName}鎖固，內端焊於牆內鋼筋（焊接 by site）` : `兩端以${nutName}鎖固`}。`,
       `蜂巢鋼${L.chanBottom ? '頂端及底端' : '頂端'}封板鎖槽鋼（每處 ${M.WALL_UNIT_PARTS.channel.boltsPer} 組螺絲），並於蜂巢鋼小孔以六角插銷固定蜂巢鋼緊結、鎖水平鋼管 ${L.pipeZ.length} 層（距底 ${L.pipeZ.map(Math.round).join('、')} mm，層距 ${L.pipeGaps.slice(0, -1).map(Math.round).join('、') || '—'}，避開螺桿），相鄰兩層間各以萬向活扣鎖斜拉鋼管 1 支（預設 3.0 m，不夠長加長、水平投影超過模板寬則縮短，可手動指定），防止吊模、移模時蜂巢鋼間距位移。`,
@@ -1155,7 +1188,7 @@
       '數量為估算值，未計損耗、轉用及牆端模。',
     ] : L.wall ? [
       `牆模配置：上頂樑（次墊條）橫放、蜂巢鋼（主墊條）直立、螺桿沿蜂巢鋼上下排列；兩面相同。`,
-      `合板${orientName}，每面 ${f0.grid.cols.length} 欄 × ${f0.grid.rows.length} 列；水平接縫（${f0.grid.jointZ.map(Math.round).join('、') || '無'} mm）處皆配置上頂樑，上頂樑共 ${L.secZ.length} 列／面（列距 ≤ ${Math.round(L.s1act)}）。`,
+      `合板${orientName}，每面 ${f0.grid.cols.length} 欄 × ${f0.grid.rows.length} 列；水平接縫（${f0.grid.jointZ.map(Math.round).join('、') || '無'} mm）處皆配置上頂樑，上頂樑共 ${L.secZ.length} 列／面（${s1Tx(L)}）。`,
       f0.grid.jointX.length ? `垂直接縫位於距牆端 ${f0.grid.jointX.map(Math.round).join('、')} mm，與上頂樑正交，由各列上頂樑支承。` : '',
       L.sec.laps.length ? `上頂樑長 ${secPieces}（由左至右）。上頂樑不可對接，採並排搭接（錯開 50 mm，不在同一水平線）：搭接段距牆端 ${L.sec.laps.map((l) => `${Math.round(l.z0)}～${Math.round(l.z1)}（${Math.round(l.len)} mm）`).join('、')}，每段內有 2 支直立蜂巢鋼整寬壓住（${L.secJointX.map(Math.round).join('、')} mm）。` : '',
       L.sec.laps.length && f0.grid.jointZ.length ? '夾板水平接縫處之上頂樑錯開段，接縫未落在上頂樑上，以角木補強（by site，不計入數量）。' : '',
@@ -1193,7 +1226,7 @@
         <div><b>${q('pri')}</b> 支<small>主墊條</small></div>
         <div><b>${q('tie')}</b> 支<small>繫桿</small></div>
       </div>
-      <div class="sum-spacing">${L.wall ? `上頂樑列距 ≤ ${Math.round(L.s1act)} mm・直立蜂巢鋼間距 ≤ ${Math.round(L.s2act)} mm・螺桿上下間距 ≤ ${Math.round(L.s3act)} mm（每支 ${L.levels} 支）` : `次墊條 ≤ ${Math.round(L.s1act)} mm・主墊條 ≤ ${Math.round(L.s2act)} mm（${L.levels} 層）・繫桿間距 ${Math.round(L.s3act)} mm`}${bom.nQty > 1 ? `・共 ${bom.nQty} 座` : ''}</div>
+      <div class="sum-spacing">${L.wall ? `上頂樑${s1Tx(L, ' mm')}・直立蜂巢鋼間距 ≤ ${Math.round(L.s2act)} mm・螺桿上下間距 ≤ ${Math.round(L.s3act)} mm（每支 ${L.levels} 支）` : `次墊條 ≤ ${Math.round(L.s1act)} mm・主墊條 ≤ ${Math.round(L.s2act)} mm（${L.levels} 層）・繫桿間距 ${Math.round(L.s3act)} mm`}${bom.nQty > 1 ? `・共 ${bom.nQty} 座` : ''}</div>
       <div class="sum-spacing">報告編號 ${reportId()}</div>`;
   }
 
