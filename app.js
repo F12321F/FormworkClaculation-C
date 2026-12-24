@@ -193,7 +193,7 @@
     $('botLabel').textContent = isWall ? '最下一支螺桿距模板底 (mm)' : '最下一支水平蜂巢鋼距模板底 (mm)';
     $('botFigTxt').textContent = isWall ? '最下一支螺桿' : '最下一支水平蜂巢鋼';
     $('s3Label').textContent = isWall ? '螺桿最大上下間距（沿直立蜂巢鋼，底部）' : '繫桿最大水平間距';
-    $('unitSet').hidden = !isWall; $('s1gradeRow').hidden = !isWall; $('s2Rows').hidden = isWall; $('s2capRow').hidden = isWall;
+    $('unitSet').hidden = !isWall; $('s1gradeRow').hidden = !isWall; $('s1capRow').hidden = !isWall || !$('s1grade').checked; $('s2Rows').hidden = isWall; $('s2capRow').hidden = isWall;
     $('braceFaceRow').hidden = isWall; $('bracePerRow').hidden = isWall; const one = isWall && $('wallType').value === '1';
     $('tieLenRow').hidden = !one; $('wallTypeHint').hidden = !one;
     $('braceSideRow').hidden = !isWall || one; $('braceSpRow').hidden = !isWall; $('platSideRow').hidden = !isWall || one; $('platSet').hidden = !isWall;
@@ -352,9 +352,9 @@
       const sCant = cant > 0 ? (D.maxLoad(secondary, cant, D.SUPPORT.cantilever, D.cantDefl(deflSteel)) * target) / p0 : Infinity;
       const s1ply = s1max;
       if ($('s1auto').checked) { s1max = Math.max(50, floor10(Math.min(s1max, sSpan, sCant))); $('s1').value = s1max; }
-      // 依側壓分段：列距（下緣 z）≤ 該高度側壓下之合板、上頂樑跨距、單元端懸臂容許值，上限 2 s₁
+      // 依側壓分段：列距（下緣 z）≤ 該高度側壓下之合板、上頂樑跨距、單元端懸臂容許值，且 ≤ 分段列距上限
       if ($('s1auto').checked && pDist && $('s1grade').checked) {
-        const cap = 2 * s1max;
+        const cap = Math.max(s1max, num('s1cap') || 350); // 分段列距上限（預設 350）
         base.s1fn = (z) => {
           const pk = Math.max(pz(z), 0.5) / 1000;
           const ply = D.maxSpan(plywood, (pk * plywood.b) / target, coef, deflPly);
