@@ -149,8 +149,8 @@ svg text { fill: var(--fg); font-family: system-ui, "Noto Sans TC", "Microsoft J
 .drawing .conn { fill: #475569; stroke: #111; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .drawing .conn.in { fill: #94a3b8; }
 .drawing .tbclip { stroke: #083344; stroke-width: .6; vector-effect: non-scaling-stroke; }
-.drawing .tbclip.bolt { fill: #64748b; }
-.drawing .tbclip.nut { fill: #334155; }
+.drawing .tbclip.tbbolt { fill: #64748b; }
+.drawing .tbclip.tbnut { fill: #334155; }
 .drawing .diagseat { fill: #94a3b8; stroke: #111; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .drawing .diagseat.tube { fill: #cbd5e1; stroke-dasharray: 4 3; }
 .drawing .diagseat.rib { fill: #e2e8f0; }
@@ -329,6 +329,8 @@ code { font-size: .9em; }
 .drawing .bracetube { fill: #ea580c; stroke: #9a3412; stroke-width: .8; vector-effect: non-scaling-stroke; }
 .drawing .bracethread { fill: #fdba74; stroke: #9a3412; stroke-width: .8; vector-effect: non-scaling-stroke; }
 .drawing .platseat { fill: #7c3aed; }
+.drawing .platdeck { fill: #a78bfa; }
+.drawing .platpin { fill: #fff; stroke-width: 1.5; }
 .drawing .coupler { fill: none; stroke: #7c3aed; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .bom-red { color: #d00; font-weight: 600; }
 @media print { .bom-red { color: #d00 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

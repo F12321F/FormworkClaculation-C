@@ -184,10 +184,10 @@
     const c = Math.cos(th), sn = Math.sin(th), no = 76 / Math.SQRT2 + 6, tc = (no - (ue + 40) / Math.SQRT2) / ((c + sn) / Math.SQRT2);
     const h = [ue + c * tc, 40 + sn * tc], P = (a, w) => [h[0] + c * a - sn * w, h[1] + sn * a + c * w];
     const R2 = Math.SQRT2, F = (a, w) => [h[0] + (a + w) / R2, h[1] + (a - w) / R2]; // 沿斜板外面法向 a、斜向 w
-    s += q([F(0, -59), F(8, -59), F(8, 59), F(0, 59)], 'nut'); // 盤帽 WN-92P 底板 118×8（貼斜板）
-    s += q([F(8, -40), P(30, -20), P(30, 20), F(8, 40)], 'nut cone'); // 錐座（頭部活動式，隨螺桿轉向）
-    s += q([P(30, -33), P(50, -33), P(50, 33), P(30, 33)], 'nut'); // 頭部
-    return { svg: s, end: T(...P(85, 0)), mid: T(-17.75, 93.75) };
+    s += q([F(3, -59), F(13, -59), F(13, 59), F(3, 59)], 'nut'); // 盤帽 WN-92P 底板 118×10（自貼合面 3～13）
+    s += q([F(13, -40), P(57, -20), P(57, 20), F(13, 40)], 'nut cone'); // 錐座（頭部活動式，隨螺桿轉向）
+    s += q([P(57, -56), P(87, -56), P(87, 56), P(57, 56)], 'nut'); // 翼形頭 57～87、寬 112
+    return { svg: s, end: T(...P(90, 0)), mid: T(-17.75, 93.75) };
   }
   /** 上頂樑斷面 C 135×50（腹板沿深度方向，翼板貼合板與蜂巢鋼；板厚放大示意） */
   function tbSec(x, y, w, h, cls = 'sec') {
@@ -226,17 +226,23 @@
     });
     return s;
   }
-  /** 盤帽 WN-92P 側視（與 L 型斜拉桿座同一畫法）：底板 118×8 貼蜂巢鋼外緣、錐座（8→30，寬 80→40）、活動頭部（30→50，寬 66）
+  /** 槽鋼 75×40 腹板 Ø21 孔：距兩端 100、200；長 2 m 者中央另一對（距端 950、1050） */
+  const chanHoleAt = (len) => [100, 200, len - 200, len - 100, ...(Math.abs(len - 2000) < 1 ? [950, 1050] : [])];
+  /** 盤帽 WN-92P 側視（公司圖塊）：底板 10t × 118（自貼合面 3～13）、錐座（13→57，寬 80→40）、翼形頭（57～87，寬 112）、螺桿伸出至 90
    *  axis 'x' = 螺桿水平；dir = 朝外方向 */
   function nutSide(x, y, axis, dir) {
     const P = (a, w) => (axis === 'x' ? [x + dir * a, y + w] : [x + w, y + dir * a]);
     const q = (pts, cls) => poly(pts.map(([a, w]) => P(a, w)), cls);
-    return q([[0, -59], [8, -59], [8, 59], [0, 59]], 'nut') + q([[8, -40], [30, -20], [30, 20], [8, 40]], 'nut cone') + q([[30, -33], [50, -33], [50, 33], [30, 33]], 'nut');
+    return q([[0, -8.5], [90, -8.5], [90, 8.5], [0, 8.5]], 'tie') + q([[3, -59], [13, -59], [13, 59], [3, 59]], 'nut') + q([[13, -40], [57, -20], [57, 20], [13, 40]], 'nut cone') + q([[57, -56], [87, -56], [87, 56], [57, 56]], 'nut');
   }
-  /** 盤帽 WN-92P 正視（立面）：底板 118×118、錐座 Ø80、頭部 Ø66、螺桿 Ø17 */
+  /** 盤帽 WN-92P 正視（立面）：底板 118 方、四角倒角、對角小孔 Ø8（±47, ±47）、翼形頭 Ø84、中心螺孔 Ø23（螺桿 Ø17） */
   function nutFace(x, y) {
-    return R(x - 59, y - 59, 118, 118, 'nut') + Ci(x, y, 40, 'nut cone') + Ci(x, y, 33, 'nut') + Ci(x, y, 8.5, 'tie');
+    const a = 59, k = 10;
+    let s = poly([[-a + k, -a], [a - k, -a], [a, -a + k], [a, a - k], [a - k, a], [-a + k, a], [-a, a - k], [-a, -a + k]].map(([u, v]) => [x + u, y + v]), 'nut');
+    [[-47, -47], [47, -47], [-47, 47], [47, 47]].forEach(([u, v]) => { s += Ci(x + u, y + v, 4, 'bbhole'); });
+    return s + Ci(x, y, 42, 'nut cone') + Ci(x, y, 11.5, 'nut') + Ci(x, y, 8.5, 'tie');
   }
+
   /** Top Beam Clip（公司組裝圖「蜂巢鋼與 topbeam_clip 固定」）；(cx, cy) = 上頂樑與蜂巢鋼接觸面上之基準點，(nx, ny) = 指向上頂樑之單位法向；
    *  局部座標 a 沿寬度、b 沿法向（+ 朝上頂樑、− 朝蜂巢鋼） */
   function clipMap(cx, cy, nx, ny) {
@@ -246,11 +252,11 @@
   /** A：上頂樑斷面＋蜂巢鋼側視（柱模平面、牆模斷面），置中於上頂樑寬度中心，每斷面 1 組 */
   function tbClipA(cx, cy, nx, ny) {
     const r = clipMap(cx, cy, nx, ny), W = (a, b) => [cx - a * ny + b * nx, cy + a * nx + b * ny];
-    let s = r(-4.8, 4.8, -46.5, 17, 'tbclip bolt'); // 螺栓 Ø9.6 穿上頂樑 20 縫
+    let s = r(-4.8, 4.8, -46.5, 17, 'tbclip tbbolt'); // 螺栓 Ø9.6 穿上頂樑 20 縫
     s += poly([[-20, 0], [-15, 0], [-15, 12], [15, 12], [15, 0], [20, 0], [20, 17], [-20, 17]].map(([a, b]) => W(a, b)), 'tbclip'); // U 形扣板（扣兩側捲唇）
-    s += r(-6.1, 6.1, 12, 22, 'tbclip nut'); // 上螺帽
+    s += r(-6.1, 6.1, 12, 22, 'tbclip tbnut'); // 上螺帽
     s += r(-20, 20, -16.3, -2.3, 'tbclip') + r(-21, 21, -15.3, -3.3, 'tbclip'); // 蜂巢鋼側夾板
-    s += r(-6.1, 6.1, -23.3, -16.3, 'tbclip nut'); // 下螺帽
+    s += r(-6.1, 6.1, -23.3, -16.3, 'tbclip tbnut'); // 下螺帽
     return s;
   }
   /** B：蜂巢鋼端視＋上頂樑側視（柱模斷面、牆模平面），基準點為蜂巢鋼寬度中心，每交點 2 組左右對稱（螺栓中心 ±101.8） */
@@ -259,11 +265,11 @@
     let s = '';
     [1, -1].forEach((g) => {
       const q = (a0, a1, b0, b1, cls) => r(Math.min(g * a0, g * a1), Math.max(g * a0, g * a1), b0, b1, cls);
-      s += q(97.0, 106.6, -45.2, 18.3, 'tbclip bolt'); // 螺栓
+      s += q(97.0, 106.6, -45.2, 18.3, 'tbclip tbbolt'); // 螺栓
       s += q(80.8, 116.8, -4.5, -0.5, 'tbclip'); // 鉤板水平段
       s += q(80.8, 84.8, -26.5, -0.5, 'tbclip') + q(72.8, 84.8, -26.5, -16.5, 'tbclip'); // 鉤板下彎扣蜂巢鋼翼板
-      s += q(92.8, 110.8, 2.3, 18.3, 'tbclip nut'); // 上螺帽／墊板
-      s += q(95.7, 107.9, -23.0, -16.0, 'tbclip nut'); // 下螺帽
+      s += q(92.8, 110.8, 2.3, 18.3, 'tbclip tbnut'); // 上螺帽／墊板
+      s += q(95.7, 107.9, -23.0, -16.0, 'tbclip tbnut'); // 下螺帽
     });
     return s;
   }
@@ -435,6 +441,7 @@
         (u.chans || []).forEach((c, ci) => { // 槽鋼串接：相鄰槽鋼共用一支蜂巢鋼（封板上並排），圖上錯開 20 示意
           const cm = (u.bbX[c.i0] + u.bbX[c.i1]) / 2 + (c.off || 0), dy = ci % 2 ? 20 : 0;
           s += R(cm - c.len / 2, Y(zc + 75 + dy), c.len, 75, 'chan');
+          chanHoleAt(c.len).forEach((d) => { s += Ci(cm - c.len / 2 + d, Y(zc + 37.5 + dy), 10.5, 'bbhole'); });
           if (L.chanBottom) s += R(cm - c.len / 2, Y(pz0 + dy), c.len, 75, 'chan');
         });
         L.pipeZ.forEach((z, k) => {
@@ -637,6 +644,7 @@
         if (sgn < 0) { // 自由角：Y 向蜂巢鋼自由端封板外側那排孔（距外緣 40），正視槽鋼腹板
           const xc = W / 2 - (oc - 40);
           s += R(xc - 37.5, Y(z0 + cl), 75, cl, 'chan chanv');
+          chanHoleAt(cl).forEach((d) => { s += Ci(xc, Y(z0 + d), 10.5, 'bbhole'); });
           L.priZ.forEach((z) => { [-50, 50].forEach((d) => { s += `<circle cx="${r1(xc)}" cy="${r1(Y(z + d))}" r="9" class="nut"/>`; }); });
         } else s += R(W / 2 + oc, Y(z0 + cl), 40, cl, 'chan chanv'); // 連接器角：槽鋼貼連接器外側（側視 40）
       });
@@ -1066,12 +1074,14 @@
     });
     // 牆系統單元：蜂巢鋼緊結（插入蜂巢鋼外側）＋水平鋼管斷面、頂（底）端槽鋼；施工平台托架
     const symP = !!c.plat && c.plat.wall && c.plat.sides === 2;
-    // 蜂巢鋼緊結（依公司圖塊）：U 形插板 37 寬插入中央縫、六角插銷穿小孔（距外緣 40）＋髮夾；
+    // 蜂巢鋼緊結（依公司圖塊）：插板 75×100（板厚 4）插入中央縫、六角插銷穿 Ø21 孔（距外緣 40）＋髮夾、扣件鉸接孔 Ø10 (14, 33)（43, −32）；
     // 外側扣件靠蜂巢鋼外緣，鋼管 Ø48.6 中心距外緣約 38，楔形鎖桿斜上
     const clampSec = (g, z) => {
       const ux = (d) => r1(g * (xo + d)), y = Y(z);
       let t = '';
-      t += R(g > 0 ? xo - 85 : -xo + 6, y - 35, 79, 70, 'clamp hid'); // 插板（縫內）
+      t += R(g > 0 ? xo - 75 : -xo, y - 50, 75, 100, 'clamp hid'); // 插板（縫內）x −75～0、高 100，板厚 4
+      [[-75, -71], [-4, 0]].forEach(([a, b]) => { t += R(g > 0 ? xo + a : -xo - b, y - 50, 4, 100, 'clamp hid'); });
+      [[14, 33], [43, -32]].forEach(([a, b]) => { t += Ci(g * (xo + a), y - b, 5, 'bbhole'); }); // 扣件鉸接孔 Ø10
       t += `<path d="M${ux(-40)} ${r1(y - 12)} C${ux(-40)} ${r1(y - 62)} ${ux(-8)} ${r1(y - 62)} ${ux(-8)} ${r1(y - 30)}" class="clamp pin"/>`; // 髮夾
       t += `<polygon points="${[0, 60, 120, 180, 240, 300].map((a) => `${r1(g * (xo - 40) + 12 * Math.cos(a * Math.PI / 180))},${r1(y + 12 * Math.sin(a * Math.PI / 180))}`).join(' ')}" class="clamp pin"/>`; // 六角插銷
       t += `<path d="M${ux(0)} ${r1(y - 42)} L${ux(14)} ${r1(y - 42)} L${ux(14)} ${r1(y + 42)} L${ux(0)} ${r1(y + 42)} Z" class="clamp"/>`; // 靠板
@@ -1092,19 +1102,23 @@
       const a = c.plat.arm, zz = c.plat.wall ? z + (c.plat.bk ? c.plat.bk.H : 80) / 2 : z + wP / 2; // 牆：托架插銷對準小孔 z（托架高 80 置中）
       // 托架依公司圖塊：□80×40×4t，內端舌板 70（插銷距端 30）、擋塊 50、座板 660×4.5t、外端立桿套管 Ø60.2
       const K = c.plat.bk || { H: 80, L: 748, tongue: 70, pinAt: 30, stopL: 50 };
-      const bracket = (xe) => { // xe：舌板端（插銷在 xe + g·30）
-        const xS = xe + g * K.tongue, xEnd = xe + g * K.L, yT = Y(zz), yB = Y(zz - K.H);
-        let o = `<polygon points="${r1(xe)},${r1(yT)} ${r1(xEnd)},${r1(yT)} ${r1(xEnd)},${r1(yB)} ${r1(xe)},${r1(yB)}" class="plat platbk"/>`;
-        o += `<rect x="${r1(Math.min(xS, xS + g * K.stopL))}" y="${r1(yT)}" width="${K.stopL}" height="${K.H}" class="plat platstop"/>`;
-        o += `<circle cx="${r1(xe + g * K.pinAt)}" cy="${r1(Y(zz - K.H / 2))}" r="10" class="plat"/>`;
-        return { svg: o, xEnd };
+      // 托架側視（公司圖塊，x 自舌板端、y 自托架管中心）：管 □80（x 0～748）、插銷孔 Ø23（x 30、688）、擋塊 x 70～120、
+      // 座板 x 78～738（板面 y +44.5）、立桿套管 x 740～800（y −40～+110），頂部螺栓 Ø23 於 (770, 90)
+      const bracket = (xe) => {
+        const XX = (x) => xe + g * x, YY = (y) => Y(zz - K.H / 2 + y);
+        const rr = (x0, x1, y0, y1, cls) => R(Math.min(XX(x0), XX(x1)), YY(y1), Math.abs(x1 - x0), y1 - y0, cls);
+        let o = rr(0, K.L, -40, 40, 'plat platbk');
+        o += rr(70, 120, -40, 40, 'plat platstop');
+        o += rr(78, 738, 40, 44.5, 'plat platdeck');
+        o += rr(740, 800, -40, 110, 'platseat');
+        [30, 688].forEach((x) => { o += Ci(XX(x), YY(0), 11.5, 'plat platpin'); });
+        o += Ci(XX(770), YY(90), 11.5, 'plat platpin');
+        return { svg: o, xEnd: XX(K.L), xPost: XX(770) };
       };
       const bk = bracket(g * (xo - K.tongue)); // 舌板插入直立蜂巢鋼 50 縫，擋塊貼蜂巢鋼外緣
       s += bk.svg;
-      s += Ln(bk.xEnd - g * (K.L - K.tongue - 8), Y(zz + 25), bk.xEnd - g * 80, Y(zz + 25), 'platboard');
-      const xpst = bk.xEnd + g * 30; // 立桿套管 Ø60.2；立桿 1.5 m，扶手 ×2（萬向活扣）
-      s += Ln(xpst, Y(zz), xpst, Y(zz + 1500), 'pipe');
-      s += R(xpst - 30, Y(zz + 100), 60, 160, 'platseat'); // 立桿座 Ø60（內徑 Ø54）
+      const xpst = bk.xPost; // 立桿 1.5 m 插入套管，扶手 ×2（萬向活扣）
+      s += Ln(xpst, Y(zz + 70), xpst, Y(zz + 1500), 'pipe');
       [1100, 550].forEach((h) => { s += Ci(xpst + g * 30, Y(zz + h), 34, 'coupler') + `<circle cx="${r1(xpst + g * 30)}" cy="${r1(Y(zz + h))}" r="24.3" class="pipesec"/>`; });
     }));
     // 斜撐（右側；四面／雙側時左側對稱）
