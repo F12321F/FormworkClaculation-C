@@ -38,6 +38,9 @@
    * 依側壓分段配置（下密上疏）：相鄰必要點間，各間距 ≤ sFn(下緣 z)（下緣壓力較大）；
    * 以最少支數排列，並以同一比例 λ 縮小各間距使末點恰落在必要點上
    */
+  /** 牆模最上列上頂樑距模板頂（依公司圖 140） */
+  const WALL_TOP_TB = 140;
+
   function distributeFn(required, sFn, mergeTol = 60, keep = []) {
     const base = distribute(required, Infinity, mergeTol, keep).positions;
     const pos = [base[0]];
@@ -577,8 +580,8 @@
     const B = p.B, H = p.H;
     const face = { key: 'W', label: '牆面', width: B, count: 2 };
     face.grid = plywoodGrid(B, H, pw, ph);
-    const half = 25;
-    const dz = p.s1fn ? distributeFn([half, H - half, ...face.grid.jointZ], p.s1fn, 60, face.grid.jointZ) : distribute([half, H - half, ...face.grid.jointZ], p.s1max, 60, face.grid.jointZ);
+    const half = 25, topTB = WALL_TOP_TB; // 最下列距模板底 25、最上列距模板頂 140（依公司圖）
+    const dz = p.s1fn ? distributeFn([half, H - topTB, ...face.grid.jointZ], p.s1fn, 60, face.grid.jointZ) : distribute([half, H - topTB, ...face.grid.jointZ], p.s1max, 60, face.grid.jointZ);
     const secZ = dz.positions, s1act = dz.maxGap;
     face.secZ = secZ; face.secX = [];
     const plyPieces = [];
@@ -761,7 +764,7 @@
     const secSpan = Math.max(...units.map((u) => (u.n > 1 ? u.s : 0)));
     const secCant = Math.max(...units.map((u) => u.cant));
     const face = { key: 'W', label: '牆面', width: Bf, count: 2, grid: { cols, rows, jointX: [], jointZ } };
-    const dz = p.s1fn ? distributeFn([25, H - 25, ...jointZ], p.s1fn, 60, jointZ) : distribute([25, H - 25, ...jointZ], p.s1max, 60, jointZ);
+    const dz = p.s1fn ? distributeFn([25, H - WALL_TOP_TB, ...jointZ], p.s1fn, 60, jointZ) : distribute([25, H - WALL_TOP_TB, ...jointZ], p.s1max, 60, jointZ); // 最上列距模板頂 140
     const secZ = dz.positions, s1act = dz.maxGap;
     face.secZ = secZ; face.secX = [];
 
