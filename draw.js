@@ -237,24 +237,93 @@
   function nutFace(x, y) {
     return R(x - 59, y - 59, 118, 118, 'nut') + Ci(x, y, 40, 'nut cone') + Ci(x, y, 33, 'nut') + Ci(x, y, 8.5, 'tie');
   }
-  /** 斜撐底座側視：底板 200×10t ＋ 插銷耳板（Ø21 孔、Ø50 凸座） */
-  function baseSide(xc, yg) {
-    return R(xc - 100, yg - 10, 200, 10, 'bracebase') + R(xc - 30, yg - 95, 60, 85, 'bracebase') + Ci(xc, yg - 60, 25, 'bracebase') + Ci(xc, yg - 60, 10.5, 'bbhole');
+  /** Top Beam Clip（公司組裝圖「蜂巢鋼與 topbeam_clip 固定」）；(cx, cy) = 上頂樑與蜂巢鋼接觸面上之基準點，(nx, ny) = 指向上頂樑之單位法向；
+   *  局部座標 a 沿寬度、b 沿法向（+ 朝上頂樑、− 朝蜂巢鋼） */
+  function clipMap(cx, cy, nx, ny) {
+    const W = (a, b) => [cx - a * ny + b * nx, cy + a * nx + b * ny];
+    return (a0, a1, b0, b1, cls) => poly([W(a0, b0), W(a1, b0), W(a1, b1), W(a0, b1)], cls);
   }
-  /** 斜撐（上端 → 底座）：蜂巢鋼斜撐＝調整器 Ø45 ＋ 蜂巢鋼（寬 160，續接處端板）＋ 調整器；可調斜撐桿＝牙管 Ø48.3（上）＋ 外管 Ø65（下） */
+  /** A：上頂樑斷面＋蜂巢鋼側視（柱模平面、牆模斷面），置中於上頂樑寬度中心，每斷面 1 組 */
+  function tbClipA(cx, cy, nx, ny) {
+    const r = clipMap(cx, cy, nx, ny), W = (a, b) => [cx - a * ny + b * nx, cy + a * nx + b * ny];
+    let s = r(-4.8, 4.8, -46.5, 17, 'tbclip bolt'); // 螺栓 Ø9.6 穿上頂樑 20 縫
+    s += poly([[-20, 0], [-15, 0], [-15, 12], [15, 12], [15, 0], [20, 0], [20, 17], [-20, 17]].map(([a, b]) => W(a, b)), 'tbclip'); // U 形扣板（扣兩側捲唇）
+    s += r(-6.1, 6.1, 12, 22, 'tbclip nut'); // 上螺帽
+    s += r(-20, 20, -16.3, -2.3, 'tbclip') + r(-21, 21, -15.3, -3.3, 'tbclip'); // 蜂巢鋼側夾板
+    s += r(-6.1, 6.1, -23.3, -16.3, 'tbclip nut'); // 下螺帽
+    return s;
+  }
+  /** B：蜂巢鋼端視＋上頂樑側視（柱模斷面、牆模平面），基準點為蜂巢鋼寬度中心，每交點 2 組左右對稱（螺栓中心 ±101.8） */
+  function tbClipB(cx, cy, nx, ny) {
+    const r = clipMap(cx, cy, nx, ny);
+    let s = '';
+    [1, -1].forEach((g) => {
+      const q = (a0, a1, b0, b1, cls) => r(Math.min(g * a0, g * a1), Math.max(g * a0, g * a1), b0, b1, cls);
+      s += q(97.0, 106.6, -45.2, 18.3, 'tbclip bolt'); // 螺栓
+      s += q(80.8, 116.8, -4.5, -0.5, 'tbclip'); // 鉤板水平段
+      s += q(80.8, 84.8, -26.5, -0.5, 'tbclip') + q(72.8, 84.8, -26.5, -16.5, 'tbclip'); // 鉤板下彎扣蜂巢鋼翼板
+      s += q(92.8, 110.8, 2.3, 18.3, 'tbclip nut'); // 上螺帽／墊板
+      s += q(95.7, 107.9, -23.0, -16.0, 'tbclip nut'); // 下螺帽
+    });
+    return s;
+  }
+  /** 矩形連接器 Right Angle Connector 正視（貼蜂巢鋼端板之面）：深 200 × 寬 161、四角倒角 15，螺栓孔 6×Ø18（深向 ±60 × 寬向 ±50、深向 ±77 × 寬向 0），中心孔 Ø51；
+   *  (cx, cy) = 面中心，horiz = 深向沿圖面水平 */
+  function connFace(cx, cy, cls = 'conn') {
+    const a = 100, b = 80.5, k = 15;
+    let s = poly([[-a + k, -b], [a - k, -b], [a, -b + k], [a, b - k], [a - k, b], [-a + k, b], [-a, b - k], [-a, -b + k]].map(([u, v]) => [cx + u, cy + v]), cls);
+    [[-60, -50], [60, -50], [-60, 50], [60, 50], [-77, 0], [77, 0]].forEach(([u, v]) => { s += Ci(cx + u, cy + v, 9, 'bbhole'); });
+    return s + Ci(cx, cy, 25.5, 'bbhole');
+  }
+  /** 斜撐底座 Spindle Foot 側視（公司圖塊）：底板 200×10t、耳板寬 50 自板面伸出 80、插銷孔 Ø21 距底面 70 */
+  function baseSide(xc, yg) {
+    return R(xc - 100, yg - 10, 200, 10, 'bracebase') + R(xc - 25, yg - 90, 50, 80, 'bracebase') + Ci(xc, yg - 70, 10.5, 'bbhole');
+  }
+  /** 斜撐底座俯視：底板 220×181 四角倒角（長邊直段 ±85、短邊直段 ±66）、螺栓孔 6×Ø18（±60, ±50）（±77, 0）、中心孔 Ø50、
+   *  耳板 50×9t 兩片相距 50（側向 ±25～±34），耳板沿斜撐方向；(x, y) = 底板中心，(ux, uy) = 斜撐方向單位向量 */
+  function basePlan(x, y, ux = 1, uy = 0) {
+    const P = (a, b) => [x + ux * a - uy * b, y + uy * a + ux * b];
+    let s = poly([[-85, -90.5], [85, -90.5], [110, -66], [110, 66], [85, 90.5], [-85, 90.5], [-110, 66], [-110, -66]].map(([a, b]) => P(a, b)), 'bracebase');
+    [[-60, -50], [60, -50], [-60, 50], [60, 50], [-77, 0], [77, 0]].forEach(([a, b]) => { const q = P(a, b); s += Ci(q[0], q[1], 9, 'bbhole'); });
+    s += Ci(x, y, 25, 'bbhole');
+    [-1, 1].forEach((g) => { s += poly([[-25, g * 25], [25, g * 25], [25, g * 34], [-25, g * 34]].map(([a, b]) => P(a, b)), 'bracebase ear'); });
+    return s;
+  }
+  /** 斜撐（上端 → 底座）：
+   *  蜂巢鋼斜撐＝調整器 Base Beam Jack ＋ 蜂巢鋼（寬 160，續接處端板）＋ 調整器；
+   *  調整器（公司圖塊，自端板外面沿斜撐量 x）：端板 10t × 161、本體管 Ø60.2（x 10～180）、三角肋板 (10, ±70)→(130, ±30)、
+   *  螺帽套環 Ø65（x 180～230）、螺桿 Ø48.2、眼孔 Ø21 距端板外面＝調整長（≥ 285），眼孔端塊沿軸 −15～+25；
+   *  可調斜撐桿 Push-Pull＝兩端眼孔（Ø20.5，端塊沿軸 −30～20、寬 48.2）各接螺桿 Ø48.2 長 470 ＋ 中管 Ø60（兩端 Ø65 套環各 50），
+   *  中管置中，長 900（1.0～1.7 m 型）或 l − 840 */
   function braceShape(x1, y1, x2, y2, b) {
     const l = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / l, uy = (y2 - y1) / l;
     const k = l / ((b && b.len) || l); // 圖面長度可能示意縮短，各段等比例
     const P = (d) => [x1 + ux * d, y1 + uy * d];
+    const Q = (d, w) => [x1 + ux * d - uy * w, y1 + uy * d + ux * w];
     if (b && b.type === 'bb' && b.bbPieces) {
       const a = (b.adjLen || 360) * k;
-      let s = bar(...P(0), ...P(a), 45, 'braceadj') + bar(...P(l - a), ...P(l), 45, 'braceadj');
+      // 調整器：e = 眼孔端（沿軸距離）、f = 端板外面；dir = 自端板指向眼孔
+      const jack = (e, f) => {
+        const dir = Math.sign(e - f) || 1, X = (x) => f + dir * x * k;
+        let t = bar(...P(e), ...P(X(230)), 48.2, 'braceadj screw');
+        [-1, 1].forEach((g) => { t += poly([Q(X(10), g * 70), Q(X(130), g * 30), Q(X(10), g * 30)], 'braceadj rib'); });
+        t += bar(...P(X(10)), ...P(X(180)), 60.2, 'braceadj') + bar(...P(X(180)), ...P(X(230)), 65, 'braceadj collar');
+        t += bar(...P(f), ...P(X(10)), 161, 'braceadj plate');
+        t += bar(...P(e - dir * 15 * k), ...P(e + dir * 25 * k), 48.2, 'braceadj eye');
+        const h = P(e); return t + Ci(h[0], h[1], 10.5, 'bbhole');
+      };
+      let s = jack(0, a) + jack(l, l - a);
       let d = a;
       b.bbPieces.forEach((pl) => { const e = d + pl * k; s += bar(...P(d), ...P(e), 161, 'bracebb') + bar(...P(d), ...P(d + 10), 220, 'bbplate') + bar(...P(e - 10), ...P(e), 220, 'bbplate'); d = e; });
       return s + Ln(...P(0), ...P(l), 'braceaxis');
     }
-    const outer = Math.min(l * 0.85, ((b && b.model && b.model.min) || l / 0.6 * 0.5) * 0.9 * k);
-    return bar(...P(0), ...P(l - outer), 48.3, 'bracethread') + bar(...P(l - outer), ...P(l), 65, 'bracetube');
+    const L0 = (b && b.len) || l, tube = Math.max(300, (b && b.model && b.model.max <= 1700) || L0 <= 1700 ? 900 : L0 - 840) * k;
+    const sc = Math.min(470 * k, (l - tube) / 2 + 50 * k); // 螺桿伸入中管
+    let s = bar(...P(0), ...P(sc), 48.2, 'bracethread') + bar(...P(l - sc), ...P(l), 48.2, 'bracethread');
+    const t0 = (l - tube) / 2, t1 = (l + tube) / 2;
+    s += bar(...P(t0), ...P(t1), 60, 'bracetube') + bar(...P(t0), ...P(t0 + 50 * k), 65, 'bracetube collar') + bar(...P(t1 - 50 * k), ...P(t1), 65, 'bracetube collar');
+    [[0, 1], [l, -1]].forEach(([e, g]) => { s += bar(...P(e - g * 30 * k), ...P(e + g * 20 * k), 48.2, 'bracethread eye'); const h = P(e); s += Ci(h[0], h[1], 10.25, 'bbhole'); });
+    return s;
   }
 
   const hatchDefs = `<defs>
@@ -554,7 +623,7 @@
         // Y 向蜂巢鋼端面（一般柱模上下錯開一個斷面寬度；L 型同一高度：左為 Y 向蜂巢鋼自由端、右為矩形連接器）
         [-1, 1].forEach((sgn) => {
           const xs = W / 2 + sgn * oxE + (sgn < 0 ? -c.dPri : 0);
-          if (KC) s += R(xs, Y(z + c.wPri / 2), c.dPri, c.wPri, sgn > 0 ? 'conn' : 'priend');
+          if (KC) s += sgn > 0 ? connFace(xs + c.dPri / 2, Y(z)) : R(xs, Y(z + c.wPri / 2), c.dPri, c.wPri, 'priend');
           else s += R(xs, Y(z + c.wPri * 1.5), c.dPri, c.wPri, 'priend');
         });
       }
@@ -583,7 +652,7 @@
       const zA = c.brace.z + (KC ? 0 : c.wPri); // 斜撐座接 Y 向蜂巢鋼（一般柱模錯開一層斷面寬；L 型同高）
       const sR = seat90(bxO, Y(zA), 1, c.wPri), bxA = sR.pin[0]; // 上端：90° 斜撐座外側插銷孔
       const xB = bxO + c.brace.d, yB = Y(-c.prePour + 100);
-      s += braceShape(bxA, sR.pin[1], xB, Y(-c.prePour) - 60, c.brace);
+      s += braceShape(bxA, sR.pin[1], xB, Y(-c.prePour) - 70, c.brace);
       s += sR.svg;
       s += baseSide(xB, Y(-c.prePour));
       seatPt = [bxA + 10, sR.pin[1]]; basePt = [xB, Y(-c.prePour) - 15];
@@ -592,7 +661,7 @@
       if ((c.brace.faces || 4) === 4) { // 撐四面：左側 Y 向面斜撐對稱
         const aO = -(c.dSec + c.dPri), bL = aO - c.brace.d;
         const sL = seat90(aO, Y(zA), -1, c.wPri), aL = sL.pin[0];
-        s += braceShape(aL, sL.pin[1], bL, Y(-c.prePour) - 60, c.brace);
+        s += braceShape(aL, sL.pin[1], bL, Y(-c.prePour) - 70, c.brace);
         s += sL.svg;
         s += baseSide(bL, Y(-c.prePour));
         s += dimH(bL, aL, Y(-c.prePour) + fs * 1.2, `水平距 ${Math.round(c.brace.d)}`, fs * 0.75);
@@ -688,8 +757,8 @@
       s += R(-B / 2, D / 2, B + t, t, 'ply'); // 下由右下角起
       s += R(-B / 2 - t, -D / 2, t, D + t, 'ply'); // 左由左下角起
       // 上頂樑斷面（圖塊 TBsect：封閉面貼合板、20 縫朝蜂巢鋼）＋ Top Beam Clip（每交點 2 組，扣上頂樑縫唇、夾於蜂巢鋼側）
-      const tbSecV = (x, y, w, h, g) => tbLip(x, y, w, h, g < 0 ? 'top' : 'bottom') + R(x - 30, g < 0 ? y - 22 : y + h, 28, 22, 'tbclip') + R(x + w + 2, g < 0 ? y - 22 : y + h, 28, 22, 'tbclip');
-      const tbSecH = (x, y, w, h, g) => tbLip(x, y, w, h, g > 0 ? 'right' : 'left') + R(g > 0 ? x + w : x - 22, y - 30, 22, 28, 'tbclip') + R(g > 0 ? x + w : x - 22, y + h + 2, 22, 28, 'tbclip');
+      const tbSecV = (x, y, w, h, g) => tbLip(x, y, w, h, g < 0 ? 'top' : 'bottom') + tbClipA(x + w / 2, g < 0 ? y : y + h, 0, -g);
+      const tbSecH = (x, y, w, h, g) => tbLip(x, y, w, h, g > 0 ? 'right' : 'left') + tbClipA(g > 0 ? x + w : x, y + h / 2, -g, 0);
       // 上頂樑：各面自起始角沿順時針方向量測
       fX.secX.forEach((x) => {
         s += tbSecV(-B / 2 - t + x - 25, -D / 2 - t - ds, 50, ds, -1); // 上
@@ -720,7 +789,7 @@
         const sf = L.bbStiff;
         s += bbHoles(K.beams[0].pieces, (p) => [ox - tX + p, -oy - dp / 2], Infinity, [0, 1], sf) + bbHoles(K.beams[1].pieces, (p) => [-ox + tX - p, oy + dp / 2], Infinity, [0, 1], sf);
         s += bbHoles(K.beams[2].pieces, (p) => [-ox - dp / 2, oy - tY + p], Infinity, [1, 0], sf) + bbHoles(K.beams[3].pieces, (p) => [ox + dp / 2, -oy + tY - p], Infinity, [1, 0], sf);
-        s += R(ox, -oy - dp, dp, dp, 'conn') + R(-ox - dp, oy, dp, dp, 'conn');
+        [[ox, -oy - dp], [-ox - dp, oy]].forEach(([x, y]) => { s += R(x, y, dp, dp, 'conn') + R(x + 10, y + 10, dp - 20, dp - 20, 'conn in'); }); // 矩形連接器 200×200、板厚 10
         // 槽鋼 75×40（直立）開口朝外：dir = 朝外方向，(x, y) = 貼合面中點
         const chanC = (x, y, dx, dy) => {
           const k = 8, P = (u, v) => [x + dx * u - dy * v, y + dy * u + dx * v];
@@ -804,7 +873,7 @@
             const x0 = pp[0], y0 = pp[1];
             const x1 = xe + dx * ext, y1 = ye + dy * ext;
             s += Ln(x0, y0, x1, y1, 'brace', 'stroke-dasharray="12 6"');
-            s += R(x1 - 50, y1 - 50, 100, 100, 'bracebase');
+            s += basePlan(x1, y1, dx, dy); // 斜撐底座（俯視，耳板沿斜撐方向）
             if (!bLine && dy < 0) { bLine = [(x0 + x1) / 2, (y0 + y1) / 2]; bBase = [x1, y1]; bSeat = [xe + dx * (SEAT90.endT / 2), ye + dy * (SEAT90.endT / 2)]; }
           });
         });
@@ -886,6 +955,7 @@
       const half = (c.wPri - 50) / 2;
       px.forEach((x) => {
         s += R(x0 + x - c.wPri / 2, yp, half, dp, 'pri') + R(x0 + x + 25, yp, half, dp, 'pri');
+        s += tbClipB(x0 + x, g < 0 ? yp + dp : yp, 0, -g); // Top Beam Clip 每交點 2 組
         s += nutSide(x0 + x, g < 0 ? yp : yp + dp, 'y', g); // 盤帽 WN-92P
       });
     });
@@ -899,7 +969,7 @@
       const sg = c.brace.sides === 2 ? [1, -1] : [1];
       c.brace.x.filter((x) => x <= show).forEach((x) => sg.forEach((g) => {
         s += Ln(x0 + x, g * yA, x0 + x, g * (yA + ext), 'brace', 'stroke-dasharray="12 6"');
-        s += R(x0 + x - 100, g > 0 ? yA + ext - 80 : -(yA + ext + 81), 200, 161, 'bracebase');
+        s += basePlan(x0 + x, g * (yA + ext), 0, g); // 斜撐底座（俯視）
         if (!bpt && g > 0) bpt = [x0 + x, yA + ext / 2, x0 + x - 100, yA + ext];
       }));
       s += T(x0 + show / 2, yA + ext + 81 + fs * 1.4, `斜撐水平距 ${Math.round(c.brace.d)}${c.brace.d > 2500 ? '（示意縮短）' : ''}`, { size: fs * 0.75, cls: 'bracet' });
@@ -965,8 +1035,7 @@
         [x, w] = X(xp, xs);
         L.secZ.forEach((z) => {
           s += tbLip(x, Y(z + 25), w, 50, g > 0 ? 'right' : 'left');
-          const xc2 = g > 0 ? x + w : x - 28; // Top Beam Clip（每交點 2 組，上下各 1）
-          s += R(xc2, Y(z + 25) - 24, 28, 22, 'tbclip') + R(xc2, Y(z - 25) + 2, 28, 22, 'tbclip');
+          s += tbClipA(g > 0 ? x + w : x, Y(z), -g, 0); // Top Beam Clip（每交點 2 組，沿蜂巢鋼寬度兩側，斷面見 1 組）
         });
         // 直立蜂巢鋼縱切
         [x, w] = X(xs, xo);
@@ -982,7 +1051,7 @@
         s += tbHoles(L.sec.pieces, (p) => [x + w / 2, Y(p)], st); // 腹板面減重孔
         // 主墊條橫切（wP 高 × dp 深）
         [x, w] = X(xs, xo);
-        L.priZ.forEach((z) => { s += bbSec(x, Y(z + wP / 2), w, wP, true); });
+        L.priZ.forEach((z) => { s += bbSec(x, Y(z + wP / 2), w, wP, true) + tbClipB(g > 0 ? x : x + w, Y(z), -g, 0); }); // Top Beam Clip 每交點 2 組
       }
     });
     // 繫桿
@@ -1046,10 +1115,10 @@
       (symB ? [1, -1] : [1]).forEach((g) => {
         const st = c.isWall ? null : seat90(g * xo, Y(zA), g, wP);
         const xA = st ? st.pin[0] : g * xo, yA = st ? st.pin[1] : Y(zA), xB = g * (xo + c.brace.d);
-        s += braceShape(xA, yA, xB, Y(-c.prePour) - 60, c.brace);
+        s += braceShape(xA, yA, xB, Y(-c.prePour) - 70, c.brace);
         if (c.brace.lower) {
           const lw = c.brace.lower, xL = g * (xo + lw.d);
-          s += braceShape(xA, Y(lw.z), xL, Y(-c.prePour) - 60, lw);
+          s += braceShape(xA, Y(lw.z), xL, Y(-c.prePour) - 70, lw);
           s += baseSide(xL, Y(-c.prePour));
           if (g < 0 || !symB) bPts.low = [(xA + xL) / 2, (Y(lw.z) + yB) / 2];
         }

@@ -147,6 +147,10 @@ svg text { fill: var(--fg); font-family: system-ui, "Noto Sans TC", "Microsoft J
 .drawing .nut { fill: var(--tie); stroke: #7c2d12; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .drawing .nut.cone { opacity: .75; }
 .drawing .conn { fill: #475569; stroke: #111; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.drawing .conn.in { fill: #94a3b8; }
+.drawing .tbclip { stroke: #083344; stroke-width: .6; vector-effect: non-scaling-stroke; }
+.drawing .tbclip.bolt { fill: #64748b; }
+.drawing .tbclip.nut { fill: #334155; }
 .drawing .diagseat { fill: #94a3b8; stroke: #111; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .drawing .diagseat.tube { fill: #cbd5e1; stroke-dasharray: 4 3; }
 .drawing .diagseat.rib { fill: #e2e8f0; }
@@ -313,7 +317,13 @@ code { font-size: .9em; }
 .drawing .bbhole { fill: #fff; stroke: #1f2937; stroke-width: .6; vector-effect: non-scaling-stroke; }
 .drawing .bbgap { fill: #fff; stroke: none; }
 .drawing .tbclip { fill: #0e7490; }
-.drawing .braceadj { fill: #9a3412; }
+.drawing .braceadj { fill: #9a3412; stroke: #431407; stroke-width: .8; vector-effect: non-scaling-stroke; }
+.drawing .braceadj.screw { fill: #fdba74; }
+.drawing .braceadj.rib { fill: #c2410c; }
+.drawing .braceadj.collar, .drawing .bracetube.collar { fill: #7c2d12; }
+.drawing .braceadj.plate { fill: #57534e; }
+.drawing .braceadj.eye, .drawing .bracethread.eye { fill: #78716c; }
+.drawing .bracebase.ear { fill: #6b7280; }
 .drawing .bracebb { fill: #fdba74; stroke: #c2410c; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .drawing .braceaxis { stroke: #c2410c; stroke-width: .6; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
 .drawing .bracetube { fill: #ea580c; stroke: #9a3412; stroke-width: .8; vector-effect: non-scaling-stroke; }
