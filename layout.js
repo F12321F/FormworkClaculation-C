@@ -113,23 +113,26 @@
     return { pieces, total: pieces.reduce((a, b) => a + b, 0) };
   }
 
-  /** 斜拉桿座（公司 DXF 3D 模型量測；俯視，u 沿蜂巢鋼軸、正向遠離自由端，v 自插銷向外，插銷為原點）：
-   *  扁方管 80×40×4t 長 60，插入蜂巢鋼中央縫（插銷距外緣 40）：u∈[−30,30]、v∈[−40,40]；
-   *  底板 140.5×125×6t：u∈[−110.5,30]、v∈[40,46]，中央長槽寬 25 自伸出端至 u = 6；
-   *  直立板 6t：u∈[−65.5,−59.5]、v∈[46,141.5]，中央開口寬 25 自底板頂至 v = 116；兩側三角肋板 6t；
-   *  45° 斜板 6t：內緣 (−65.5,141.5)–(30,46)，中央長孔寬 25、沿斜向 s∈[−106.35,−51.33]（s = (u − v)/√2）。
-   *  螺桿穿底板長槽、直立板開口、斜板長孔，角度可微調（取 45° ± tilt）；盤帽 WN-92P 底板 118×118×8 壓斜板外面、頭部活動式可隨螺桿角度轉動 */
+  /** 斜拉桿座 Triangle Plate（俯視，u 沿蜂巢鋼軸、正向遠離自由端，v 自插銷向外，插銷為原點）：
+   *  外形依公司 2D 圖塊（皆全高 161、板厚 10）：
+   *  扁方管 60×45×4t 長 75，插入蜂巢鋼中央縫（插銷 Ø22 距外緣 40）：u∈[−30,30]、v∈[−35,40]；
+   *  底板：u∈[−150,50]、v∈[40,50]；直立板：u∈[−150,−140]、v∈[40,240]；
+   *  45° 斜板：內緣 (−140,240)–(50,50)（u + v = 100），外緣 u + v ≈ 114.1；中央三角肋板 (−140,50)–(50,50)–(−140,240)。
+   *  開孔：2D 圖塊未繪，暫依舊 3D 模型（底板長槽、直立板開口、斜板長孔，寬 25）之相對位置等比例套用：
+   *  底板長槽 u∈[−150,16]、直立板開口 v∈[50,189]、斜板長孔 s∈[−189.1,−79.6]（s = (u − v)/√2，斜板 s∈[−268.7,0]）。
+   *  螺桿穿長槽、開口、長孔，角度可微調（取 45° ± tilt）；盤帽 WN-92P 底板 118×118 壓斜板外面、頭部活動式可隨螺桿角度轉動 */
   const DIAG_SEAT = (() => {
-    const R2 = Math.SQRT2, ni = 76 / R2, no = ni + 6, sn = (q, n) => [(n + q) / R2, (n - q) / R2];
-    const slot = [-106.35, -51.33];
+    const R2 = Math.SQRT2, ni = 100 / R2, no = ni + 10, sn = (q, n) => [(n + q) / R2, (n - q) / R2];
+    const plateS = [-380 / R2, 0], fr = [0.2964, 0.7037]; // 斜板 s 範圍；舊 3D 模型長孔佔斜板之比例
+    const slot = fr.map((f) => plateS[0] + f * (plateS[1] - plateS[0]));
     const solids = [
-      [[-30, -40], [30, -40], [30, 40], [-30, 40]], // 扁方管
-      [[6, 40], [30, 40], [30, 46], [6, 46]], // 底板長槽外段
-      [[-65.5, 116], [-59.5, 116], [-59.5, 141.5], [-65.5, 141.5]], // 直立板開口上方
-      [sn(-146.4, ni), sn(slot[0], ni), sn(slot[0], no), sn(-146.4, no)], // 斜板長孔兩側
-      [sn(slot[1], ni), sn(-11.3, ni), sn(-11.3, no), sn(slot[1], no)],
+      [[-30, -35], [30, -35], [30, 40], [-30, 40]], // 扁方管
+      [[16, 40], [50, 40], [50, 50], [16, 50]], // 底板長槽外段
+      [[-150, 189], [-140, 189], [-140, 240], [-150, 240]], // 直立板開口上方
+      [sn(plateS[0], ni), sn(slot[0], ni), sn(slot[0], no), sn(plateS[0], no)], // 斜板長孔兩側
+      [sn(slot[1], ni), sn(plateS[1], ni), sn(plateS[1], no), sn(slot[1], no)],
     ];
-    return { pinIn: 40, ni, no, slot, solids, tilt: 15, r: 8.5 + 1, nutB: 118, plateS: [-146.4, -11.3], overhang: 15 };
+    return { pinIn: 40, ni, no, slot, solids, tilt: 15, r: 8.5 + 1, nutB: 118, plateS, overhang: 15, baseSlot: [-150, 16], vertOpen: [50, 189] };
   })();
   const d2seg = (p, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1]; let t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1); t = Math.max(0, Math.min(1, t)); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
   const segX = (a, b, c, d) => { const o = (p, q, w) => Math.sign((q[0] - p[0]) * (w[1] - p[1]) - (q[1] - p[1]) * (w[0] - p[0])); return o(a, b, c) !== o(a, b, d) && o(c, d, a) !== o(c, d, b); };
@@ -155,7 +158,7 @@
     const t = {};
     for (let deg = 45 - DIAG_SEAT.tilt; deg <= 45 + DIAG_SEAT.tilt; deg++) {
       const th = deg * Math.PI / 180, ok = [];
-      for (let ue = -200; ue <= 0; ue++) { const r = seatClear(ue, th); if (r.c >= DIAG_SEAT.r) ok.push(ue); }
+      for (let ue = -450; ue <= 50; ue++) { const r = seatClear(ue, th); if (r.c >= DIAG_SEAT.r) ok.push(ue); }
       if (ok.length) t[deg] = { lo: ok[0], hi: ok[ok.length - 1], tc: seatClear((ok[0] + ok[ok.length - 1]) / 2, th).tc };
     }
     return t;
