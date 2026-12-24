@@ -42,20 +42,38 @@
     const base = distribute(required, Infinity, mergeTol, keep).positions;
     const pos = [base[0]];
     let maxGap = 0;
-    const walk = (a, lam, n) => { let x = a; for (let k = 0; k < n; k++) x += lam * Math.max(50, sFn(x)); return x; };
+    const step = (x) => Math.max(50, sFn(x));
+    const walk = (a, lam, n) => { let x = a; for (let k = 0; k < n; k++) x += lam * step(x); return x; };
+    const valid = (a, g) => { let x = a; for (const d of g) { if (d > step(x) + 1e-6) return false; x += d; } return true; };
     for (let i = 1; i < base.length; i++) {
-      const a = base[i - 1], b = base[i];
+      const a = base[i - 1], b = base[i], len = b - a;
       let n = 1;
       while (walk(a, 1, n) < b - 1e-6) n++;
-      let lo = 0, hi = 1; // 求 λ：n 步恰到 b
-      for (let it = 0; it < 40; it++) { const m = (lo + hi) / 2; if (walk(a, m, n) < b) lo = m; else hi = m; }
+      let g = null;
+      for (; !g; n++) {
+        let lo = 0, hi = 1; // 求 λ：n 步恰到 b
+        for (let it = 0; it < 40; it++) { const m = (lo + hi) / 2; if (walk(a, m, n) < b) lo = m; else hi = m; }
+        const raw = []; let x = a;
+        for (let k = 0; k < n; k++) { const d = hi * step(x); raw.push(d); x += d; }
+        // 列距取 5 mm 整數：先各取下整，差額以 5 mm 由上而下補回（各格仍 ≤ 該高度容許列距）
+        const r5 = Math.abs(len / 5 - Math.round(len / 5)) < 1e-6;
+        if (!r5) { g = raw; break; }
+        const t = raw.map((d) => Math.floor(d / 5 + 1e-9) * 5);
+        let def = Math.round((len - t.reduce((u, v) => u + v, 0)) / 5);
+        let moved = true;
+        while (def > 0 && moved) {
+          moved = false;
+          for (let k = n - 1; k >= 0 && def > 0; k--) { t[k] += 5; if (valid(a, t)) { def--; moved = true; } else t[k] -= 5; }
+        }
+        if (def === 0) g = t;
+      }
       let x = a;
-      for (let k = 1; k < n; k++) { const nx = x + hi * Math.max(50, sFn(x)); pos.push(Math.round(nx)); maxGap = Math.max(maxGap, Math.round(nx) - Math.round(x)); x = nx; }
-      maxGap = Math.max(maxGap, b - Math.round(x));
+      g.forEach((d, k) => { x += d; if (k < g.length - 1) pos.push(Math.round(x)); maxGap = Math.max(maxGap, d); });
       pos.push(b);
     }
-    return { positions: pos, maxGap };
+    return { positions: pos, maxGap: Math.round(maxGap) };
   }
+
 
   /**
    * 主墊條高度位置（距模板底 z）
