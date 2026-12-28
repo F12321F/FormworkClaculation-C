@@ -368,7 +368,7 @@
         unitOverride[u.w] = { chan: num(`chan${u.w}`) || 0, pipe: num(`pipe${u.w}`) || 0, diag: num(`diag${u.w}`) || 0 };
         $(`uo${u.w}`).hidden = !arr.list.includes(u.w); // 僅列出使用中之單元
       });
-      Object.assign(base, { oneSide: $('wallType').value === '1', tieLenIn: num('tieLenIn') || 2000, s1max, wallUnits: M.WALL_UNITS, mainUnit: uMain, unitList: arr.list, unitType: uType, pipeMax: num('pipeMax') || M.WALL_UNIT_PARTS.pipeMax,
+      Object.assign(base, { oneSide: $('wallType').value === '1', tieLenIn: num('tieLenIn') > 0 ? num('tieLenIn') : (() => { const st = 120 + primary.depth + secondary.depth + t, Dm = c.D * 1000; return Math.max(Math.ceil((st + 150) / 50) * 50, Math.floor((st + Dm - 50) / 50) * 50); })(), tieLenManual: num('tieLenIn') > 0, s1max, wallUnits: M.WALL_UNITS, mainUnit: uMain, unitList: arr.list, unitType: uType, pipeMax: num('pipeMax') || M.WALL_UNIT_PARTS.pipeMax,
         chanBoltsPer: M.WALL_UNIT_PARTS.channel.boltsPer, clampPins: M.WALL_UNIT_PARTS.clamp.pins, chanBottom: $('chanBottom').value === '1', unitOverride, bbFoot: $('bbFoot').value, footGap: Math.max(0, Math.round((c.pre - c.lap) * 1000)),
         unitParts: { lens: M.WALL_UNIT_PARTS.lens, diagDef: M.WALL_UNIT_PARTS.diag.def, couplerMargin: M.WALL_UNIT_PARTS.couplerMargin, chanStd: M.WALL_UNIT_PARTS.channel.std, chanPitch: M.WALL_UNIT_PARTS.channel.pitch, chanShift: M.WALL_UNIT_PARTS.channel.shift, pipeStd: M.WALL_UNIT_PARTS.pipe.std } });
       const gapTxt = arr.gap > 0 ? `，牆長不足 ${Math.round(arr.gap)} mm 以補板（by site）補足` : arr.gap < 0 ? `，單元總長超出牆長 ${Math.round(-arr.gap)} mm（牆端封頭板置於模板內）` : '';
@@ -508,7 +508,7 @@
       const emb = L.tieLen - stack, Dm = c.D * 1000;
       $('unitInfo').innerHTML += emb < 150 ? `<br>⚠ 螺桿長度 ${L.tieLen} 太短：模板外側至混凝土面約 ${Math.round(stack)}，伸入牆內僅 ${Math.round(emb)} mm，無法焊牆內鋼筋。`
         : emb > Dm - 50 ? `<br>⚠ 螺桿長度 ${L.tieLen} 太長：伸入牆內 ${Math.round(emb)} mm，超過牆厚 ${Math.round(Dm)} − 保護層 50，建議 ≤ ${Math.floor((stack + Dm - 50) / 50) * 50} mm。`
-        : `<br>單面牆模：螺桿 L${L.tieLen}，伸入牆內約 ${Math.round(emb)} mm，內端焊牆內鋼筋（焊接 by site）。`;
+        : `<br>單面牆模：螺桿 L${L.tieLen}${num('tieLenIn') > 0 ? '' : '（自動）'}，伸入牆內約 ${Math.round(emb)} mm，內端焊牆內鋼筋（焊接 by site）。`;
     }
     if (c.isWall && L.unitWarn && L.unitWarn.length) $('unitInfo').innerHTML += L.unitWarn.map((w) => `<br>⚠ ${w}`).join('');
     $('s3Hint').hidden = !c.isWall;
