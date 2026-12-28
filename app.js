@@ -1072,13 +1072,13 @@
     Object.entries(L.quantities.primary).forEach(([l, n]) => {
       const w = primary.unitWeights ? primary.unitWeights[l] * n : (primary.kg ? primary.kg * l / 1000 * n : null);
       items.push({ key: `pri-${$('priType').value}-${Math.round(l)}`, name: `主墊條 ${shortName(primary)}`, spec: primary.lengths ? `BB${l}` : `L = ${Math.round(l)} mm`, qty: n, unit: '支', note: w ? `約 ${fmt(w, 0)} kg` : '' });
+    });
     // 牆模直立蜂巢鋼懸空搭設：底端與地面間以楔木（預設）或蜂巢鋼下調整座墊高
     if (L.wall && L.bbFoot && L.bbFoot !== 'ground' && L.footGap > 0) {
       const nBB = L.priX.length * (L.oneSide ? 1 : 2);
       if (L.bbFoot === 'jack') items.push({ key: 'bbJack', name: '蜂巢鋼下調整座', spec: `墊高約 ${L.footGap} mm（規格依公司型錄）`, qty: nBB, unit: '個', note: `每支直立蜂巢鋼底端 1 個（${L.priX.length} 支 × ${L.oneSide ? 1 : 2} 面），調整模板高程` });
       else items.push({ key: 'bbWedge', name: '楔木', spec: `墊高約 ${L.footGap} mm`, qty: 'by site', unit: '', note: `現場自備；每支直立蜂巢鋼底端 1 處（${nBB} 處），對楔調整模板高程` });
     }
-    });
     if (L.splices > 0) {
       items.push({ key: 'bolt-a325-58', name: '蜂巢鋼螺栓組（主墊條續接）', spec: M.BASEBEAM_SPLICE.spec, qty: L.splices * M.BASEBEAM_SPLICE.bolts, unit: '組', note: `續接處 ${L.splices} 處 × 4 組` });
     }
