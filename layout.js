@@ -600,7 +600,8 @@
     const aPri = p.aPriFor ? p.aPriFor(tribMax) : { bot: 400, top: 400 };
     const lv = priLevels(H, [], s3fn, aPri.bot, Math.max(150, p.botMin || 0), 150, p.botMax ?? Infinity, { aTop: aPri.top });
     // 直立蜂巢鋼（底端齊模板底，長度涵蓋最上、最下一列上頂樑）：螺桿穿中央 50 mm 縫，須避開內部加勁板及兩端 10 mm 封板
-    const priZ0 = 0, priNeed0 = H;
+    const gnd = p.bbFoot === 'ground' ? (p.footGap || 0) : 0; // 落地搭設：蜂巢鋼自地面起（模板底以下 footGap）
+    const priZ0 = -gnd, priNeed0 = H + gnd;
     const pri0 = p.priLengths ? combineLengths(priNeed0, p.priLengths) : { pieces: [priNeed0], total: priNeed0 };
     const obst = [];
     const pinZ = [];
@@ -630,7 +631,7 @@
     const priCount = {};
     pri.pieces.forEach((l) => { priCount[l] = (priCount[l] || 0) + priX.length * 2; });
     return {
-      wall: true, faces: [face], pw, ph, H, B, edge: 0, tieMode: 'wall', priZ0,  bbStiff: p.stiffeners || null,
+      wall: true, faces: [face], pw, ph, H, B, edge: 0, tieMode: 'wall', priZ0, bbFoot: p.bbFoot || 'wedge', footGap: p.footGap || 0,  bbStiff: p.stiffeners || null,
       secZ, s1act, s1graded: !!p.s1fn, sec, secJointX: plan.joints, priX, s2act, trib, tribMax,
       bottomGap: pzl.bottomGap, topGap: pzl.topGap, // 上頂樑左、右端懸臂
       tieZ, tieTrib, s3act, priObst: obst, tieClear: rr, pinZ: pinZ.filter((z) => obst.every((o) => Math.abs(o.z - z) >= o.t / 2 + 10.5 + 10)), tieSpan: s3act, tieGapBot: tieZ[0], tieGapTop: H - tieZ[tieZ.length - 1],
@@ -772,7 +773,9 @@
     const s3fn = p.s3fnFor ? p.s3fnFor(tribMax) : () => p.s3max || 1200;
     const aPri = p.aPriFor ? p.aPriFor(tribMax) : { bot: 400, top: 400 };
     const lv = priLevels(H, [], s3fn, aPri.bot, Math.max(150, p.botMin || 0), 150, p.botMax ?? Infinity, { aTop: aPri.top });
-    const priZ0 = 0, priNeed = H; // 直立蜂巢鋼底端齊模板底，長度涵蓋最上、最下一列上頂樑（每列皆以 Top Beam Clip 鎖於蜂巢鋼）
+    // 直立蜂巢鋼底端齊模板底（懸空，下方楔木／調整座墊高）或自地面起搭（落地），長度涵蓋最上、最下一列上頂樑
+    const gnd = p.bbFoot === 'ground' ? (p.footGap || 0) : 0;
+    const priZ0 = -gnd, priNeed = H + gnd;
     const pri = p.priLengths ? combineLengths(priNeed, p.priLengths) : { pieces: [priNeed], total: priNeed };
     const obst = [], pinAll = [], bigAll = [];
     let zb = priZ0;
@@ -884,7 +887,7 @@
       tieX: priX, tieY: null, tieWidth: tribMax, tiesPerLevel: priX.length, tieLen,
       priZ: [], levels: tieZ.length, secLines: secZ.length * NS,
       pri, priNeed, splicesPerBeam: pri.pieces.length - 1, beamsPerLevel: NS, splices: (pri.pieces.length - 1) * priX.length * NS,
-      linkZ, joints, pipeZ, pipeAlt, pipeGaps, diagPairs, chanTop: priZ0 + pri.total, priZ0, chanBottom: !!p.chanBottom, unitWarn: [...new Set(warn)],
+      linkZ, joints, pipeZ, pipeAlt, pipeGaps, diagPairs, chanTop: priZ0 + pri.total, priZ0, bbFoot: p.bbFoot || 'wedge', footGap: p.footGap || 0, chanBottom: !!p.chanBottom, unitWarn: [...new Set(warn)],
       quantities: { plywood: ply, secondary: secCount, primary: priCount, ties: priX.length * tieZ.length, beamClips: secZ.length * priX.length * NS * 2,
         jointRods: joints.reduce((a, j) => { a[j.len] = (a[j.len] || 0) + linkZ.length * NS; return a; }, {}),
         channel: chanCount, chanBolts, clamps, pins: clamps * (p.clampPins ?? 1), pipe: pipeCount, diag: diagCount, diagTotal: diags, swivel: diags * 2 },

@@ -362,3 +362,7 @@ code { font-size: .9em; }
 .drawing .bbpin { fill: #fff; stroke: #111; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .drawing .bbpin.st { fill: #64748b; }
 .drawing .bbstiff { stroke: #111; stroke-width: 1; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+
+.drawing .bbfoot { fill: #b45309; stroke: #451a03; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.drawing .bbfoot.wedge { fill: #d6a35c; }
+.drawing .bbfoot.screw { fill: #78716c; }

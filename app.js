@@ -369,7 +369,7 @@
         $(`uo${u.w}`).hidden = !arr.list.includes(u.w); // 僅列出使用中之單元
       });
       Object.assign(base, { oneSide: $('wallType').value === '1', tieLenIn: num('tieLenIn') || 2000, s1max, wallUnits: M.WALL_UNITS, mainUnit: uMain, unitList: arr.list, unitType: uType, pipeMax: num('pipeMax') || M.WALL_UNIT_PARTS.pipeMax,
-        chanBoltsPer: M.WALL_UNIT_PARTS.channel.boltsPer, clampPins: M.WALL_UNIT_PARTS.clamp.pins, chanBottom: $('chanBottom').value === '1', unitOverride,
+        chanBoltsPer: M.WALL_UNIT_PARTS.channel.boltsPer, clampPins: M.WALL_UNIT_PARTS.clamp.pins, chanBottom: $('chanBottom').value === '1', unitOverride, bbFoot: $('bbFoot').value, footGap: Math.max(0, Math.round((c.pre - c.lap) * 1000)),
         unitParts: { lens: M.WALL_UNIT_PARTS.lens, diagDef: M.WALL_UNIT_PARTS.diag.def, couplerMargin: M.WALL_UNIT_PARTS.couplerMargin, chanStd: M.WALL_UNIT_PARTS.channel.std, chanPitch: M.WALL_UNIT_PARTS.channel.pitch, chanShift: M.WALL_UNIT_PARTS.channel.shift, pipeStd: M.WALL_UNIT_PARTS.pipe.std } });
       const gapTxt = arr.gap > 0 ? `，牆長不足 ${Math.round(arr.gap)} mm 以補板（by site）補足` : arr.gap < 0 ? `，單元總長超出牆長 ${Math.round(-arr.gap)} mm（牆端封頭板置於模板內）` : '';
       $('unitInfo').innerHTML = `單元排列${base.oneSide ? '（單面）' : '（每面）'}：${arr.list.map((w) => (w / 1000).toFixed(2)).join(' + ')} = ${(arr.total / 1000).toFixed(2)} m${gapTxt}。`
@@ -1072,6 +1072,12 @@
     Object.entries(L.quantities.primary).forEach(([l, n]) => {
       const w = primary.unitWeights ? primary.unitWeights[l] * n : (primary.kg ? primary.kg * l / 1000 * n : null);
       items.push({ key: `pri-${$('priType').value}-${Math.round(l)}`, name: `主墊條 ${shortName(primary)}`, spec: primary.lengths ? `BB${l}` : `L = ${Math.round(l)} mm`, qty: n, unit: '支', note: w ? `約 ${fmt(w, 0)} kg` : '' });
+    // 牆模直立蜂巢鋼懸空搭設：底端與地面間以楔木（預設）或蜂巢鋼下調整座墊高
+    if (L.wall && L.bbFoot && L.bbFoot !== 'ground' && L.footGap > 0) {
+      const nBB = L.priX.length * (L.oneSide ? 1 : 2);
+      if (L.bbFoot === 'jack') items.push({ key: 'bbJack', name: '蜂巢鋼下調整座', spec: `墊高約 ${L.footGap} mm（規格依公司型錄）`, qty: nBB, unit: '個', note: `每支直立蜂巢鋼底端 1 個（${L.priX.length} 支 × ${L.oneSide ? 1 : 2} 面），調整模板高程` });
+      else items.push({ key: 'bbWedge', name: '楔木', spec: `墊高約 ${L.footGap} mm`, qty: 'by site', unit: '', note: `現場自備；每支直立蜂巢鋼底端 1 處（${nBB} 處），對楔調整模板高程` });
+    }
     });
     if (L.splices > 0) {
       items.push({ key: 'bolt-a325-58', name: '蜂巢鋼螺栓組（主墊條續接）', spec: M.BASEBEAM_SPLICE.spec, qty: L.splices * M.BASEBEAM_SPLICE.bolts, unit: '組', note: `續接處 ${L.splices} 處 × 4 組` });

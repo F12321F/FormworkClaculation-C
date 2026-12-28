@@ -283,6 +283,17 @@
     [[-60, -50], [60, -50], [-60, 50], [60, 50], [-77, 0], [77, 0]].forEach(([u, v]) => { s += Ci(cx + u, cy + v, 9, 'bbhole'); });
     return s + Ci(cx, cy, 25.5, 'bbhole');
   }
+  /** 直立蜂巢鋼懸空搭設之墊高（x 中心、yTop 蜂巢鋼底、yG 地面、w 寬）：楔木＝對楔兩塊；蜂巢鋼下調整座＝底板＋螺桿＋頂板 */
+  function bbFootSvg(x, yTop, yG, w, kind) {
+    const h = yG - yTop;
+    if (h <= 1) return '';
+    if (kind === 'jack') {
+      const t = Math.min(10, h / 4);
+      return R(x - w / 2, yTop, w, t, 'bbfoot') + R(x - 19, yTop + t, 38, Math.max(0, h - 2 * t), 'bbfoot screw') + R(x - w / 2, yG - t, w, t, 'bbfoot');
+    }
+    const a = w / 2 + 20; // 對楔：兩塊斜楔對頂成矩形
+    return poly([[x - a, yTop], [x + a, yTop], [x - a, yG]], 'bbfoot wedge') + poly([[x + a, yTop], [x + a, yG], [x - a, yG]], 'bbfoot wedge');
+  }
   /** 斜撐底座 Spindle Foot 側視（公司圖塊）：底板 200×10t、耳板寬 50 自板面伸出 80、插銷孔 Ø21 距底面 70 */
   function baseSide(xc, yg) {
     return R(xc - 100, yg - 10, 200, 10, 'bracebase') + R(xc - 25, yg - 90, 50, 80, 'bracebase') + Ci(xc, yg - 70, 10.5, 'bbhole');
@@ -427,6 +438,7 @@
     const pz0 = L.priZ0 ?? 50;
     L.priX.forEach((x) => {
       s += R(x - c.wPri / 2, Y(pz0 + L.pri.total), c.wPri, L.pri.total, 'pri');
+      if (L.bbFoot && L.bbFoot !== 'ground' && pz0 > -c.prePour + 1) s += bbFootSvg(x, Y(pz0), Y(-c.prePour), c.wPri, L.bbFoot);
       s += Ln(x - 25, Y(pz0 + 10), x - 25, Y(pz0 + L.pri.total - 10), 'bbslot') + Ln(x + 25, Y(pz0 + 10), x + 25, Y(pz0 + L.pri.total - 10), 'bbslot'); // 中央 50 縫
       s += bbPlates(L.pri.pieces, (p) => [x, Y(pz0 + p)], false);
       let zz = pz0;
@@ -1051,6 +1063,7 @@
         [x, w] = X(xs, xo);
         const z0 = L.priZ0 ?? 50;
         s += R(x, Y(z0 + L.pri.total), w, L.pri.total, 'pri');
+        if (L.bbFoot && L.bbFoot !== 'ground' && z0 > -c.prePour + 1) s += bbFootSvg(x + w / 2, Y(z0), Y(-c.prePour), w, L.bbFoot);
         s += bbHoles(L.pri.pieces, (p) => [x + w / 2, Y(z0 + p)], Infinity, [1, 0], L.bbStiff) + bbPlates(L.pri.pieces, (p) => [x + w / 2, Y(z0 + p)], false);
         (L.priObst || []).forEach((o) => { s += R(x, Y(o.z + o.t / 2), w, o.t, 'priend'); });
       } else {
