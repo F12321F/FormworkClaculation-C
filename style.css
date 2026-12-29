@@ -244,7 +244,7 @@ code { font-size: .9em; }
   .card { border: 1px solid #bbb; border-radius: 3px; padding: 2.5mm 3mm; break-inside: avoid; }
   #layoutCard, #design, #formula { break-inside: auto; }
   /* 行動版 PDF：第 1 頁側壓力結果、側壓力分佈圖、材料數量表；平面圖、立面圖、斷面圖各一頁 A4（立面、斷面同比例） */
-  #inputs, #inputSummary, #design, #formula, #summary, #detail, #notes, #layoutCard h3:not(.keep), #layoutNotes, #layoutCard > .hint, #layoutCard > h2 { display: none !important; }
+  #inputs, #inputSummary, #formula, #summary, #detail, #notes, #layoutCard h3:not(.keep), #layoutNotes, #layoutCard > .hint, #layoutCard > h2 { display: none !important; }
   #layoutCard { display: flex; flex-direction: column; border: 0; padding: 0; }
   #bomHead { display: block !important; order: -2; margin: 0 0 1mm; break-before: auto; }
   #layoutCard .table-wrap { order: -1; }
@@ -465,3 +465,25 @@ body.fm-open { overflow: hidden; }
 .bm-u { font-size: 9.5px; fill: #64748b; }
 .bm-v { font-size: 10px; font-weight: 700; fill: #0f172a; }
 .bm-max { font-size: 9.5px; fill: #64748b; }
+
+.bm-row > td { background: #f8fafc; padding: .4rem .6rem .6rem; }
+.bm-row .bmfig { max-width: 640px; border: 0; padding: 0; background: transparent; }
+.bm-row figcaption { font-size: .82rem; color: #475569; }
+/* PDF：設計檢核（含剪力、彎矩、變形圖）接在配置圖之後，A4 直式 */
+@media print {
+  #design { display: block !important; break-before: page; page: auto; border: 0; padding: 0; }
+  #design h2 { font-size: 11pt; }
+  #design .dtable { font-size: 7pt; width: 100%; }
+  #design .dtable td, #design .dtable th { padding: .4mm 1mm; line-height: 1.25; }
+  #design .dtable tr { break-inside: avoid; }
+  #design .dtable thead { display: table-header-group; }
+  .bm-row > td { background: none; padding: .5mm 0 2mm; }
+  .bm-row .bmfig { max-width: 120mm; margin: 0 auto; break-inside: avoid; }
+  #designNotes { display: block !important; font-size: 7pt; }
+}
+@media print {
+  /* 列印改用 flex（grid 跨頁分頁時後續區塊會疊在前一頁） */
+  main { display: flex !important; flex-wrap: wrap; gap: 3mm; }
+  main > *, #colL > *, #colR > * { flex: 0 0 100%; min-width: 0; }
+  #results, #chartCard { flex: 1 1 0 !important; }
+}

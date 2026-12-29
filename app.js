@@ -173,7 +173,7 @@
   function clearAll(msg) {
     const e = $('errors'); e.hidden = false; e.innerHTML = msg;
     ['pmax', 'pmaxTf', 'governs', 'formulaUsed'].forEach((id) => { $(id).textContent = id.startsWith('pmax') ? '—' : ''; });
-    ['summary', 'detail', 'notes', 'chart', 'elev', 'plan', 'sect', 'bom', 'layoutNotes', 'designRows', 'designNotes', 'sectionRows', 'bmGrid'].forEach((id) => { $(id).innerHTML = ''; });
+    ['summary', 'detail', 'notes', 'chart', 'elev', 'plan', 'sect', 'bom', 'layoutNotes', 'designRows', 'designNotes', 'sectionRows'].forEach((id) => { $(id).innerHTML = ''; });
     $('designBadge').textContent = ''; $('designBadge').className = 'badge';
   }
 
@@ -725,13 +725,21 @@
       mem.push({ ...m, sec: { ...m.sec, name: m.sec.name.replace('（含續接點）', '') }, bend, shear, rb, rv, ratio: Math.max(rb, rv, m.rd), noLmax: true });
       mem.push({ ...m, label: `${m.label}續接點`, tribLabel: '繫接點 4 組 5/8" A325，保守取最大 M、V', sec: { ...m.sec, name: `${BBd.name.split(' ')[0]} 續接點` }, ratio: Math.max(m.rb, m.rv), splice: true });
     });
-    let html = mem.map((m) => `<tr>
+    // 剪力、彎矩、變形圖：放在各構件（含續接點列）之最後一列下方
+    const DG = window.FormworkDiagrams;
+    const bmRow = (m, i) => {
+      if (!DG || (mem[i + 1] && mem[i + 1].key === m.key)) return '';
+      const src = res.members.find((x) => x.key === m.key) || m;
+      const fig = DG.figure(src);
+      return fig ? `<tr class="bm-row"><td colspan="9">${fig}</td></tr>` : '';
+    };
+    let html = mem.map((m, i) => `<tr>
         <td>${m.label}<br><span class="sub-cell">${m.tribLabel}，${m.supportLabel}</span></td>
         <td>${m.sec.name}</td><td>${fmt(m.L, 0)}</td><td>${fmt(m.w, 2)}</td>
         <td>${cell(m.bend, m.rb)}</td><td>${cell(m.shear, m.rv)}</td>
         <td>${m.splice ? '<span class="sub-cell">同上</span>' : `${fmt(m.delta, 2)} / ${fmt(m.deltaAllow, 2)} mm <span class="sub-cell">（${deflTxt(m)}）</span><br>${pct(m.rd)}`}</td>
         <td>${m.noLmax ? '<span class="sub-cell">見續接點</span>' : `${fmt(m.Lmax, 0)}<br><span class="sub-cell">${m.Lctrl}控制</span>`}</td>
-        <td>${TAG[worst([st(m.rb), st(m.rv), m.splice ? 'ok' : st(m.rd)])]}</td></tr>`).join('');
+        <td>${TAG[worst([st(m.rb), st(m.rv), m.splice ? 'ok' : st(m.rd)])]}</td></tr>${bmRow(m, i)}`).join('');
     mem.forEach((m) => items.push({ label: m.label, ratio: m.ratio, status: st(m.ratio),
       ctrl: [['彎矩', m.rb], ['剪力', m.rv], ...(m.splice ? [] : [['撓度', m.rd]])].reduce((a, b) => (b[1] > a[1] ? b : a))[0] }));
     const t = res.tie;
@@ -789,7 +797,6 @@
       }
     }
     $('designRows').innerHTML = html;
-    if (window.FormworkDiagrams) $('bmGrid').innerHTML = window.FormworkDiagrams.render(res.members);
 
     const overall = worst(items.map((x) => x.status));
     const badge = $('designBadge');

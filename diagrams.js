@@ -74,13 +74,20 @@
     return `<svg viewBox="0 0 ${W} ${y0 + 2}" class="bmsvg" xmlns="http://www.w3.org/2000/svg"><defs><marker id="bmArr" viewBox="0 0 6 6" refX="3" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L3 6 L6 0 z" fill="#2563eb"/></marker></defs>${out}</svg>`;
   }
 
+  const NOTE = { continuous: '以等跨三跨連續梁繪製', simple: '簡支梁', cantilever: '懸臂梁（左端固定）' };
+  const OK = /^(plywood|secondary|cantilever|primary|priCantilever)$/;
+  /** 單一構件之圖（不符合條件回傳空字串） */
+  function figure(m) {
+    if (!(m && m.sec && m.sec.E && m.sec.I && m.w > 0 && m.L > 0 && OK.test(m.key))) return '';
+    return `<figure class="bmfig"><figcaption>剪力、彎矩、變形圖：<b>${m.label}</b>（${NOTE[m.model] || ''}；彎矩畫於受拉側）</figcaption>${svg(m)}</figure>`;
+  }
   /** members：design 結果之構件（合板、次墊條、主墊條及端部懸臂） */
   function render(members) {
     const keep = members.filter((m) => m && m.sec && m.sec.E && m.sec.I && m.w > 0 && m.L > 0 && /^(plywood|secondary|cantilever|primary|priCantilever)$/.test(m.key));
     const note = { continuous: '以等跨三跨連續梁繪製', simple: '簡支梁', cantilever: '懸臂梁（左端固定）' };
     return keep.map((m) => `<figure class="bmfig"><figcaption><b>${m.label}</b>　${m.sec.name}<br><span class="sub-cell">${m.tribLabel}；${note[m.model] || ''}</span></figcaption>${svg(m)}</figure>`).join('');
   }
-  const api = { render, curves };
+  const api = { render, curves, figure };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FormworkDiagrams = api;
 })(typeof window !== 'undefined' ? window : globalThis);
