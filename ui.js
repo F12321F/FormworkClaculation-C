@@ -81,18 +81,18 @@
     // 出圖圖框：平面／立面／斷面圖每頁套 A4 圖框，右下角標題欄（依公司 A3 圖框之欄位配置等比縮小，205×25 → 145 mm 寬）
     const esc = (t) => String(t || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const val = (id) => { const e = document.getElementById(id); return e ? e.value.trim() : ''; };
-    const titleBlock = (f) => {
+    const titleBlock = (f, Wu = 205) => {
       // 單列標題欄（205×13.5）：Preliminary Design｜繪圖／校核／圖號等｜工程名稱｜客戶｜圖名
       const H = 13.5, R = H / 3;
       const T = (x, y, t, sz, o = '') => `<text x="${x}" y="${y}" font-size="${sz}" ${o}>${esc(t)}</text>`;
       const L = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
       const g0 = 45, c = [g0, g0 + 7, g0 + 20.3, g0 + 27.3, g0 + 40.3, g0 + 47.3, g0 + 59.8]; // 網格欄界
-      const pN = c[6], pC = pN + 40, pT = pC + 25; // 工程名稱、客戶、圖名欄起點
+      const rest = Wu - c[6], pN = c[6], pC = pN + rest * 0.4, pT = pC + rest * 0.25; // 工程名稱、客戶、圖名欄起點（拉滿圖框寬，剩餘寬度 4：2.5：3.5 分配）
       const lab = (x, row, zh, en) => T(x + .5, row * R + 1.9, zh, 1.35, 'font-weight="700"') + T(x + .5, row * R + 3.6, en, .9, 'fill="#555"');
       const v = (x, row, t, sz = 1.9) => T(x + .8, row * R + 3.2, t, sz, 'font-weight="700"');
       const big = (x0, zh, en, t) => T(x0 + .6, 2.1, zh, 1.4, 'font-weight="700"') + T(x0 + .6, 3.7, en, .95, 'fill="#555"') + T(x0 + 1.2, 10, t, 2.6, 'font-weight="700"');
-      return `<svg class="tb" viewBox="0 0 205 ${H}" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif"><g stroke="#000" stroke-width=".25" fill="none">`
-        + `<rect x="0" y="0" width="205" height="${H}"/>`
+      return `<svg class="tb" viewBox="0 0 ${Wu.toFixed(1)} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif"><g stroke="#000" stroke-width=".25" fill="none">`
+        + `<rect x="0" y="0" width="${Wu.toFixed(1)}" height="${H}"/>`
         + [c[0], c[1], c[4], c[5], c[6], pC, pT].map((x) => L(x, 0, x, H)).join('')
         + L(c[2], 0, c[2], R) + L(c[3], 0, c[3], R)
         + L(c[0], R, c[6], R) + L(c[0], 2 * R, c[6], 2 * R) + L(4, 11.2, 41, 11.2)
@@ -114,8 +114,9 @@
         const box = document.getElementById(id); if (!box) return;
         let fr = box.querySelector('.tframe');
         if (!fr) { fr = document.createElement('div'); fr.className = 'tframe print-only'; box.appendChild(fr); }
+        const Wu = (box.classList.contains('land') ? 276 : 189) / (145 / 205); // 標題欄拉滿圖框內寬（字高比例不變）
         fr.innerHTML = titleBlock({ project: val('projName'), client: val('projClient'), title: `${item ? item + ' ' : ''}${kind}${nm}`,
-          drawn: '', checked: '', date, scale: 'N/A', unit: 'mm', no: m ? `${m}-${k}` : '', rev: '' });
+          drawn: '', checked: '', date, scale: 'N/A', unit: 'mm', no: m ? `${m}-${k}` : '', rev: '' }, Wu);
       });
     };
     window.addEventListener('beforeprint', frames);

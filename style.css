@@ -441,8 +441,8 @@ body.fm-open { overflow: hidden; }
   #planBox, #elevBox, #sectBox { border: .35mm solid #000; padding: 2mm 2mm 0; box-sizing: border-box; position: relative; }
   #planBox .zoombox.tall, #elevBox .zoombox.tall, #sectBox .zoombox.tall { height: 246mm; }
   #planBox.land .zoombox.tall, #elevBox.land .zoombox.tall, #sectBox.land .zoombox.tall { height: 160mm; }
-  .tframe { display: flex !important; justify-content: flex-end; margin: 1mm -2mm 0; }
-  .tframe .tb { width: 145mm; height: auto; display: block; }
+  .tframe { display: block !important; margin: 1mm -2mm 0; }
+  .tframe .tb { width: 100%; height: auto; display: block; }
 }
 
 /* ---------- 剪力、彎矩、變形圖 ---------- */
