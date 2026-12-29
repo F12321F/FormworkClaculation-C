@@ -27,6 +27,31 @@
     sets.forEach((f) => mo.observe(f, { attributes: true, attributeFilter: ['hidden'] }));
     apply();
 
+    // 結果分頁：以 body class 切換（列印／PDF 預覽前暫時移除，輸出內容不變）
+    const rbar = document.getElementById('resTabs');
+    const RK = 'fw-resTab';
+    let rc = (() => { try { return localStorage.getItem(RK) || 'p'; } catch (e) { return 'p'; } })();
+    const rbtns = [...rbar.querySelectorAll('button[data-rt]')];
+    const rapply = () => {
+      ['p', 'lay', 'bom', 'chk', 'all'].forEach((k) => document.body.classList.toggle('rt-' + k, rc === k));
+      document.body.classList.add('rt-tabs');
+      rbtns.forEach((b) => b.classList.toggle('on', b.dataset.rt === rc));
+    };
+    rbar.addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-rt]');
+      if (!b) return;
+      rc = b.dataset.rt;
+      try { localStorage.setItem(RK, rc); } catch (err) { /* ignore */ }
+      rapply();
+    });
+    window.addEventListener('beforeprint', () => { document.body.classList.remove('rt-tabs'); setTimeout(() => document.body.classList.add('rt-tabs'), 0); });
+    rapply();
+    // 設計檢核分頁按鍵：同步檢核結果標記（OK／警示／NG）
+    const badge = document.getElementById('designBadge'), rb = document.getElementById('rtBadge');
+    const sync = () => { const k = (badge.className.match(/\b(ok|warn|ng)\b/) || [])[1]; rb.textContent = k ? { ok: 'OK', warn: '⚠', ng: 'NG' }[k] : ''; rb.className = 'rt-badge ' + badge.className.replace(/\bbadge\b/, ''); };
+    new MutationObserver(sync).observe(badge, { childList: true, characterData: true, subtree: true, attributes: true });
+    sync();
+
     // 計算依據視窗
     const fm = document.getElementById('formula');
     const open = (v) => { fm.classList.toggle('open', v); document.body.classList.toggle('fm-open', v); };

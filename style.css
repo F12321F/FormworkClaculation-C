@@ -386,3 +386,22 @@ details.hint-d[open] > summary { margin-bottom: .2rem; }
 #formula.open { display: block; position: fixed; inset: 5vh 50% auto auto; transform: translateX(50%); width: min(900px, 92vw); max-height: 88vh; overflow: auto; z-index: 60; box-shadow: 0 0 0 100vmax rgba(15,23,42,.45), 0 10px 30px rgba(0,0,0,.3); }
 body.fm-open { overflow: hidden; }
 @media print { .tabbar, #btnFormula { display: none !important; } #formula { display: none !important; } }
+
+/* ---------- 結果分頁 ---------- */
+.res-tabs { margin: 0; padding: .6rem .2rem 0; }
+.rt-badge:empty { display: none; }
+.rt-badge { font-size: .75rem; padding: .05rem .45rem; border-radius: 999px; margin-left: .2rem; background: #e2e8f0; color: #334155; }
+@media screen {
+  body.rt-tabs:not(.rt-p):not(.rt-all) #results, body.rt-tabs:not(.rt-p):not(.rt-all) #chartCard { display: none; }
+  body.rt-tabs.rt-p #layoutCard, body.rt-tabs.rt-chk #layoutCard { display: none; }
+  body.rt-tabs:not(.rt-chk):not(.rt-all) #design { display: none; }
+  body.rt-tabs.rt-lay #bomHead, body.rt-tabs.rt-lay #layoutCard > .table-wrap { display: none; }
+  body.rt-tabs.rt-bom #layoutCard > h2, body.rt-tabs.rt-bom #layoutCard > .hint, body.rt-tabs.rt-bom #layoutCard > .draw-grid,
+  body.rt-tabs.rt-bom #layoutCard > .legend, body.rt-tabs.rt-bom #layoutNotes { display: none; }
+  body.rt-tabs.rt-bom #bomHead { margin-top: 0; font-size: 1.15rem; }
+}
+@media print { .res-tabs { display: none !important; } }
+.rt-badge.ok { background: #dcfce7; color: #15803d; }
+.rt-badge.warn { background: #fef3c7; color: #b45309; }
+.rt-badge.ng { background: #fee2e2; color: #b91c1c; }
+.tabbar button.on .rt-badge { background: #fff; }

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>模板側壓力計算及設計（柱／牆）</title>
-  <link rel="stylesheet" href="style.css?v=202612290634" />
+  <link rel="stylesheet" href="style.css?v=202612290637" />
 </head>
 <body>
   <header class="topbar">
@@ -302,6 +302,15 @@
       <div id="errors" class="errors" hidden></div>
     </section>
 
+    <!-- ======================= 結果分頁 ======================= -->
+    <div class="tabbar wide res-tabs" id="resTabs" role="tablist">
+      <button type="button" data-rt="p" class="on">側壓力</button>
+      <button type="button" data-rt="lay">配置圖</button>
+      <button type="button" data-rt="bom">材料數量表</button>
+      <button type="button" data-rt="chk">設計檢核 <span id="rtBadge" class="rt-badge"></span></button>
+      <button type="button" data-rt="all" class="all">全部展開</button>
+    </div>
+
     <!-- ======================= 側壓力 ======================= -->
     <section class="card" id="results">
       <h2>側壓力計算結果</h2>
@@ -415,14 +424,14 @@
     <div class="pv-hint">雙指縮放或按 ＋／－ 檢視；分頁以實際列印為準。</div>
     <iframe id="pvFrame" title="PDF 預覽"></iframe>
   </div>
-  <script src="calc.js?v=202612290634"></script>
-  <script src="materials.js?v=202612290634"></script>
-  <script src="design.js?v=202612290634"></script>
-  <script src="layout.js?v=202612290634"></script>
-  <script src="draw.js?v=202612290634"></script>
-  <script src="zoom.js?v=202612290634"></script>
-  <script src="watermark.js?v=202612290634"></script>
-  <script src="ui.js?v=202612290634"></script>
-  <script src="app.js?v=202612290634"></script>
+  <script src="calc.js?v=202612290637"></script>
+  <script src="materials.js?v=202612290637"></script>
+  <script src="design.js?v=202612290637"></script>
+  <script src="layout.js?v=202612290637"></script>
+  <script src="draw.js?v=202612290637"></script>
+  <script src="zoom.js?v=202612290637"></script>
+  <script src="watermark.js?v=202612290637"></script>
+  <script src="ui.js?v=202612290637"></script>
+  <script src="app.js?v=202612290637"></script>
 </body>
 </html>
