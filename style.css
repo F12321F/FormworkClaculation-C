@@ -366,3 +366,23 @@ code { font-size: .9em; }
 .drawing .bbfoot { fill: #b45309; stroke: #451a03; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .drawing .bbfoot.wedge { fill: #d6a35c; }
 .drawing .bbfoot.screw { fill: #78716c; }
+
+/* ---------- 輸入分頁（按鍵切換） ---------- */
+.tabbar { display: flex; flex-wrap: wrap; gap: .4rem; margin: 0 0 .8rem; }
+.tabbar button { border: 1px solid #93c5fd; background: #fff; color: #1e3a8a; border-radius: 999px; padding: .35rem .95rem; font-size: .92rem; cursor: pointer; }
+.tabbar button:hover { background: #eff6ff; }
+.tabbar button.on { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 700; }
+.tabbar button.all { margin-left: auto; border-style: dashed; color: #475569; border-color: #cbd5e1; }
+.tabbar button.all.on { background: #475569; border-color: #475569; color: #fff; }
+.input-grid > fieldset.tab-off { display: none; }
+details.hint-d { margin: .3rem 0 .4rem; }
+details.hint-d > summary { cursor: pointer; color: #2563eb; font-size: .82rem; list-style: none; display: inline-block; }
+details.hint-d > summary::before { content: 'ⓘ '; }
+details.hint-d[open] > summary { margin-bottom: .2rem; }
+.ghost-btn { border: 1px solid #93c5fd; background: #fff; color: #1e3a8a; border-radius: 8px; padding: .45rem .9rem; cursor: pointer; font-size: .95rem; margin-right: .4rem; }
+#formula .ghost-btn { color: #334155; border-color: #cbd5e1; margin: 0; }
+/* 計算依據：視窗 */
+#formula { display: none; }
+#formula.open { display: block; position: fixed; inset: 5vh 50% auto auto; transform: translateX(50%); width: min(900px, 92vw); max-height: 88vh; overflow: auto; z-index: 60; box-shadow: 0 0 0 100vmax rgba(15,23,42,.45), 0 10px 30px rgba(0,0,0,.3); }
+body.fm-open { overflow: hidden; }
+@media print { .tabbar, #btnFormula { display: none !important; } #formula { display: none !important; } }
