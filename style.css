@@ -254,6 +254,7 @@ code { font-size: .9em; }
   #planBox, #elevBox, #sectBox { break-before: page; break-inside: avoid; }
   #planBox .zoombox.tall, #elevBox .zoombox.tall, #sectBox .zoombox.tall { height: 248mm; }
   @page land { size: A4 landscape; margin: 10mm; }
+  @page dsg { size: A4 portrait; margin: 10mm; } /* 設計檢核：具名頁面，強制自新頁開始 */
   @supports (page: land) { /* 寬圖自動改 A4 橫向（不支援具名頁面之瀏覽器維持直向） */
     #planBox.land, #elevBox.land, #sectBox.land { page: land; width: 277mm; max-width: none; }
     #layoutCard:has(#sectBox.land) .legend { page: land; } /* 圖例與斷面圖同頁 */
@@ -471,7 +472,7 @@ body.fm-open { overflow: hidden; }
 .bm-row figcaption { font-size: .82rem; color: var(--muted); }
 /* PDF：設計檢核（含剪力、彎矩、變形圖）接在配置圖之後，A4 直式 */
 @media print {
-  #design { display: block !important; break-before: page; page: auto; border: 0; padding: 0; }
+  #design { display: block !important; break-before: page !important; page: dsg; border: 0; padding: 0; }
   #design h2 { font-size: 11pt; }
   #design .dtable { font-size: 7pt; width: 100%; }
   #design .dtable td, #design .dtable th { padding: .4mm 1mm; line-height: 1.25; }

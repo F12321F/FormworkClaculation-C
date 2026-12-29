@@ -136,6 +136,8 @@
       #planBox::before { content: '— 第 2 頁（平面圖）—'; } #elevBox::before { content: '— 第 3 頁（立面圖）—'; } #sectBox::before { content: '— 第 4 頁（斷面圖）—'; }
       #planBox.land::before { content: '— 第 2 頁（平面圖，A4 橫向，預覽縮小顯示）—'; } #elevBox.land::before { content: '— 第 3 頁（立面圖，A4 橫向，預覽縮小顯示）—'; } #sectBox.land::before { content: '— 第 4 頁（斷面圖，A4 橫向，預覽縮小顯示）—'; }
       #planBox.land, #elevBox.land, #sectBox.land { width: auto; }
+      #design { position: relative; margin-top: 14mm; }
+      #design::before { content: '— 第 5 頁起（設計檢核，另起新頁）—'; position: absolute; top: -10mm; left: 0; right: 0; border-top: 2px dashed #888; text-align: center; font-size: 9pt; color: #666; padding-top: 1mm; }
       #planBox.land .zoombox.tall, #elevBox.land .zoombox.tall, #sectBox.land .zoombox.tall { height: 118mm; }`;
     head.appendChild(st);
     const f = $('pvFrame');
