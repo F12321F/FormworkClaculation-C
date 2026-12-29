@@ -21,7 +21,7 @@
     const t1 = L / 3.2, t2 = L / 5.3; // 兩組圖樣尺寸（不成整數比，避免單一週期）
     const fs = L / 95;
     const cover = `x="${x - L * 2}" y="${y - L * 2}" width="${L * 5 + w}" height="${L * 5 + h}"`;
-    const msg = text || 'SUCOOT 實固股份有限公司';
+    const msg = text || '';
     const defs = `<defs>
       <pattern id="${id}a" patternUnits="userSpaceOnUse" width="${t1}" height="${t1 * 0.62}" patternTransform="rotate(-24)">
         <image href="${LOGO}" x="${t1 * 0.08}" y="${t1 * 0.12}" width="${t1 * 0.84}" height="${t1 * 0.84 * AR}"/>
@@ -31,8 +31,8 @@
         <image href="${LOGO}" x="0" y="${t2 * 0.2}" width="${t2 * 0.7}" height="${t2 * 0.7 * AR}"/>
       </pattern>
       <pattern id="${id}c" patternUnits="userSpaceOnUse" width="${fs * (msg.length * 1.1 + 40)}" height="${fs * 5.5}" patternTransform="rotate(-24)">
-        <text x="0" y="${fs * 1.2}" font-size="${fs}" fill="#1b1462" font-family="sans-serif">${msg} · ${NF}</text>
-        <text x="${fs * 17}" y="${fs * 4}" font-size="${fs * 0.8}" fill="#1b1462" font-family="sans-serif">${NF} · ${msg}</text>
+        <text x="0" y="${fs * 1.2}" font-size="${fs}" fill="#1b1462" font-family="sans-serif">${msg ? msg + ' · ' : ''}${NF}</text>
+        <text x="${fs * 17}" y="${fs * 4}" font-size="${fs * 0.8}" fill="#1b1462" font-family="sans-serif">${NF}${msg ? ' · ' + msg : ''}</text>
       </pattern>
       <pattern id="${id}d" patternUnits="userSpaceOnUse" width="${fs * 62}" height="${fs * 22}" patternTransform="rotate(-24)">
         <text x="0" y="${fs * 4}" font-size="${fs * 3.2}" font-weight="700" fill="#b91c1c" font-family="sans-serif">非正式圖面 · NOT FOR CONSTRUCTION</text>
@@ -59,8 +59,7 @@
     const tile = `<svg xmlns="http://www.w3.org/2000/svg" width="420" height="300"><g transform="rotate(-22 210 150)" opacity=".9">
       <image href="${LOGO}" x="40" y="60" width="230" height="${230 * AR}"/>
       <image href="${LOGO}" x="250" y="190" width="140" height="${140 * AR}"/>
-      <text x="30" y="160" font-size="11" fill="#1b1462" font-family="sans-serif">SUCOOT 實固股份有限公司</text>
-      <text x="30" y="176" font-size="10" fill="#1b1462" font-family="sans-serif">僅供參考 · 非正式圖面 · NOT FOR CONSTRUCTION</text></g></svg>`;
+      <text x="30" y="166" font-size="10" fill="#1b1462" font-family="sans-serif">僅供參考 · 非正式圖面 · NOT FOR CONSTRUCTION</text></g></svg>`;
     d.style.backgroundImage = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(tile)}")`;
     document.body.appendChild(d);
   }

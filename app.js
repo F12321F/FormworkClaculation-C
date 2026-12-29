@@ -22,7 +22,7 @@
   };
   const wmText = () => {
     const n = (document.getElementById('projName') || {}).value || '';
-    return `SUCOOT 實固股份有限公司${n ? ' · ' + n : ''} · ${reportId()}`;
+    return `${n ? n + ' · ' : ''}${reportId()}`; // 浮水印文字不含公司名稱（另加註非正式圖面字樣）
   };
   const Z = window.FormworkZoom;
 
