@@ -1183,8 +1183,8 @@
       const K = L.corner, nl = L.levels;
       items.push({ key: 'rectConn', name: '矩形連接器', spec: '200×200（蜂巢鋼直角轉向）', qty: K.connectors * nl, unit: '個', note: `每層 ${K.connectors} 個（2 組 L 之直角）` });
       items.push({ key: 'rectConnBolt', name: '蜂巢鋼螺栓組（矩形連接器）', spec: M.BASEBEAM_SPLICE.spec, qty: K.bolts * nl, unit: '組', note: '每個連接器每面 4 組' });
-      items.push({ key: 'diagSeat', name: '斜拉桿座', spec: '扁方管 60×45×4t L75＋底板 200×10t／直立板／中央三角肋板／45° 斜板 10t', qty: K.seats * nl, unit: '個', note: `每層 ${K.seats} 個（斜拉角每角 2 個）；插入蜂巢鋼中央縫，插銷鎖小孔（X 向距自由端 ${K.geo.dX}、Y 向 ${K.geo.dY}，避開加勁板所在小孔），螺桿穿底板長槽、直立板開口與斜板長孔，角度可微調（本配置與蜂巢鋼夾 ${K.geo.deg}°），閃封板與加勁板${K.tbShift ? `；角隅上頂樑（X 向面第 1 支）內移 ${K.tbShift} mm 讓螺桿通過` : ''}${K.rodOk ? '' : '；<span class="bom-red">螺桿淨距不足，請調整蜂巢鋼長度或角隅上頂樑位置</span>'}` });
-      items.push({ key: 'diagSeatPin', name: '六角頭插銷組（斜拉桿座）', spec: '六角插銷', qty: K.pins * nl, unit: '組', note: '每個斜拉桿座 1 組' });
+      items.push({ key: 'diagSeat', name: '斜拉桿座', spec: 'Angle Bracket：方管 60×40 L80＋底板 140.5×125×6t／直立板／三角肋板 ×2／45° 斜板 6t（全高 125）', qty: K.seats * nl, unit: '個', note: `每層 ${K.seats} 個（斜拉角每角 2 個）；插入蜂巢鋼中央縫，插銷鎖小孔（X 向距自由端 ${K.geo.dX}、Y 向 ${K.geo.dY}，避開加勁板所在小孔），螺桿穿底板長槽、直立板開口與斜板長孔，角度可微調（本配置與蜂巢鋼夾 ${K.geo.deg}°），閃封板與加勁板${K.tbShift ? `；角隅上頂樑（X 向面第 1 支）內移 ${K.tbShift} mm 讓螺桿通過` : ''}${K.rodOk ? '' : '；<span class="bom-red">螺桿淨距不足，請調整蜂巢鋼長度或角隅上頂樑位置</span>'}` });
+      items.push({ key: 'diagSeatPin', name: '六角頭插銷組（斜拉桿座）', spec: '六角插銷＋髮夾', qty: K.pins * nl, unit: '組', note: '每個斜拉桿座 1 組' });
       items.push({ key: 'cornerRod', name: `角隅斜拉螺桿${o.tieOpt ? ` ${o.tieOpt.code} ${o.tieOpt.thread} Ø${o.tieOpt.dia}` : '（五分）'}`, spec: `長度不拘，夠長可鎖即可（約 ${K.rodLen} mm 以上）`, qty: K.rods * nl, unit: '支', note: `每層 ${K.rods} 支，對穿兩個斜拉桿座；連接器與斜拉角方向不拘` });
       if (K.chans) {
         items.push({ key: 'cornerChan', name: '槽鋼', spec: `75×40×5×7 L${K.chanLen}`, qty: K.chans, unit: '支', note: `直立，開口朝外：兩自由角各 2 支（鎖 X、Y 向蜂巢鋼自由端端板）＋兩矩形連接器角各 1 支，鎖每層主墊條，防移模／吊模時主墊條間距跑掉；長度涵蓋第 1～${nl} 層（距底 ${Math.round(L.priZ[0])}～${Math.round(L.priZ[nl - 1])}），依層距鑽孔` });

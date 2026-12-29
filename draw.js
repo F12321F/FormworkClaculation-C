@@ -170,26 +170,26 @@
     svg += Ci(xp, yc, 10.5, 'seat90hole'); // Ø21 孔（斜撐插銷）
     return { svg, pin: [xp, yc] };
   }
-  /** 斜拉桿座 Triangle Plate（俯視；外形依公司 2D 圖塊，開孔暫依舊 3D 模型等比例）：u 沿蜂巢鋼軸、v 自插銷向外，插銷為原點；T(u, v) → 圖面座標
-   *  扁方管 60×45 長 75（v −35～40，插入蜂巢鋼縫，插銷 Ø22 距外緣 40）、底板 200×10（u −150～50）、直立板 10t（v 40～240）、
-   *  中央三角肋板、45° 斜板 10t（內緣 u + v = 100）；螺桿過外緣點 (ue, 40)、與蜂巢鋼軸夾 th；盤帽 WN-92P 底板貼斜板、頭部活動式隨螺桿轉向 */
+  /** 斜拉桿座 Angle Bracket（俯視；依公司 3D 圖塊，板厚 6、全高 125）：u 沿蜂巢鋼軸、v 自插銷向外，插銷為原點；T(u, v) → 圖面座標
+   *  方管 60×40 長 80（v −40～40，插入蜂巢鋼縫，插銷孔 Ø21 距外緣 40）、底板 140.5×6（u −110.5～30）、直立板 6t（u −65.5～−59.5，v 46～135.5）、
+   *  三角肋板 2 片（上下兩側）、45° 斜板 6t（內面 u + v = 76）；螺桿過外緣點 (ue, 40)、與蜂巢鋼軸夾 th；盤帽 WN-92P 底板貼斜板、頭部活動式隨螺桿轉向 */
   function diagSeat(T, ue, th) {
     const q = (pts, cls) => poly(pts.map(([u, v]) => T(u, v)), cls), rc = (u0, u1, v0, v1, cls) => q([[u0, v0], [u1, v0], [u1, v1], [u0, v1]], cls);
-    const DS = FL.DIAG_SEAT, S2 = (qq, n) => [(n + qq) / Math.SQRT2, (n - qq) / Math.SQRT2];
-    let s = rc(-30, 30, -35, 40, 'diagseat tube'); // 扁方管（插入縫）
-    s += q([[-140, 50], [50, 50], [-140, 240]], 'diagseat rib'); // 中央三角肋板
-    s += rc(-150, 50, 40, 50, 'diagseat'); // 底板
-    s += rc(-150, -140, 50, 240, 'diagseat'); // 直立板
-    s += q([[-140, 240], [50, 50], [57.05, 57.05], [-132.95, 247.05]], 'diagseat'); // 45° 斜板（板厚 10 向外）
+    const DS = FL.DIAG_SEAT, S2 = (qq, n) => [(n + qq) / Math.SQRT2, (n - qq) / Math.SQRT2], k6 = 6 / Math.SQRT2;
+    let s = rc(-30, 30, -40, 40, 'diagseat tube'); // 方管（插入縫）
+    s += q([[-59.5, 46], [30, 46], [-59.5, 135.5]], 'diagseat rib'); // 三角肋板（上下兩片，俯視重疊）
+    s += rc(-110.5, 30, 40, 46, 'diagseat'); // 底板
+    s += rc(-65.5, -59.5, 46, 135.5, 'diagseat'); // 直立板
+    s += q([[-65.5, 141.5], [30, 46], [30 + k6, 46 + k6], [-65.5 + k6, 141.5 + k6]], 'diagseat'); // 45° 斜板（板厚 6 向外）
     s += q([S2(DS.slot[0], DS.ni), S2(DS.slot[1], DS.ni), S2(DS.slot[1], DS.no), S2(DS.slot[0], DS.no)], 'diagseat slot'); // 斜板長孔（寬 25）
-    { const pp = T(0, 0); s += Ci(pp[0], pp[1], 11, 'seat90hole'); } // 插銷 Ø22
+    { const pp = T(0, 0); s += Ci(pp[0], pp[1], 10.5, 'seat90hole'); } // 插銷孔 Ø21
     const c = Math.cos(th), sn = Math.sin(th), no = DS.no, tc = (no - (ue + 40) / Math.SQRT2) / ((c + sn) / Math.SQRT2);
     const h = [ue + c * tc, 40 + sn * tc], P = (a, w) => [h[0] + c * a - sn * w, h[1] + sn * a + c * w];
     const R2 = Math.SQRT2, F = (a, w) => [h[0] + (a + w) / R2, h[1] + (a - w) / R2]; // 沿斜板外面法向 a、斜向 w
     s += q([F(3, -59), F(13, -59), F(13, 59), F(3, 59)], 'nut'); // 盤帽 WN-92P 底板 118×10（自貼合面 3～13）
     s += q([F(13, -40), P(57, -20), P(57, 20), F(13, 40)], 'nut cone'); // 錐座（頭部活動式，隨螺桿轉向）
     s += q([P(57, -56), P(87, -56), P(87, 56), P(57, 56)], 'nut'); // 翼形頭 57～87、寬 112
-    return { svg: s, end: T(...P(90, 0)), mid: T(-45, 145) };
+    return { svg: s, end: T(...P(90, 0)), mid: T(-30, 110) };
   }
   /** 上頂樑斷面 C 135×50（腹板沿深度方向，翼板貼合板與蜂巢鋼；板厚放大示意） */
   function tbSec(x, y, w, h, cls = 'sec') {
