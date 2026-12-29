@@ -93,7 +93,7 @@
     const coefPrimary = SUPPORT[p.primarySupport] || coef;
     const add = (key, label, sec, w, L, tribLabel, c = coef, dOverride) => {
       const defl = dOverride || (key === 'plywood' ? deflPly : deflSteel);
-      members.push({ key, label, sec, tribLabel, supportLabel: c.label, defl, ...checkBeam(w, L, sec, c, defl) });
+      members.push({ key, label, sec, tribLabel, supportLabel: c.label, model: Object.keys(SUPPORT).find((k) => SUPPORT[k] === c) || 'continuous', defl, ...checkBeam(w, L, sec, c, defl) });
     };
 
     // 合板：取 1 m 寬板帶，跨距 = 次墊條間距

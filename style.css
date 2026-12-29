@@ -444,3 +444,24 @@ body.fm-open { overflow: hidden; }
   .tframe { display: flex !important; justify-content: flex-end; margin: 1mm -2mm 0; }
   .tframe .tb { width: 145mm; height: auto; display: block; }
 }
+
+/* ---------- 剪力、彎矩、變形圖 ---------- */
+.bm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: .8rem; }
+.bmfig { margin: 0; border: 1px solid var(--border); border-radius: 8px; padding: .5rem .6rem; background: #fff; }
+.bmfig figcaption { font-size: .9rem; margin-bottom: .2rem; }
+.bmsvg { width: 100%; height: auto; display: block; }
+.bmsvg text { font-family: inherit; }
+.bm-beam { stroke: #334155; stroke-width: 4; }
+.bm-load { stroke: #2563eb; stroke-width: 1; }
+.bm-sup { fill: #fff; stroke: #334155; stroke-width: 1.2; }
+.bm-fix { fill: #94a3b8; stroke: #334155; }
+.bm-axis { stroke: #334155; stroke-width: 1; }
+.bm-area { stroke-width: 1.4; }
+.bm-area.v { fill: rgba(22,163,74,.18); stroke: #15803d; }
+.bm-area.m { fill: rgba(37,99,235,.18); stroke: #1d4ed8; }
+.bm-area.d { fill: rgba(234,88,12,.15); stroke: #c2410c; }
+.bm-t { font-size: 10px; fill: #475569; }
+.bm-n { font-size: 11px; font-weight: 700; fill: #0f172a; }
+.bm-u { font-size: 9.5px; fill: #64748b; }
+.bm-v { font-size: 10px; font-weight: 700; fill: #0f172a; }
+.bm-max { font-size: 9.5px; fill: #64748b; }

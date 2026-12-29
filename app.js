@@ -173,7 +173,7 @@
   function clearAll(msg) {
     const e = $('errors'); e.hidden = false; e.innerHTML = msg;
     ['pmax', 'pmaxTf', 'governs', 'formulaUsed'].forEach((id) => { $(id).textContent = id.startsWith('pmax') ? '—' : ''; });
-    ['summary', 'detail', 'notes', 'chart', 'elev', 'plan', 'sect', 'bom', 'layoutNotes', 'designRows', 'designNotes', 'sectionRows'].forEach((id) => { $(id).innerHTML = ''; });
+    ['summary', 'detail', 'notes', 'chart', 'elev', 'plan', 'sect', 'bom', 'layoutNotes', 'designRows', 'designNotes', 'sectionRows', 'bmGrid'].forEach((id) => { $(id).innerHTML = ''; });
     $('designBadge').textContent = ''; $('designBadge').className = 'badge';
   }
 
@@ -789,6 +789,7 @@
       }
     }
     $('designRows').innerHTML = html;
+    if (window.FormworkDiagrams) $('bmGrid').innerHTML = window.FormworkDiagrams.render(res.members);
 
     const overall = worst(items.map((x) => x.status));
     const badge = $('designBadge');
