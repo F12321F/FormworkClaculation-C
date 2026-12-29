@@ -8,13 +8,16 @@
     const sets = [...document.querySelectorAll('#inputs fieldset[data-tab]')];
     const btns = [...bar.querySelectorAll('button[data-tab]')];
     let cur = (() => { try { return localStorage.getItem(KEY + '2') || 'struct'; } catch (e) { return 'struct'; } })();
-    const visible = (t) => sets.some((f) => f.dataset.tab === t && !f.hidden);
+    const wide = window.matchMedia('(min-width: 1200px)');
+    const visible = (t) => (t === 'res' || t === 'chart') ? wide.matches : sets.some((f) => f.dataset.tab === t && !f.hidden);
     const apply = () => {
       btns.forEach((b) => { if (b.dataset.tab !== 'all') b.hidden = !visible(b.dataset.tab); });
       if (cur !== 'all' && !visible(cur)) cur = 'struct';
       btns.forEach((b) => b.classList.toggle('on', b.dataset.tab === cur));
       sets.forEach((f) => f.classList.toggle('tab-off', cur !== 'all' && f.dataset.tab !== cur));
       document.getElementById('inputs').classList.toggle('in-all', cur === 'all');
+      document.body.classList.toggle('in-res', cur === 'res');
+      document.body.classList.toggle('in-chart', cur === 'chart');
     };
     bar.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-tab]');
@@ -24,6 +27,7 @@
       apply();
     });
     // 柱／牆切換時，fieldset 的 hidden 會被程式改變：同步分頁按鍵
+    wide.addEventListener('change', apply);
     const mo = new MutationObserver(apply);
     sets.forEach((f) => mo.observe(f, { attributes: true, attributeFilter: ['hidden'] }));
     apply();
@@ -33,10 +37,10 @@
     const RK = 'fw-resTab';
     let rc = (() => { try { return localStorage.getItem(RK) || 'p'; } catch (e) { return 'p'; } })();
     const rbtns = [...rbar.querySelectorAll('button[data-rt]')];
-    const wide = window.matchMedia('(min-width: 1200px)');
     const rapply = () => {
-      if (wide.matches && rc === 'p') rc = 'lay';
-      ['p', 'lay', 'bom', 'chk', 'all'].forEach((k) => document.body.classList.toggle('rt-' + k, rc === k));
+      if (rc === 'lay') rc = 'plan';
+      if (wide.matches && rc === 'p') rc = 'plan';
+      ['p', 'plan', 'elev', 'sect', 'bom', 'chk', 'all'].forEach((k) => document.body.classList.toggle('rt-' + k, rc === k));
       document.body.classList.add('rt-tabs');
       rbtns.forEach((b) => b.classList.toggle('on', b.dataset.rt === rc));
     };
@@ -55,6 +59,24 @@
     const sync = () => { const k = (badge.className.match(/\b(ok|warn|ng)\b/) || [])[1]; rb.textContent = k ? { ok: 'OK', warn: '⚠', ng: 'NG' }[k] : ''; rb.className = 'rt-badge ' + badge.className.replace(/\bbadge\b/, ''); };
     new MutationObserver(sync).observe(badge, { childList: true, characterData: true, subtree: true, attributes: true });
     sync();
+
+    // 摘要條（寬螢幕右側上方）：Pmax、控制公式、檢核結果、淨澆置高度；點擊開啟左欄「側壓力結果」
+    const strip = document.getElementById('sumStrip');
+    const tx = (id) => { const e = document.getElementById(id); return e ? e.textContent.trim() : ''; };
+    const draw = () => {
+      const gv = document.getElementById('governs');
+      strip.innerHTML = `<span class="ss-k">P<sub>max</sub></span><span class="ss-p">${tx('pmaxTf')} <small>ton/m²</small></span>`
+        + `<span class="ss-k">${tx('pmax')} kPa</span>`
+        + (gv && gv.textContent.trim() ? `<span class="${gv.className}">${gv.textContent.trim()}</span>` : '')
+        + (badge.textContent.trim() ? `<span class="${badge.className}">模板檢核：${badge.textContent.trim()}</span>` : '')
+        + `<span class="ss-k">淨澆置高度 ${tx('hnet')} m・模板高 ${tx('hform')} m</span>`
+        + '<span class="ss-more">側壓力結果 ›</span>';
+    };
+    let tm = 0;
+    const later = () => { clearTimeout(tm); tm = setTimeout(draw, 30); };
+    ['pmaxTf', 'governs', 'designBadge', 'hnet'].forEach((id) => { const e = document.getElementById(id); if (e) new MutationObserver(later).observe(e, { childList: true, characterData: true, subtree: true, attributes: true }); });
+    strip.addEventListener('click', () => { const b = bar.querySelector('button[data-tab=res]'); if (b) b.click(); });
+    draw();
 
     // 計算依據視窗
     const fm = document.getElementById('formula');
