@@ -9,7 +9,7 @@
     const btns = [...bar.querySelectorAll('button[data-tab]')];
     let cur = (() => { try { return localStorage.getItem(KEY + '2') || 'struct'; } catch (e) { return 'struct'; } })();
     const wide = window.matchMedia('(min-width: 1200px)');
-    const visible = (t) => (t === 'res' || t === 'chart') ? wide.matches : sets.some((f) => f.dataset.tab === t && !f.hidden);
+    const visible = (t) => (t === 'res' || t === 'chart') ? true : sets.some((f) => f.dataset.tab === t && !f.hidden);
     const apply = () => {
       btns.forEach((b) => { if (b.dataset.tab !== 'all') b.hidden = !visible(b.dataset.tab); });
       if (cur !== 'all' && !visible(cur)) cur = 'struct';
@@ -35,12 +35,12 @@
     // 結果分頁：以 body class 切換（列印／PDF 預覽前暫時移除，輸出內容不變）
     const rbar = document.getElementById('resTabs');
     const RK = 'fw-resTab';
-    let rc = (() => { try { return localStorage.getItem(RK) || 'p'; } catch (e) { return 'p'; } })();
+    let rc = (() => { try { return localStorage.getItem(RK) || 'plan'; } catch (e) { return 'plan'; } })();
     const rbtns = [...rbar.querySelectorAll('button[data-rt]')];
     const rapply = () => {
       if (rc === 'lay') rc = 'plan';
-      if (wide.matches && rc === 'p') rc = 'plan';
-      ['p', 'plan', 'elev', 'sect', 'bom', 'chk', 'all'].forEach((k) => document.body.classList.toggle('rt-' + k, rc === k));
+      if (rc === 'p') rc = 'plan';
+      ['plan', 'elev', 'sect', 'bom', 'chk', 'all'].forEach((k) => document.body.classList.toggle('rt-' + k, rc === k));
       document.body.classList.add('rt-tabs');
       rbtns.forEach((b) => b.classList.toggle('on', b.dataset.rt === rc));
     };
@@ -60,7 +60,7 @@
     new MutationObserver(sync).observe(badge, { childList: true, characterData: true, subtree: true, attributes: true });
     sync();
 
-    // 摘要條（寬螢幕右側上方）：Pmax、控制公式、檢核結果、淨澆置高度；點擊開啟左欄「側壓力結果」
+    // 摘要條（配置圖分頁上方）：Pmax、控制公式、檢核結果、淨澆置高度；點擊開啟左欄「側壓力結果」
     const strip = document.getElementById('sumStrip');
     const tx = (id) => { const e = document.getElementById(id); return e ? e.textContent.trim() : ''; };
     const draw = () => {
@@ -75,7 +75,7 @@
     let tm = 0;
     const later = () => { clearTimeout(tm); tm = setTimeout(draw, 30); };
     ['pmaxTf', 'governs', 'designBadge', 'hnet'].forEach((id) => { const e = document.getElementById(id); if (e) new MutationObserver(later).observe(e, { childList: true, characterData: true, subtree: true, attributes: true }); });
-    strip.addEventListener('click', () => { const b = bar.querySelector('button[data-tab=res]'); if (b) b.click(); });
+    strip.addEventListener('click', () => { const b = bar.querySelector('button[data-tab=res]'); if (b) b.click(); if (!wide.matches) document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     draw();
 
     // 出圖圖框：平面／立面／斷面圖每頁套 A4 圖框，右下角標題欄（依公司 A3 圖框之欄位配置等比縮小，205×25 → 145 mm 寬）
