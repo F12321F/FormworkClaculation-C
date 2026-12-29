@@ -405,3 +405,16 @@ body.fm-open { overflow: hidden; }
 .rt-badge.warn { background: #fef3c7; color: #b45309; }
 .rt-badge.ng { background: #fee2e2; color: #b91c1c; }
 .tabbar button.on .rt-badge { background: #fff; }
+
+/* ---------- 寬螢幕：輸入（左）＋側壓力結果（中）＋分佈圖（右），其餘全寬 ---------- */
+@media screen and (min-width: 1200px) {
+  main { grid-template-columns: minmax(400px, 1.15fr) 1fr 1fr; max-width: 1800px; }
+  #inputs { grid-column: 1; grid-row: 1; }
+  #results { grid-column: 2; grid-row: 1; }
+  #chartCard { grid-column: 3; grid-row: 1; }
+  #resTabs { grid-row: 2; }
+  #results, #chartCard { align-self: start; display: block !important; }
+  #inputs .input-grid { columns: 1; }
+  .rt-narrow { display: none; }
+}
+#inputs:not(.in-all) .input-grid { columns: 1; max-width: 640px; }
