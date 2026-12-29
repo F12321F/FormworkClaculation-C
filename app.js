@@ -119,6 +119,7 @@
   const pvFit = () => { const d = pvDoc(); if (!d || !d.body) return; d.body.style.zoom = 1; const w = d.body.offsetWidth + 24; pvSet(Math.min(1.5, $('pvFrame').clientWidth / w)); };
   let printVb = null;
   function openPreview() {
+    if (dirty) update(true);
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // 觸發 change，先完成延遲中的重算
     window.dispatchEvent(new Event('beforeprint'));
     const clone = document.documentElement.cloneNode(true);
@@ -179,7 +180,11 @@
     $('designBadge').textContent = ''; $('designBadge').className = 'badge';
   }
 
-  function update() {
+  // 計算模式：自動計算（改輸入即重算）或手動（按「輸入確定」才計算、產生圖面）
+  let dirty = false;
+  const autoCalc = () => $('autoCalc').checked;
+  const setDirty = (v) => { dirty = v; document.body.classList.toggle('calc-dirty', v); $('calcState').textContent = v ? '輸入已變更，按「輸入確定」重新計算' : ''; };
+  function update(full = true) {
     const element = elementType();
     const isWall = element === 'wall';
     document.body.classList.toggle('is-wall', isWall); // 列印版面依柱／牆調整
@@ -216,6 +221,8 @@
     const h = Htot - pre - free;
     $('hnet').textContent = fmt(h, 2);
     $('hform').textContent = fmt(h + free + lap, 2);
+    if (!full && !autoCalc()) { setDirty(true); return; }
+    setDirty(false);
     const errs = [];
     if (!(B > 0) || !(Dd > 0)) errs.push('結構尺寸須大於 0');
     if (!(h > 0)) errs.push('淨澆置高度須大於 0（全高度須大於預澆置高度＋模板頂高出）');
@@ -1288,13 +1295,20 @@
   }
   window.addEventListener('beforeprint', buildInputSummary);
 
-  // 打字時延遲重算（停止輸入 400 ms 後才計算、重繪），避免每按一鍵就重算全部圖面造成卡頓；選單、勾選、離開欄位立即計算
+  // 自動計算：打字停止 400 ms 後重算；選單、勾選、離開欄位立即計算
+  // 手動計算：輸入只更新表單（欄位顯示、淨澆置高度），按「輸入確定」或在欄位按 Enter 才計算、產生圖面
   let tUpd = 0;
-  const updNow = () => { clearTimeout(tUpd); update(); };
+  const updNow = () => { clearTimeout(tUpd); update(autoCalc()); };
   document.querySelectorAll('#inputs input, #inputs select').forEach((el) => {
+    if (el.id === 'autoCalc') return;
     const typing = el.tagName === 'INPUT' && el.type !== 'checkbox' && el.type !== 'radio';
-    el.addEventListener('input', typing ? () => { clearTimeout(tUpd); tUpd = setTimeout(update, 400); } : updNow);
+    el.addEventListener('input', typing ? () => { clearTimeout(tUpd); if (autoCalc()) tUpd = setTimeout(update, 400); else update(false); } : updNow);
     el.addEventListener('change', updNow);
+    if (typing) el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(tUpd); update(true); } });
   });
+  try { const v = localStorage.getItem('fw-autoCalc'); if (v !== null) $('autoCalc').checked = v === '1'; } catch (e) { /* ignore */ }
+  $('autoCalc').addEventListener('change', () => { try { localStorage.setItem('fw-autoCalc', autoCalc() ? '1' : '0'); } catch (e) { /* ignore */ } if (autoCalc() && dirty) update(true); });
+  $('btnCalc').addEventListener('click', () => { clearTimeout(tUpd); update(true); });
+  window.addEventListener('beforeprint', () => { if (dirty) update(true); });
   update();
 })();

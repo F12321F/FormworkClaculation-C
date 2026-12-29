@@ -488,3 +488,11 @@ body.fm-open { overflow: hidden; }
   main > *, #colL > *, #colR > * { flex: 0 0 100%; min-width: 0; }
   #results, #chartCard { flex: 1 1 0 !important; }
 }
+
+/* ---------- 輸入確定（手動計算） ---------- */
+.calc-bar { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem 1rem; margin: 0 0 .8rem; position: sticky; top: 0; z-index: 5; background: var(--card); padding: .35rem 0; }
+.calc-bar .calc-auto { margin: 0; gap: .3rem; justify-content: flex-start; font-size: .9rem; }
+.calc-state { color: var(--warn, #b45309); font-size: .88rem; font-weight: 700; }
+body.calc-dirty #btnCalc { box-shadow: 0 0 0 3px rgba(245,158,11,.55); }
+body.calc-dirty #sumStrip, body.calc-dirty #results, body.calc-dirty #chartCard, body.calc-dirty #layoutCard, body.calc-dirty #design { opacity: .55; transition: opacity .15s; }
+@media print { .calc-bar { display: none !important; } body.calc-dirty #sumStrip, body.calc-dirty #results, body.calc-dirty #chartCard, body.calc-dirty #layoutCard, body.calc-dirty #design { opacity: 1; } }
