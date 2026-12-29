@@ -82,32 +82,26 @@
     const esc = (t) => String(t || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const val = (id) => { const e = document.getElementById(id); return e ? e.value.trim() : ''; };
     const titleBlock = (f) => {
+      // 單列標題欄（205×13.5）：Preliminary Design｜繪圖／校核／圖號等｜工程名稱｜客戶｜圖名
+      const H = 13.5, R = H / 3;
       const T = (x, y, t, sz, o = '') => `<text x="${x}" y="${y}" font-size="${sz}" ${o}>${esc(t)}</text>`;
       const L = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
-      // 座標：x 0～205、y 0（上）～25（下），對應原圖框 x 210～415、y 30～5
-      const Y = (v) => +(30 - v).toFixed(2), X = (v) => +(v - 210).toFixed(2);
-      const lab = (x, y, zh, en) => T(X(x) + .6, Y(y) + 1.9, zh, 1.4, 'font-weight="700"') + T(X(x) + .6, Y(y) + 3.4, en, .95, 'fill="#555"');
-      const v = (x, y, t, sz = 2) => T(X(x), Y(y), t, sz, 'font-weight="700"');
-      return `<svg class="tb" viewBox="0 0 205 25" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif"><g stroke="#000" stroke-width=".25" fill="none">`
-        + '<rect x="0" y="0" width="205" height="25"/>'
-        + L(0, Y(18.5), 205, Y(18.5)) + L(X(325), 0, X(325), 25) + L(X(355), Y(18.5), X(355), 25)
-        + L(X(265.2), Y(18.5), X(265.2), 25) + L(X(272.2), Y(18.5), X(272.2), 25) + L(X(305.5), Y(18.5), X(305.5), 25) + L(X(312.5), Y(18.5), X(312.5), 25)
-        + L(X(285.5), Y(18.5), X(285.5), Y(14)) + L(X(292.5), Y(18.5), X(292.5), Y(14))
-        + L(X(265.2), Y(14), X(325), Y(14)) + L(X(265.2), Y(9.5), X(325), Y(9.5)) + L(X(224.5), Y(6.9), X(263.4), Y(6.9))
+      const g0 = 45, c = [g0, g0 + 7, g0 + 20.3, g0 + 27.3, g0 + 40.3, g0 + 47.3, g0 + 59.8]; // 網格欄界
+      const pN = c[6], pC = pN + 40, pT = pC + 25; // 工程名稱、客戶、圖名欄起點
+      const lab = (x, row, zh, en) => T(x + .5, row * R + 1.9, zh, 1.35, 'font-weight="700"') + T(x + .5, row * R + 3.6, en, .9, 'fill="#555"');
+      const v = (x, row, t, sz = 1.9) => T(x + .8, row * R + 3.2, t, sz, 'font-weight="700"');
+      const big = (x0, zh, en, t) => T(x0 + .6, 2.1, zh, 1.4, 'font-weight="700"') + T(x0 + .6, 3.7, en, .95, 'fill="#555"') + T(x0 + 1.2, 10, t, 2.6, 'font-weight="700"');
+      return `<svg class="tb" viewBox="0 0 205 ${H}" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif"><g stroke="#000" stroke-width=".25" fill="none">`
+        + `<rect x="0" y="0" width="205" height="${H}"/>`
+        + [c[0], c[1], c[4], c[5], c[6], pC, pT].map((x) => L(x, 0, x, H)).join('')
+        + L(c[2], 0, c[2], R) + L(c[3], 0, c[3], R)
+        + L(c[0], R, c[6], R) + L(c[0], 2 * R, c[6], 2 * R) + L(4, 11.2, 41, 11.2)
         + '</g><g fill="#000">'
-        + (f.company ? T(3, 7.5, f.company, 3.2, 'font-weight="700"') : '')
-        + T(X(214.3), Y(12.5), 'Preliminary Design', 4, 'font-weight="700"') + T(X(210.4), Y(14.4) - 3.2, 'Approved by', 1.6, 'fill="#555"')
-        + T(X(217.9), Y(7.2), 'NOT FOR CONSTRUCTION', 2.2, 'font-weight="700"')
-        + lab(325, 30, '工程名稱', 'Project Name') + v(331.7, 21.9, f.project, 3)
-        + lab(265.2, 18.5, '繪 圖', 'Drawn') + v(273.7, 15.3, f.drawn)
-        + lab(285.5, 18.5, '日 期', 'Date') + v(292.9, 15.1, f.date, 1.8)
-        + lab(305.5, 18.5, '比 例', 'Scale') + v(314.7, 15.4, f.scale)
-        + lab(265.2, 14, '校 核', 'Checked') + v(273.5, 11, f.checked)
-        + lab(305.5, 14, '單 位', 'Unit') + v(314.6, 10.8, f.unit)
-        + lab(265.2, 9.5, '圖 號', 'Drawing No.') + v(273.2, 6.4, f.no, 1.7)
-        + lab(305.5, 9.5, '版 次', 'Rev.') + v(314.4, 6.4, f.rev)
-        + lab(325, 18.5, '客 戶', 'Client') + v(327.8, 8.6, f.client, 3)
-        + lab(355, 18.5, '圖 名', 'Title') + v(358.2, 8.9, f.title, 3)
+        + T(1, 2.2, 'Approved by', 1.5, 'fill="#555"') + T(3, 7.6, 'Preliminary Design', 3.8, 'font-weight="700"') + T(5, 10.8, 'NOT FOR CONSTRUCTION', 2.1, 'font-weight="700"')
+        + lab(c[0], 0, '繪 圖', 'Drawn') + v(c[1], 0, f.drawn) + lab(c[2], 0, '日 期', 'Date') + v(c[3], 0, f.date, 1.7) + lab(c[4], 0, '比 例', 'Scale') + v(c[5], 0, f.scale)
+        + lab(c[0], 1, '校 核', 'Checked') + v(c[1], 1, f.checked) + lab(c[4], 1, '單 位', 'Unit') + v(c[5], 1, f.unit)
+        + lab(c[0], 2, '圖 號', 'Drawing No.') + v(c[1], 2, f.no, 1.6) + lab(c[4], 2, '版 次', 'Rev.') + v(c[5], 2, f.rev)
+        + big(pN, '工程名稱', 'Project Name', f.project) + big(pC, '客 戶', 'Client', f.client) + big(pT, '圖 名', 'Title', f.title)
         + '</g></svg>';
     };
     const frames = () => {
@@ -120,7 +114,7 @@
         const box = document.getElementById(id); if (!box) return;
         let fr = box.querySelector('.tframe');
         if (!fr) { fr = document.createElement('div'); fr.className = 'tframe print-only'; box.appendChild(fr); }
-        fr.innerHTML = titleBlock({ company: val('projCompany'), project: val('projName'), client: val('projClient'), title: `${item ? item + ' ' : ''}${kind}${nm}`,
+        fr.innerHTML = titleBlock({ project: val('projName'), client: val('projClient'), title: `${item ? item + ' ' : ''}${kind}${nm}`,
           drawn: '', checked: '', date, scale: 'N/A', unit: 'mm', no: m ? `${m}-${k}` : '', rev: '' });
       });
     };

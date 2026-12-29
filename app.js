@@ -731,7 +731,7 @@
       if (!DG || (mem[i + 1] && mem[i + 1].key === m.key)) return '';
       const src = res.members.find((x) => x.key === m.key) || m;
       const fig = DG.figure(src);
-      return fig ? `<tr class="bm-row"><td colspan="9">${fig}</td></tr>` : '';
+      return fig ? `<tr class="bm-row"><td colspan="2"></td><td colspan="7">${fig}</td></tr>` : '';
     };
     let html = mem.map((m, i) => `<tr>
         <td>${m.label}<br><span class="sub-cell">${m.tribLabel}，${m.supportLabel}</span></td>

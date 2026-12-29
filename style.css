@@ -439,8 +439,8 @@ body.fm-open { overflow: hidden; }
 .tframe { display: none; }
 @media print {
   #planBox, #elevBox, #sectBox { border: .35mm solid #000; padding: 2mm 2mm 0; box-sizing: border-box; position: relative; }
-  #planBox .zoombox.tall, #elevBox .zoombox.tall, #sectBox .zoombox.tall { height: 238mm; }
-  #planBox.land .zoombox.tall, #elevBox.land .zoombox.tall, #sectBox.land .zoombox.tall { height: 152mm; }
+  #planBox .zoombox.tall, #elevBox .zoombox.tall, #sectBox .zoombox.tall { height: 246mm; }
+  #planBox.land .zoombox.tall, #elevBox.land .zoombox.tall, #sectBox.land .zoombox.tall { height: 160mm; }
   .tframe { display: flex !important; justify-content: flex-end; margin: 1mm -2mm 0; }
   .tframe .tb { width: 145mm; height: auto; display: block; }
 }
@@ -451,24 +451,24 @@ body.fm-open { overflow: hidden; }
 .bmfig figcaption { font-size: .9rem; margin-bottom: .2rem; }
 .bmsvg { width: 100%; height: auto; display: block; }
 .bmsvg text { font-family: inherit; }
-.bm-beam { stroke: #334155; stroke-width: 4; }
+.bm-beam { stroke: var(--fg); stroke-width: 4; }
 .bm-load { stroke: #2563eb; stroke-width: 1; }
-.bm-sup { fill: #fff; stroke: #334155; stroke-width: 1.2; }
-.bm-fix { fill: #94a3b8; stroke: #334155; }
-.bm-axis { stroke: #334155; stroke-width: 1; }
+.bm-sup { fill: var(--card); stroke: var(--fg); stroke-width: 1.2; }
+.bm-fix { fill: #94a3b8; stroke: var(--fg); }
+.bm-axis { stroke: var(--fg); stroke-width: 1; }
 .bm-area { stroke-width: 1.4; }
 .bm-area.v { fill: rgba(22,163,74,.18); stroke: #15803d; }
 .bm-area.m { fill: rgba(37,99,235,.18); stroke: #1d4ed8; }
 .bm-area.d { fill: rgba(234,88,12,.15); stroke: #c2410c; }
-.bm-t { font-size: 10px; fill: #475569; }
-.bm-n { font-size: 11px; font-weight: 700; fill: #0f172a; }
-.bm-u { font-size: 9.5px; fill: #64748b; }
-.bm-v { font-size: 10px; font-weight: 700; fill: #0f172a; }
-.bm-max { font-size: 9.5px; fill: #64748b; }
+.bm-t { font-size: 10px; fill: var(--muted); }
+.bm-n { font-size: 11px; font-weight: 700; fill: var(--fg); }
+.bm-u { font-size: 9.5px; fill: var(--muted); }
+.bm-v { font-size: 10px; font-weight: 700; fill: var(--fg); }
+.bm-max { font-size: 9.5px; fill: var(--muted); }
 
-.bm-row > td { background: #f8fafc; padding: .4rem .6rem .6rem; }
-.bm-row .bmfig { max-width: 640px; border: 0; padding: 0; background: transparent; }
-.bm-row figcaption { font-size: .82rem; color: #475569; }
+.bm-row > td { background: transparent; padding: .2rem .4rem .6rem; }
+.bm-row .bmfig { max-width: 640px; margin-left: auto; border: 0; padding: 0; background: transparent; }
+.bm-row figcaption { font-size: .82rem; color: var(--muted); }
 /* PDF：設計檢核（含剪力、彎矩、變形圖）接在配置圖之後，A4 直式 */
 @media print {
   #design { display: block !important; break-before: page; page: auto; border: 0; padding: 0; }
@@ -478,7 +478,7 @@ body.fm-open { overflow: hidden; }
   #design .dtable tr { break-inside: avoid; }
   #design .dtable thead { display: table-header-group; }
   .bm-row > td { background: none; padding: .5mm 0 2mm; }
-  .bm-row .bmfig { max-width: 120mm; margin: 0 auto; break-inside: avoid; }
+  .bm-row .bmfig { max-width: 120mm; margin: 0 0 0 auto; break-inside: avoid; }
   #designNotes { display: block !important; font-size: 7pt; }
 }
 @media print {
