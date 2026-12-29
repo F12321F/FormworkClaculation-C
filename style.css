@@ -434,3 +434,13 @@ body.fm-open { overflow: hidden; }
 }
 @media print { .sum-strip { display: none !important; } #colL, #colR { display: contents !important; } }
 #inputs:not(.in-all) .input-grid { columns: 1; max-width: 640px; }
+
+/* ---------- 出圖圖框（A4，平面／立面／斷面每頁） ---------- */
+.tframe { display: none; }
+@media print {
+  #planBox, #elevBox, #sectBox { border: .35mm solid #000; padding: 2mm 2mm 0; box-sizing: border-box; position: relative; }
+  #planBox .zoombox.tall, #elevBox .zoombox.tall, #sectBox .zoombox.tall { height: 238mm; }
+  #planBox.land .zoombox.tall, #elevBox.land .zoombox.tall, #sectBox.land .zoombox.tall { height: 152mm; }
+  .tframe { display: flex !important; justify-content: flex-end; margin: 1mm -2mm 0; }
+  .tframe .tb { width: 145mm; height: auto; display: block; }
+}

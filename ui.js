@@ -78,6 +78,54 @@
     strip.addEventListener('click', () => { const b = bar.querySelector('button[data-tab=res]'); if (b) b.click(); });
     draw();
 
+    // 出圖圖框：平面／立面／斷面圖每頁套 A4 圖框，右下角標題欄（依公司 A3 圖框之欄位配置等比縮小，205×25 → 145 mm 寬）
+    const esc = (t) => String(t || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const val = (id) => { const e = document.getElementById(id); return e ? e.value.trim() : ''; };
+    const titleBlock = (f) => {
+      const T = (x, y, t, sz, o = '') => `<text x="${x}" y="${y}" font-size="${sz}" ${o}>${esc(t)}</text>`;
+      const L = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+      // 座標：x 0～205、y 0（上）～25（下），對應原圖框 x 210～415、y 30～5
+      const Y = (v) => +(30 - v).toFixed(2), X = (v) => +(v - 210).toFixed(2);
+      const lab = (x, y, zh, en) => T(X(x) + .6, Y(y) + 1.9, zh, 1.4, 'font-weight="700"') + T(X(x) + .6, Y(y) + 3.4, en, .95, 'fill="#555"');
+      const v = (x, y, t, sz = 2) => T(X(x), Y(y), t, sz, 'font-weight="700"');
+      return `<svg class="tb" viewBox="0 0 205 25" xmlns="http://www.w3.org/2000/svg" font-family="sans-serif"><g stroke="#000" stroke-width=".25" fill="none">`
+        + '<rect x="0" y="0" width="205" height="25"/>'
+        + L(0, Y(18.5), 205, Y(18.5)) + L(X(325), 0, X(325), 25) + L(X(355), Y(18.5), X(355), 25)
+        + L(X(265.2), Y(18.5), X(265.2), 25) + L(X(272.2), Y(18.5), X(272.2), 25) + L(X(305.5), Y(18.5), X(305.5), 25) + L(X(312.5), Y(18.5), X(312.5), 25)
+        + L(X(285.5), Y(18.5), X(285.5), Y(14)) + L(X(292.5), Y(18.5), X(292.5), Y(14))
+        + L(X(265.2), Y(14), X(325), Y(14)) + L(X(265.2), Y(9.5), X(325), Y(9.5)) + L(X(224.5), Y(6.9), X(263.4), Y(6.9))
+        + '</g><g fill="#000">'
+        + (f.company ? T(3, 7.5, f.company, 3.2, 'font-weight="700"') : '')
+        + T(X(214.3), Y(12.5), 'Preliminary Design', 4, 'font-weight="700"') + T(X(210.4), Y(14.4) - 3.2, 'Approved by', 1.6, 'fill="#555"')
+        + T(X(217.9), Y(7.2), 'NOT FOR CONSTRUCTION', 2.2, 'font-weight="700"')
+        + lab(325, 30, '工程名稱', 'Project Name') + v(331.7, 21.9, f.project, 3)
+        + lab(265.2, 18.5, '繪 圖', 'Drawn') + v(273.7, 15.3, f.drawn)
+        + lab(285.5, 18.5, '日 期', 'Date') + v(292.9, 15.1, f.date, 1.8)
+        + lab(305.5, 18.5, '比 例', 'Scale') + v(314.7, 15.4, f.scale)
+        + lab(265.2, 14, '校 核', 'Checked') + v(273.5, 11, f.checked)
+        + lab(305.5, 14, '單 位', 'Unit') + v(314.6, 10.8, f.unit)
+        + lab(265.2, 9.5, '圖 號', 'Drawing No.') + v(273.2, 6.4, f.no, 1.7)
+        + lab(305.5, 9.5, '版 次', 'Rev.') + v(314.4, 6.4, f.rev)
+        + lab(325, 18.5, '客 戶', 'Client') + v(327.8, 8.6, f.client, 3)
+        + lab(355, 18.5, '圖 名', 'Title') + v(358.2, 8.9, f.title, 3)
+        + '</g></svg>';
+    };
+    const frames = () => {
+      const isWall = document.body.classList.contains('is-wall');
+      const kind = isWall ? '牆模' : '柱模';
+      const m = (document.getElementById('printDate').textContent.match(/報告編號：(\S+)/) || [])[1] || '';
+      const d = new Date(), date = `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+      const item = val('projItem');
+      [['planBox', '平面配置圖', '01'], ['elevBox', '立面配置圖', '02'], ['sectBox', '斷面配置圖', '03']].forEach(([id, nm, k]) => {
+        const box = document.getElementById(id); if (!box) return;
+        let fr = box.querySelector('.tframe');
+        if (!fr) { fr = document.createElement('div'); fr.className = 'tframe print-only'; box.appendChild(fr); }
+        fr.innerHTML = titleBlock({ company: val('projCompany'), project: val('projName'), client: val('projClient'), title: `${item ? item + ' ' : ''}${kind}${nm}`,
+          drawn: '', checked: '', date, scale: 'N/A', unit: 'mm', no: m ? `${m}-${k}` : '', rev: '' });
+      });
+    };
+    window.addEventListener('beforeprint', frames);
+
     // 計算依據視窗
     const fm = document.getElementById('formula');
     const open = (v) => { fm.classList.toggle('open', v); document.body.classList.toggle('fm-open', v); };
