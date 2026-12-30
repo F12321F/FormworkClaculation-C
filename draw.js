@@ -864,7 +864,7 @@
         [-1, 1].forEach((k) => { s += nutSide(x, k * (oy + dp), 'y', k); });
       });
       if (!cornerOnly) ys.forEach((y) => { s += Ln(-rodX, y, rodX, y, inside && K ? 'rod' : 'rod other'); });
-      if (inside) {
+      if (inside && c.sleeve !== 'none' && c.sleeve !== 'coupler') {
         // PVC 套管（穿柱段）
         xs.forEach((x) => { s += R(x - 20, -D / 2, 40, D, 'sleeve'); });
         ys.forEach((y) => { s += R(-B / 2, y - 20, B, 40, 'sleeve'); });
@@ -993,7 +993,7 @@
         s += nutSide(x0 + x, g < 0 ? yp : yp + dp, 'y', g); // 盤帽 WN-92P
       });
     });
-    if (!one) px.forEach((x) => { s += R(x0 + x - 20, -tw / 2, 40, tw, 'sleeve'); }); // PVC 套管（穿牆段）
+    if (!one && (c.sleeve || 'pvc') === 'pvc') px.forEach((x) => { s += R(x0 + x - 20, -tw / 2, 40, tw, 'sleeve'); }); // PVC 套管（穿牆段）
     px.forEach((x) => { s += Ln(x0 + x, yIn, x0 + x, yy, 'rod'); });
     if (one) px.forEach((x) => { s += `<circle cx="${r1(x0 + x)}" cy="${r1(yIn)}" r="16" class="weld"/>`; });
     if (px.length && !one) s += T(x0 + px[0] + 90, -yy + fs * 0.2, '螺桿穿 50 縫', { size: fs * 0.7, cls: 'bracet', anchor: 'start' });
@@ -1094,7 +1094,7 @@
     const rx = xo + 120;
     const cornerOnly = !!L.corner && !inside; // L 型：螺桿不穿柱，斷面不畫繫桿
     if (!cornerOnly) tz.forEach((z) => {
-      if ((c.isWall && !one) || inside) s += R(-xc, Y(z) - 20, 2 * xc, 40, 'sleeve'); // PVC 套管（穿牆／穿柱段）
+      if (((c.isWall && !one) || inside) && (c.sleeve || 'pvc') === 'pvc') s += R(-xc, Y(z) - 20, 2 * xc, 40, 'sleeve'); // PVC 套管（穿牆／穿柱段）
       s += Ln(one ? xIn : -rx, Y(z), rx, Y(z), c.isWall || inside ? 'rod' : 'rod other', c.isWall || inside ? '' : 'stroke-dasharray="14 8"');
       if (one) s += `<circle cx="${r1(xIn)}" cy="${r1(Y(z))}" r="16" class="weld"/>`;
       (one ? [1] : [-1, 1]).forEach((g) => { s += nutSide(g * xo, Y(z), 'x', g); });

@@ -11,6 +11,11 @@
    * 報告編號：SC-日期-雜湊（由全部輸入值與日期計算）。同仁可用相同輸入重算比對，
    * 確認客戶手上的圖面數字未被改動。
    */
+  /** 穿柱／穿牆螺桿做法說明（依「穿柱／穿牆螺桿做法」選項） */
+  const sleeveTx = () => ({ pvc: 'PVC 套管 by site，拆模後螺桿抽出回收', none: '不用套管，螺桿埋入不回收（拆模後切除外露段並防鏽）', coupler: '埋入段＋兩端內牙接頭接可回收外段' })[(document.getElementById('tieSleeve') || {}).value || 'pvc'];
+  const crossTx = () => ((document.getElementById('tieSleeve') || {}).value === 'pvc'
+    ? '於蜂巢鋼中央縫（50 mm）內上下錯開（X 向偏下、Y 向偏上），PVC 套管外徑須能錯開'
+    : '於蜂巢鋼中央縫（50 mm）內上下錯開（X 向偏下、Y 向偏上），螺桿中心可錯開約 33 mm');
   const reportId = () => {
     const d = new Date();
     const ds = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
@@ -205,6 +210,11 @@
     $('tieLenRow').hidden = !one; $('wallTypeHint').hidden = !one;
     $('braceSideRow').hidden = !isWall || one; $('braceSpRow').hidden = !isWall; $('platSideRow').hidden = !isWall || one; $('platSet').hidden = !isWall;
     $('s3Row').hidden = !(isWall || $('tieMode').value !== 'outside');
+    $('sleeveRow').hidden = one || (!isWall && $('tieMode').value === 'outside');
+    $('sleeveHint').hidden = $('sleeveRow').hidden;
+    $('sleeveHint').textContent = { pvc: '螺桿穿 PVC 套管，拆模後抽出重複使用；貫穿孔以無收縮水泥砂漿填補，兩端錐形止水塞。',
+      none: '螺桿直接埋入混凝土（一次性耗材）；拆模後切除外露段、磨平並做防鏽處理，無貫穿孔。',
+      coupler: '混凝土內埋入段（一次性）＋兩端內牙接頭接可回收外段螺桿；拆模只拆外段，柱／牆面留小凹孔補平。' }[$('tieSleeve').value];
     const mode = document.querySelector('input[name=rateMode]:checked').value;
     $('rateDirect').hidden = mode !== 'direct';
     $('rateTime').hidden = mode !== 'time';
@@ -511,8 +521,8 @@
         const P = ok[0];
         setMode(P.m); runPass();
         const why = P.m === 'corner' ? '螺桿不穿柱'
-          : P.m === 'hyb' ? '螺桿平行短邊穿柱，加 PVC 套管 by site'
-            : '兩向螺桿同層交叉，於蜂巢鋼中央縫內上下錯開（X 向偏下、Y 向偏上），PVC 套管 by site';
+          : P.m === 'hyb' ? `螺桿平行短邊穿柱，${sleeveTx()}`
+            : `兩向螺桿同層交叉，${crossTx()}；${sleeveTx()}`;
         cornerTxt = `L 型配置比較：${cmp} → 採<b>${P.name.replace(/，?每層 \d+ 支$/, '')}</b>（${why}；最大使用率 ${Math.round(P.R.rsMax * 100)}%，最小層距 ${Math.round(P.R.gmin)} mm）。`;
       } else {
         setMode('inside'); runPass();
@@ -857,7 +867,7 @@
     if (t.capacity && t.ok && t.ratio > o.warn) notes.push(`⚠ 繫桿使用率 ${fmt(t.ratio * 100, 0)}% 接近上限。`);
     if (t.capacity && !t.ok) notes.push('繫桿拉力超過容許值，請縮小主墊條間距或繫桿間距，或改用較高容量之繫桿。');
     if (cornerOnly) notes.push(`L 型柱模：每層 4 支蜂巢鋼風車式排列，兩角以矩形連接器直角相接（組成 2 組 L），另兩角以斜拉桿座＋五分螺桿斜向對鎖，螺桿不穿柱。蜂巢鋼以相鄰面蜂巢鋼中心為支點之單跨簡支梁檢核（跨距 ${Math.round(o.L.s3act)} mm）；角隅斜拉螺桿拉力 = 相鄰兩面端部反力之合力 = √2 × ½·p·h·b；矩形連接器螺栓受拉 R = ½·p·h·b；蜂巢鋼另以相鄰面反力為軸拉，與彎矩組合檢核。`);
-    else if (o.L.corner && o.L.tieDir === 'XY') notes.push(`L 型柱模（角隅＋雙向補穿柱螺桿，每層 X 向 ${o.L.tieX.length} 支、Y 向 ${o.L.tieY.length} 支）：各面蜂巢鋼以兩端角隅（相鄰面蜂巢鋼中心）及穿柱螺桿為支點之連續梁，依實際位置分析（載重作用於柱面寬，最大跨距 ${Math.round(o.L.s3act)} mm）；穿柱螺桿拉力取內支點最大反力，角隅斜拉螺桿取兩向端部反力之合力，矩形連接器取端部反力。L 型 4 支蜂巢鋼同一高度，兩向螺桿於柱內交叉，須於蜂巢鋼中央縫（50 mm）內上下錯開（X 向偏下、Y 向偏上），PVC 套管外徑須能錯開。`);
+    else if (o.L.corner && o.L.tieDir === 'XY') notes.push(`L 型柱模（角隅＋雙向補穿柱螺桿，每層 X 向 ${o.L.tieX.length} 支、Y 向 ${o.L.tieY.length} 支）：各面蜂巢鋼以兩端角隅（相鄰面蜂巢鋼中心）及穿柱螺桿為支點之連續梁，依實際位置分析（載重作用於柱面寬，最大跨距 ${Math.round(o.L.s3act)} mm）；穿柱螺桿拉力取內支點最大反力，角隅斜拉螺桿取兩向端部反力之合力，矩形連接器取端部反力。L 型 4 支蜂巢鋼同一高度，兩向螺桿於柱內交叉，須${crossTx()}；${sleeveTx()}。`);
     else if (o.L.corner && o.L.tieDir) notes.push(`L 型柱模（角隅＋${o.L.tieDir} 向長邊面補穿柱螺桿）：長邊蜂巢鋼以角隅及穿柱螺桿為支點之連續梁（最大跨距 ${Math.round(o.L.s3act)} mm），穿柱螺桿拉力取中間支點反力 1.25·p·h·L（保守）；短邊蜂巢鋼以角隅為支點之單跨簡支梁（跨距 ${Math.round(o.L.shortSpan)} mm）；角隅斜拉螺桿拉力 = 長、短邊端部反力（各取 ½·p·h·L，保守）之合力；矩形連接器螺栓受拉取兩者大值；蜂巢鋼另以相鄰面反力為軸拉，與彎矩組合檢核。`);
     else if (o.L.corner) notes.push('L 型柱模（已補穿柱螺桿）：蜂巢鋼以穿柱螺桿為支點檢核；角隅斜拉螺桿與矩形連接器僅承受邊跨反力，照常配置。');
     else if (!o.c.isWall) notes.push('柱模：主墊條（柱箍）為兩端繫桿支承之單跨，以簡支梁檢核，每支繫桿承受柱箍載重之一半。');
@@ -899,7 +909,7 @@
     };
     const dc = {
       isWall: c.isWall, B: c.B * 1000, D: c.D * 1000, prePour: Math.round((c.pre - c.lap) * 1000), Htotal: c.Htot * 1000,
-      tPly: t, dSec: secondary.depth, dPri: primary.depth, wPri: primary.width, names,
+      tPly: t, dSec: secondary.depth, dPri: primary.depth, wPri: primary.width, names, sleeve: $('tieSleeve').value,
     };
     // 斜撐：上端接「距底 ≥ 模板高 × 比例」之最低一層主墊條；撐不到則取可達之最高層並提示
     // 柱：接各層水平主墊條（經 90° 斜撐座）；牆：主墊條為直立蜂巢鋼，斜撐（調整器）以插銷直接接蜂巢鋼，上端高度取蜂巢鋼 Ø21 插銷孔（每 150 mm，避開加勁板／封板）
@@ -1200,15 +1210,35 @@
       Object.entries(plankC).forEach(([l, k]) => items.push({ key: `platPlank-${l}`, name: '踏板（施工平台）', spec: `${PF.plank.w}×${l}×${PF.plank.t}t`, qty: k * PF.plank.n, unit: '片', note: `${sideTx} ${PF.plank.n} 排，${lenTx}` }));
       items.push({ key: 'platSwivel', name: `${M.WALL_UNIT_PARTS.swivel.name}（施工平台）`, spec: M.WALL_UNIT_PARTS.swivel.spec, qty: plat.posts * PF.rail.n, unit: '個', note: `每支立桿 ${PF.rail.n} 個，固定立桿與扶手` });
     }
+    // 穿柱／穿牆螺桿做法：PVC 套管（回收）／不用套管（埋入不回收）／埋入段＋兩端可回收（內牙接頭）
+    const sleeveMode = L.oneSide || (!L.wall && L.tieMode !== 'inside') ? null : $('tieSleeve').value;
+    const thkGroups = L.wall ? [{ n: L.quantities.ties, T: c.D * 1000 }]
+      : [{ n: (L.tieX || []).length * L.levels, T: c.D * 1000 }, { n: (L.tieY || []).length * L.levels, T: c.B * 1000 }].filter((g) => g.n > 0);
+    const REC = 40; // 埋入段兩端各凹入混凝土面 40 mm（錐形塞成孔）
     if (L.oneSide) {
       items.push({ key: 'weld', name: '螺桿焊牆內鋼筋', spec: '焊接', qty: 'by site', unit: '', note: `每支螺桿內端 1 處（${L.quantities.ties} 處），焊接強度及鋼筋錨定由現場確認；螺桿埋入不回收` });
-    } else if (L.wall) {
+    } else if (L.wall && sleeveMode === 'pvc') {
       items.push({ key: 'pvc', name: 'PVC 套管（螺桿穿牆）', spec: `長 ${Math.round(c.D * 1000)} mm（＝牆厚）`, qty: 'by site', unit: '', note: `現場自備；參考每支螺桿 1 支（${L.quantities.ties} 支），兩端錐形止水塞，拆模後螺桿抽出回收` });
-    } else if (L.tieMode === 'inside') {
+    } else if (L.tieMode === 'inside' && sleeveMode === 'pvc') {
       items.push({ key: 'pvc', name: 'PVC 套管（螺桿穿柱）', spec: L.tieDir && L.tieDir !== 'XY' ? `長 ${Math.round((L.tieDir === 'X' ? c.D : c.B) * 1000)} mm` : `長 ${Math.round(c.B * 1000)}／${Math.round(c.D * 1000)} mm`, qty: 'by site', unit: '', note: `現場自備；參考每支螺桿 1 支（${L.quantities.ties} 支），含錐形止水塞` });
     }
     if (L.quantities.ties > 0) {
+      const rodNm = o.tieOpt ? `螺桿${o.tieOpt.code} ${o.tieOpt.thread} Ø${o.tieOpt.dia}` : '繫桿（含螺帽、墊板）';
+      if (sleeveMode === 'coupler') {
+        // 埋入段（一次性）＋兩端可回收外段，以內牙接頭連接
+        const embs = {};
+        thkGroups.forEach((g) => { const E = Math.floor((g.T - 2 * REC) / 50) * 50; embs[E] = embs[E] || { n: 0, T: g.T }; embs[E].n += g.n; });
+        Object.entries(embs).forEach(([E, g]) => items.push({ key: `tieEmb-${E}`, name: `埋入段${rodNm}`, spec: `長 ${E} mm`, qty: g.n, unit: '支', note: `混凝土厚 ${Math.round(g.T)}，兩端各凹入 ${REC} mm；埋入不回收（一次性）` }));
+        const outs = {};
+        thkGroups.forEach((g) => { const E = Math.floor((g.T - 2 * REC) / 50) * 50, Lo = Math.ceil(((tieLenR - E) / 2 + 30) / 50) * 50; outs[Lo] = (outs[Lo] || 0) + 2 * g.n; });
+        Object.entries(outs).forEach(([Lo, n]) => items.push({ key: `tieOut-${Lo}`, name: `可回收外段${rodNm}`, spec: `長 ${Lo} mm`, qty: n, unit: '支', note: '每支螺桿兩端各 1（旋入內牙接頭約 30 mm），拆模後拆下回收' }));
+        items.push({ key: 'tieCoupler', name: '內牙接頭（連接器）', spec: o.tieOpt ? `${o.tieOpt.thread} Ø${o.tieOpt.dia}（與螺桿同牙型）` : '配繫桿', qty: 2 * L.quantities.ties, unit: '個', note: '每支螺桿兩端各 1，置於凹孔內（錐形塞成孔 by site）' });
+        items.push({ key: 'tieRecess', name: '凹孔補平（無收縮水泥砂漿）', spec: '拆模後', qty: 'by site', unit: '', note: `每支螺桿兩端各 1 處（${2 * L.quantities.ties} 處）` });
+      } else {
       items.push({ key: `tie-${$('tieType').value}`, name: o.tieOpt ? `螺桿${o.tieOpt.code} ${o.tieOpt.thread} Ø${o.tieOpt.dia}` : '繫桿（含螺帽、墊板）', spec: `長${L.oneSide ? '' : '約'} ${tieLenR} mm`, qty: L.quantities.ties, unit: '支', note: L.wall ? `直立蜂巢鋼 ${L.tiesPerLevel} 支 × 每支 ${L.levels} 支${L.oneSide ? '；外端盤帽、內端焊牆內鋼筋' : ''}` : `${L.levels} 層 × ${L.tiesPerLevel} 支` });
+        if (sleeveMode) items[items.length - 1].note += sleeveMode === 'pvc' ? '；拆模後抽出回收' : '；埋入不回收（一次性耗材）';
+        if (sleeveMode === 'none') items.push({ key: 'tieCut', name: '外露螺桿切除＋防鏽處理', spec: '拆模後', qty: 'by site', unit: '', note: `螺桿埋入不回收；每支兩端切除磨平（${2 * L.quantities.ties} 處），凹切後補砂漿防鏽` });
+      }
       if (o.tieOpt && !plate && o.tieOpt.nutAlt) items.push({ key: `nut-${o.tieOpt.key}`, name: '螺母＋墊板', spec: o.tieOpt.nutAlt, qty: L.quantities.ties * (L.oneSide ? 1 : 2), unit: '組', note: `${L.oneSide ? '每支螺桿外端 1' : '每支螺桿兩端各 1'}，墊板 by site` });
       else items.push({ key: `platenut-${plate ? plate.code : ''}-${o.tieOpt ? o.tieOpt.thread : ''}`, name: `${nutName}（墊板＋螺帽）`, spec: o.tieOpt ? `${o.tieOpt.thread} Ø${o.tieOpt.dia}（與螺桿${o.tieOpt.code}同牙型）${plate ? `，底板 ${plate.base}` : ''}` : '配繫桿', qty: L.quantities.ties * (L.oneSide ? 1 : 2), unit: '個', note: `${L.oneSide ? '每支螺桿外端 1' : '每支螺桿兩端各 1'}${plate ? `，安全荷重 ${plate.safe.toLocaleString()} kgf` : '，規格另洽'}${L.wall ? '，壓於蜂巢鋼 50 mm 縫外側' : ''}` });
     }
@@ -1278,7 +1308,7 @@
       L.sec.laps.length ? '夾板垂直接縫處之上頂樑錯開段，接縫未落在上頂樑上，以角木補強（by site，不計入數量）。' : '',
       c.isWall ? '' : '柱模合板採風車式包角：每面合板包覆相鄰面一端（面寬 = 柱邊 + 板厚），四面合板、上頂樑配置相同。',
       L.corner ? `L 型柱模：每層蜂巢鋼 4 支風車式排列（長 ${L.corner.beams.map((b) => b.pieces.map((l) => 'BB' + l).join('+')).join('、')}），兩角矩形連接器、兩角斜拉桿座＋斜拉螺桿${L.tieMode === 'inside' ? '；另補穿柱螺桿' : '，螺桿不穿柱'}。` : '',
-      L.tieMode === 'inside' ? `柱內繫：螺桿穿柱（PVC 套管），每層 X 向 ${L.tieX.length} 支、Y 向 ${L.tieY.length} 支，蜂巢鋼以螺桿為支點（跨距 ${Math.round(L.s3act)} mm）。` : '',
+      L.tieMode === 'inside' ? `柱內繫：螺桿穿柱（${sleeveTx()}），每層 X 向 ${L.tieX.length} 支、Y 向 ${L.tieY.length} 支，蜂巢鋼以螺桿為支點（跨距 ${Math.round(L.s3act)} mm）。` : '',
       c.isWall || L.corner ? '' : (() => {
         const gap = Math.max(c.B, c.D) * 500 + t + secondary.depth - L.pri.total / 2;
         const g = gap > 0 ? `蜂巢鋼端部距相鄰面蜂巢鋼僅 ${Math.round(gap)} mm，施工誤差即可能碰觸` : '蜂巢鋼於柱角交錯重疊';
