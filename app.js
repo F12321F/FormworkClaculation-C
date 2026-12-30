@@ -1246,7 +1246,13 @@
       c.isWall ? '' : '柱模合板採風車式包角：每面合板包覆相鄰面一端（面寬 = 柱邊 + 板厚），四面合板、上頂樑配置相同。',
       L.corner ? `L 型柱模：每層蜂巢鋼 4 支風車式排列（長 ${L.corner.beams.map((b) => b.pieces.map((l) => 'BB' + l).join('+')).join('、')}），兩角矩形連接器、兩角斜拉桿座＋斜拉螺桿${L.tieMode === 'inside' ? '；另補穿柱螺桿' : '，螺桿不穿柱'}。` : '',
       L.tieMode === 'inside' ? `柱內繫：螺桿穿柱（PVC 套管），每層 X 向 ${L.tieX.length} 支、Y 向 ${L.tieY.length} 支，蜂巢鋼以螺桿為支點（跨距 ${Math.round(L.s3act)} mm）。` : '',
-      c.isWall ? '' : `柱箍：X、Y 向主墊條上下錯開 ${primary.width} mm 配置，繫桿於鄰面次墊條外側通過。`,
+      c.isWall || L.corner ? '' : (() => {
+        const gap = Math.max(c.B, c.D) * 500 + t + secondary.depth - L.pri.total / 2;
+        const g = gap > 0 ? `蜂巢鋼端部距相鄰面蜂巢鋼僅 ${Math.round(gap)} mm，施工誤差即可能碰觸` : '蜂巢鋼於柱角交錯重疊';
+        return L.tieMode === 'inside'
+          ? `柱箍：X、Y 向主墊條上下錯開 ${primary.width} mm 配置。原因：兩向穿柱螺桿若同一高度會於柱內交叉（蜂巢鋼中央縫僅 50 mm，無法於縫內錯開套管）；且${g}。`
+          : `柱箍：X、Y 向主墊條上下錯開 ${primary.width} mm 配置（${g}），繫桿於鄰面次墊條外側通過。`;
+      })(),
       L.splices > 0 ? `主墊條長 ${priPieces}，每支續接 ${L.splicesPerBeam} 處，以 ${M.BASEBEAM_SPLICE.bolts} 組 ${M.BASEBEAM_SPLICE.spec} 螺栓鎖固端板。` : '',
       `主墊條共 ${L.levels} 層（距底 ${L.priZ.map(Math.round).join('、')} mm）。`,
       '數量為估算值，未計損耗、轉用及牆端模。',

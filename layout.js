@@ -142,6 +142,16 @@
       pos = run(k, lam).map((z) => Math.min(z, H - minTop));
     }
     pos = pos.map(r10);
+    // 可統一間距時採等間距（較易施工）：以最下段間距（最大側壓處，最小者）往上等距排列，
+    // 層數不變；僅在頂部懸臂仍 ≤ 容許、且各間距 ≤ 該處容許間距時採用
+    if (!js.length && pos.length >= 3) {
+      const n = pos.length, z0 = pos[0];
+      const need = Math.ceil((H - At - z0) / (n - 1) / 10) * 10;
+      const g = Math.max(pos[1] - pos[0], need);
+      const uni = Array.from({ length: n }, (_, i) => z0 + i * g);
+      const ok = H - uni[n - 1] >= minTop && H - uni[n - 1] <= At && uni.every((z, i) => i === 0 || z - uni[i - 1] <= sFn(uni[i - 1]));
+      if (ok) pos = uni;
+    }
     let maxGap = 0;
     for (let i = 1; i < pos.length; i++) maxGap = Math.max(maxGap, pos[i] - pos[i - 1]);
     return { positions: pos, maxGap, bottomGap: pos[0], topGap: H - pos[pos.length - 1] };

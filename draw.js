@@ -576,6 +576,13 @@
     const W = f.width, H = L.H;
     const KC = !c.isWall && L.corner; // L 型：X、Y 向蜂巢鋼同一高度；本面蜂巢鋼右端接矩形連接器、左端為自由端
     const priLen = KC ? KC.beams[0].total : L.pri.total;
+    // 一般柱模 X、Y 向蜂巢鋼上下錯開一個斷面寬之原因（圖面註明）
+    const stagWhy = (() => {
+      if (c.isWall || KC) return null;
+      const gap = Math.max(c.B / 2, c.D / 2) + c.tPly + c.dSec - L.pri.total / 2; // 蜂巢鋼端部至相鄰面蜂巢鋼內緣
+      const g = gap > 0 ? `端部距鄰面蜂巢鋼 ${Math.round(gap)} mm` : '柱角蜂巢鋼交錯重疊';
+      return L.tieMode === 'inside' ? ['避開兩向穿柱螺桿交叉', g] : [g];
+    })();
     const fs = Math.max(W + 2000, c.Htotal) / 38;
     // 主墊條水平範圍
     const oxE = c.B / 2 + c.tPly + c.dSec;
@@ -732,6 +739,10 @@
     if (seatPt) {
       items.push({ x: seatPt[0], y: seatPt[1], lines: [c.brace.label, `L≈${(c.brace.len / 1000).toFixed(2)} m，夾角 ${c.brace.ang}°`], size: fs * 0.85 });
       items.push({ x: basePt[0], y: basePt[1], lines: c.names.base, size: fs * 0.85 });
+    }
+    if (stagWhy && L.priZ.length) {
+      const zT = L.priZ[L.priZ.length - 1];
+      items.push({ x: W / 2 - oxE - c.dPri / 2, y: Y(zT + c.wPri), lines: ['Y 向蜂巢鋼端面', `上下錯開 ${c.wPri}`, ...stagWhy], size: fs * 0.8 });
     }
     if (L.sec.laps && L.sec.laps.length) {
       const lp = L.sec.laps[0];
@@ -937,7 +948,7 @@
         { x: -priLen / 2 + fs, y: -oy - dp / 2, lines: c.names.pri },
         { x: -B / 2 - t + fX.secX[1], y: -D / 2 - t - ds / 2, lines: c.names.sec },
         { x: -B / 2 + 60, y: -D / 2 - t / 2, lines: c.names.ply },
-        ...(K ? [] : [{ x: -ox - dp / 2, y: D / 4, lines: ['Y 向蜂巢鋼（虛線）', `上下錯開 ${c.wPri}`], size: fs * 0.85 }]),
+        ...(K ? [] : [{ x: -ox - dp / 2, y: D / 4, lines: ['Y 向蜂巢鋼（虛線）', `上下錯開 ${c.wPri}`, ...(inside ? ['避開兩向穿柱螺桿交叉'] : [])], size: fs * 0.85 }]),
         ...(cornerOnly ? [] : [{ x: xs[xs.length - 1], y: oy + dp + 15, lines: c.names.nut, size: fs * 0.85, side: 'R' }]),
         ...(bLine ? [{ x: bLine[0], y: bLine[1], lines: [c.brace.label], size: fs * 0.85 },
           ...(bSeat ? [{ x: bSeat[0], y: bSeat[1], lines: c.names.seat, size: fs * 0.85 }] : []),
