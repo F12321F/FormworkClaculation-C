@@ -353,6 +353,13 @@ code { font-size: .9em; }
 #inputs input[type=number], #inputs input[type=text], #inputs select { background: #fff; border: 1px solid #93c5fd; }
 #inputs input.is-auto, #inputs select.is-auto, #inputs input:disabled, #inputs input[readonly] { background: #eef1f5; border: 1px dashed #b6bfcc; color: #64748b; }
 #inputs input:placeholder-shown { background: #eef1f5; border: 1px dashed #b6bfcc; }
+/* 深色模式：欄位維持淺底，字改中深灰（原本沿用深色主題的淺色字，在淺底上幾乎看不見） */
+@media (prefers-color-scheme: dark) {
+  #inputs input[type=number], #inputs input[type=text], #inputs select { color: #374151; }
+  #inputs input.is-auto, #inputs select.is-auto, #inputs input:disabled, #inputs input[readonly] { color: #64748b; }
+  #inputs input::placeholder { color: #94a3b8; }
+  #inputs select option { color: #1f2933; background: #fff; }
+}
 .field-legend { display: flex; gap: .8rem; font-size: .8rem; color: var(--muted, #64748b); margin: .2rem 0 .6rem; }
 .field-legend i { display: inline-block; width: 1.6em; height: .9em; vertical-align: middle; margin-right: .25em; border-radius: 3px; }
 .field-legend .m { background: #fff; border: 1px solid #93c5fd; }
