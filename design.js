@@ -90,10 +90,10 @@
     const q = p.pressure / 1000; // kPa → N/mm²
     const members = [];
 
-    const coefPrimary = SUPPORT[p.primarySupport] || coef;
+    const coefPrimary = (p.primarySupport && typeof p.primarySupport === 'object') ? p.primarySupport : SUPPORT[p.primarySupport] || coef; // 物件＝依實際支點分析之等效係數
     const add = (key, label, sec, w, L, tribLabel, c = coef, dOverride) => {
       const defl = dOverride || (key === 'plywood' ? deflPly : deflSteel);
-      members.push({ key, label, sec, tribLabel, supportLabel: c.label, model: Object.keys(SUPPORT).find((k) => SUPPORT[k] === c) || 'continuous', defl, ...checkBeam(w, L, sec, c, defl) });
+      members.push({ key, label, sec, tribLabel, supportLabel: c.label, model: c.beam ? 'beam' : Object.keys(SUPPORT).find((k) => SUPPORT[k] === c) || 'continuous', beam: c.beam || null, defl, ...checkBeam(w, L, sec, c, defl) });
     };
 
     // 合板：取 1 m 寬板帶，跨距 = 次墊條間距
@@ -198,7 +198,56 @@
     return checkBeam(w, 1000, sec, coef, defl).Lmax;
   }
 
-  const api = { SUPPORT, cantDefl, FaASD, braceCapacity, checkBeam, maxLoad, maxSpan, designFormwork, plywoodSheets };
+  /**
+   * 連續梁分析（有限元素，Euler–Bernoulli）：鉸支點位於 sup[]，兩端自由；載重 q(x)（N/mm，可隨位置變化）作用於 [a, b]。
+   * 回傳各支點反力 R[]（N）、最大彎矩 M（N·mm）、最大剪力 V（N）、最大撓度 dEI（撓度 × EI，N·mm³）。
+   * 用於螺桿（支點）反力：中間支點反力大於平均分配（兩跨約 1.25wL、多跨約 1.1wL），端部外伸亦會增加端支點反力。
+   */
+  function beamAnalyze(sup, q, a, b, ne = 80) {
+    const S = [...new Set(sup.map((x) => Math.round(x * 10) / 10))].sort((x, y) => x - y);
+    const x0 = Math.min(a, S[0]), x1 = Math.max(b, S[S.length - 1]);
+    const key = new Set([x0, x1, a, b, ...S].map((x) => Math.round(x * 10) / 10));
+    const ks = [...key].sort((x, y) => x - y), xs = [];
+    for (let i = 0; i < ks.length - 1; i++) { const n = Math.max(1, Math.round(((ks[i + 1] - ks[i]) / (x1 - x0)) * ne)); for (let k = 0; k < n; k++) xs.push(ks[i] + ((ks[i + 1] - ks[i]) * k) / n); }
+    xs.push(ks[ks.length - 1]);
+    const N = xs.length, nd = 2 * N, K = Array.from({ length: nd }, () => new Float64Array(nd)), F = new Float64Array(nd), qe = [];
+    for (let e = 0; e < N - 1; e++) {
+      const L = xs[e + 1] - xs[e], xm = (xs[e] + xs[e + 1]) / 2, w = xm >= a && xm <= b ? q(xm) : 0; qe.push(w);
+      const k = [[12, 6 * L, -12, 6 * L], [6 * L, 4 * L * L, -6 * L, 2 * L * L], [-12, -6 * L, 12, -6 * L], [6 * L, 2 * L * L, -6 * L, 4 * L * L]].map((r) => r.map((v) => v / L ** 3));
+      const f = [w * L / 2, w * L * L / 12, w * L / 2, -w * L * L / 12], d = [2 * e, 2 * e + 1, 2 * e + 2, 2 * e + 3];
+      for (let i = 0; i < 4; i++) { F[d[i]] += f[i]; for (let j = 0; j < 4; j++) K[d[i]][d[j]] += k[i][j]; }
+    }
+    const fixed = S.map((x) => 2 * xs.findIndex((v) => Math.abs(v - x) < 0.06));
+    const free = [...Array(nd).keys()].filter((i) => !fixed.includes(i));
+    // 解 K_ff u_f = F_f（高斯消去）
+    const n = free.length, A = free.map((i) => free.map((j) => K[i][j])), B = free.map((i) => F[i]);
+    for (let c = 0; c < n; c++) {
+      let pv = c; for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[pv][c])) pv = r;
+      [A[c], A[pv]] = [A[pv], A[c]]; [B[c], B[pv]] = [B[pv], B[c]];
+      for (let r = c + 1; r < n; r++) { const m = A[r][c] / A[c][c]; if (!m) continue; for (let k2 = c; k2 < n; k2++) A[r][k2] -= m * A[c][k2]; B[r] -= m * B[c]; }
+    }
+    const uf = new Float64Array(n);
+    for (let r = n - 1; r >= 0; r--) { let t = B[r]; for (let k2 = r + 1; k2 < n; k2++) t -= A[r][k2] * uf[k2]; uf[r] = t / A[r][r]; }
+    const u = new Float64Array(nd); free.forEach((i, k2) => { u[i] = uf[k2]; });
+    const R = fixed.map((i) => K[i].reduce((t, v, j) => t + v * u[j], 0) - F[i]);
+    // 各元素端點內力（單位 EI = 1，彎矩、剪力與 EI 無關）
+    let M = 0, V = 0, D = 0;
+    const cv = { xs: [], V: [], M: [], d: [] };
+    for (let e = 0; e < N - 1; e++) {
+      const L = xs[e + 1] - xs[e], w = qe[e], d = [u[2 * e], u[2 * e + 1], u[2 * e + 2], u[2 * e + 3]];
+      const V1 = (12 * d[0] + 6 * L * d[1] - 12 * d[2] + 6 * L * d[3]) / L ** 3 - w * L / 2;
+      const M1 = (6 * L * d[0] + 4 * L * L * d[1] - 6 * L * d[2] + 2 * L * L * d[3]) / L ** 3 - w * L * L / 12;
+      const Mm = -M1 + V1 * L / 2 + w * L * L / 8, M2 = -M1 + V1 * L + w * L * L / 2; // 元素中點、右端彎矩（V1、M1 為節點作用於元素之端力）
+      M = Math.max(M, Math.abs(M1), Math.abs(Mm), Math.abs(M2)); V = Math.max(V, Math.abs(V1), Math.abs(V1 + w * L));
+      D = Math.max(D, Math.abs(d[0]), Math.abs(d[2]));
+      // 曲線（x 自梁左端起算；V 左端為正、M 正彎矩為正、d 向載重方向為正，d 為撓度 × EI）
+      const xa = xs[e] - x0;
+      cv.xs.push(xa, xa + L / 2, xa + L); cv.V.push(-V1, -(V1 + w * L / 2), -(V1 + w * L)); cv.M.push(M1, -Mm, -M2); cv.d.push(d[0], (d[0] + d[2]) / 2 + L * (d[1] - d[3]) / 8, d[2]);
+    }
+    return { R, sup: S, M, V, dEI: D, x0, len: x1 - x0, curve: cv };
+  }
+
+  const api = { SUPPORT, cantDefl, beamAnalyze, FaASD, braceCapacity, checkBeam, maxLoad, maxSpan, designFormwork, plywoodSheets };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.FormworkDesign = api;
 })(typeof self !== 'undefined' ? self : this);

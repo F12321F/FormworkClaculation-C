@@ -943,7 +943,7 @@
     // 主墊條跨距 / 長度
     let tieSpan, priNeed, tiesPerLevel, tieX = null, s3act;
     const assembly = p.tPly + p.dSec; // 合板 + 次墊條
-    let tieY = null, tieWidth = null;
+    let tieY = null, tieWidth = null, priCoef = null;
     const inside = isCol && p.tieMode === 'inside';
     let shortSpan = null, tieDir = null;
     if (inside && p.corner && p.tieDir === 'long') {
@@ -980,7 +980,17 @@
       tieSpan = s3act;
       priNeed = Math.max(p.B, p.D) + p.tPly + 2 * over;
       tiesPerLevel = tieX.length + tieY.length;
-      tieWidth = Math.max((p.B + p.tPly) / tieX.length, (p.D + p.tPly) / tieY.length);
+      // 螺桿拉力＝蜂巢鋼連續梁之支點反力（依實際螺桿位置分析，載重作用於柱面寬 0～B／0～D，含端部外伸）：
+      // 中間支點反力大於平均分配（兩跨約 1.25wL），不可以「面寬 ÷ 支數」平均計算
+      const FD = (typeof FormworkDesign !== 'undefined' && FormworkDesign) || (typeof require === 'function' ? require('./design.js') : null);
+      const anaX = tieX.length >= 2 ? FD.beamAnalyze(tieX, () => 1, 0, p.B) : null, anaY = tieY.length >= 2 ? FD.beamAnalyze(tieY, () => 1, 0, p.D) : null;
+      const Rm = (a) => (a ? Math.max(...a.R.map(Math.abs)) : 0);
+      tieWidth = Math.max(Rm(anaX), Rm(anaY)) || Math.max((p.B + p.tPly) / tieX.length, (p.D + p.tPly) / tieY.length);
+      if (anaX || anaY) {
+        const L = s3act, pick = [anaX, anaY].filter(Boolean);
+        const gov = pick.reduce((g, a) => (a.M > g.M ? a : g));
+        priCoef = { m: Math.max(...pick.map((a) => a.M)) / L ** 2, v: Math.max(...pick.map((a) => a.V)) / L, d: Math.max(...pick.map((a) => a.dEI)) / L ** 4, label: '連續梁（依實際螺桿位置分析）', beam: gov };
+      }
     } else if (isCol && p.corner) {
       // L 型柱模：兩組 L（2 支蜂巢鋼以矩形連接器直角相接），另兩角以斜拉桿座＋五分螺桿斜向對鎖；蜂巢鋼支承於相鄰面蜂巢鋼中心
       tieSpan = Math.max(p.B, p.D) + 2 * assembly + p.dPri;
@@ -1088,7 +1098,7 @@
 
     return {
       faces, pw, ph, H: p.H, edge,
-      tieMode: inside ? 'inside' : isCol ? 'outside' : 'wall', tieY, tieWidth,
+      tieMode: inside ? 'inside' : isCol ? 'outside' : 'wall', tieY, tieWidth, priCoef,
       s1act, s2act, s3act, trib, tribMax, bottomGap: pz.bottomGap, topGap: pz.topGap, tieSpan, tieX, tiesPerLevel, tieLen, shortSpan, tieDir,
       sec, secJointZ, secLines, priZ, levels,
       pri, priNeed, splicesPerBeam, beamsPerLevel,

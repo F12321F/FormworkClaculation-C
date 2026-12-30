@@ -4,8 +4,12 @@
   'use strict';
   const N = 60;
   /** 回傳 { xs（mm）, V（N）, M（N·mm，正＝正彎矩）, y（mm，正＝向外撓曲）, spans, fixed } */
-  function curves(model, w, L, EI) {
+  function curves(model, w, L, EI, beam) {
     const xs = [], V = [], M = [], y = [];
+    if (model === 'beam' && beam && beam.curve) { // 依實際支點位置分析之連續梁（含端部外伸）
+      const c = beam.curve;
+      return { xs: c.xs, V: c.V.map((v) => v * w), M: c.M.map((v) => v * w), y: c.d.map((v) => (v * w) / EI), spans: beam.sup.length - 1, len: beam.len, supX: beam.sup.map((x) => x - beam.x0) };
+    }
     if (model === 'cantilever') {
       for (let i = 0; i <= N; i++) { const x = (L * i) / N; xs.push(x); V.push(w * (L - x)); M.push(-w * (L - x) ** 2 / 2); y.push((w * x * x * (6 * L * L - 4 * L * x + x * x)) / (24 * EI)); }
       return { xs, V, M, y, spans: 1, len: L };
@@ -34,7 +38,7 @@
   /** 一個構件的圖（SVG） */
   function svg(m) {
     const EI = m.sec.E * m.sec.I;
-    const c = curves(m.model, m.w, m.L, EI);
+    const c = curves(m.model, m.w, m.L, EI, m.beam);
     const W = 560, padL = 64, padR = 18, plotW = W - padL - padR;
     const X = (x) => padL + (x / c.len) * plotW;
     let out = '', y0 = 8;
@@ -46,8 +50,12 @@
     out += `<text x="${X(c.len) - 2}" y="${beamY - 24}" text-anchor="end" class="bm-t">w = ${f(m.w, 2)} kN/m</text>`;
     const sup = (x) => `<path d="M${x} ${beamY} l-6 10 h12 z" class="bm-sup"/>`;
     if (m.model === 'cantilever') out += `<rect x="${X(0) - 8}" y="${beamY - 14}" width="8" height="28" class="bm-fix"/>`;
-    else for (let s = 0; s <= c.spans; s++) out += sup(X(s * m.L));
-    for (let s = 0; s < c.spans; s++) out += `<text x="${(X(s * m.L) + X((s + 1) * m.L)) / 2}" y="${beamY + 22}" text-anchor="middle" class="bm-t">L = ${f(m.L, 0)}</text>`;
+    else if (c.supX) { // 實際支點：各跨及端部外伸標長度
+      c.supX.forEach((x) => { out += sup(X(x)); });
+      const pts = [0, ...c.supX, c.len].filter((x, i, a) => i === 0 || x - a[i - 1] > 1);
+      pts.slice(1).forEach((x, i) => { const a = pts[i]; if (x - a > c.len * 0.04) out += `<text x="${(X(a) + X(x)) / 2}" y="${beamY + 22}" text-anchor="middle" class="bm-t">${f(x - a, 0)}</text>`; });
+    } else for (let s = 0; s <= c.spans; s++) out += sup(X(s * m.L));
+    if (!c.supX) for (let s = 0; s < c.spans; s++) out += `<text x="${(X(s * m.L) + X((s + 1) * m.L)) / 2}" y="${beamY + 22}" text-anchor="middle" class="bm-t">L = ${f(m.L, 0)}</text>`;
     y0 = beamY + 34;
     const plot = (arr, scale, unit, name, cls, maxTxt, invert) => {
       const H = 64, mid = y0 + H / 2;
@@ -74,7 +82,7 @@
     return `<svg viewBox="0 0 ${W} ${y0 + 2}" class="bmsvg" xmlns="http://www.w3.org/2000/svg"><defs><marker id="bmArr" viewBox="0 0 6 6" refX="3" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L3 6 L6 0 z" fill="#2563eb"/></marker></defs>${out}</svg>`;
   }
 
-  const NOTE = { continuous: '以等跨三跨連續梁繪製', simple: '簡支梁', cantilever: '懸臂梁（左端固定）' };
+  const NOTE = { continuous: '以等跨三跨連續梁繪製', simple: '簡支梁', cantilever: '懸臂梁（左端固定）', beam: '依實際螺桿位置之連續梁（含端部外伸），載重作用於柱面寬' };
   const OK = /^(plywood|secondary|cantilever|primary|priCantilever)$/;
   /** 單一構件之圖（不符合條件回傳空字串） */
   function figure(m) {
@@ -84,7 +92,7 @@
   /** members：design 結果之構件（合板、次墊條、主墊條及端部懸臂） */
   function render(members) {
     const keep = members.filter((m) => m && m.sec && m.sec.E && m.sec.I && m.w > 0 && m.L > 0 && /^(plywood|secondary|cantilever|primary|priCantilever)$/.test(m.key));
-    const note = { continuous: '以等跨三跨連續梁繪製', simple: '簡支梁', cantilever: '懸臂梁（左端固定）' };
+    const note = NOTE;
     return keep.map((m) => `<figure class="bmfig"><figcaption><b>${m.label}</b>　${m.sec.name}<br><span class="sub-cell">${m.tribLabel}；${note[m.model] || ''}</span></figcaption>${svg(m)}</figure>`).join('');
   }
   const api = { render, curves, figure };

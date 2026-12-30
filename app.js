@@ -414,7 +414,7 @@
       L1 = LY.computeLayout({ ...base, s2max: num('s2') || 600, aMax: 500 });
       if (L1.splicesPerBeam > 0 && primary.maker) primary = M.steelSection(priOpt, { steel, joint: true });
       if (hyb) coefPri = coef;
-      else if (inside) coefPri = (L1.tieX.length > 2 || L1.tieY.length > 2) ? coef : D.SUPPORT.simple;
+      else if (inside) coefPri = L1.priCoef || ((L1.tieX.length > 2 || L1.tieY.length > 2) ? coef : D.SUPPORT.simple); // 穿柱螺桿：依實際螺桿位置分析
       else coefPri = c.isWall ? coef : D.SUPPORT.simple;
       s3 = c.isWall ? s3in : L1.s3act; tieW = c.isWall ? s3in : inside ? L1.tieWidth : L1.s3act;
       s1a = L1.s1act;
@@ -535,7 +535,7 @@
       cases, tieWidth: c.isWall ? L.tribMax : tieW,
       support: $('support').value, deflPly, deflSteel,
       tieCapacity: tieCap > 0 ? tieCap : 0,
-      primarySupport: c.isWall ? undefined : coefPri === coef ? $('support').value : 'simple', tieShare,
+      primarySupport: c.isWall ? undefined : coefPri.beam ? coefPri : coefPri === coef ? $('support').value : 'simple', tieShare,
     });
     if (!res.ok) {
       $('designErrors').hidden = false; $('designErrors').innerHTML = res.errors.map((e) => `• ${e}`).join('<br>');
@@ -716,6 +716,13 @@
       const pk = pz(lo), trib = hi - lo;
       if (!tie || pk * trib > tie.q * tie.trib) tie = { q: pk, trib, label: `第 ${i + 1} 支（距底 ${Math.round(z)}），p = ${fmt(pk, 1)} kPa` };
     });
+    // 螺桿拉力＝直立蜂巢鋼連續梁之支點反力（依實際螺桿位置、隨高度變化之側壓分析，含上下端外伸），不以負擔高度平均分配
+    if (Z.length >= 2) {
+      const an = D.beamAnalyze(Z, (z) => pz(z) / 1000, 0, H);
+      const R = an.R.map(Math.abs), k = R.indexOf(Math.max(...R)), zk = an.sup[k], pk = Math.max(pz(zk), 0.5);
+      const h = R[k] / (pk / 1000); // 等效負擔高度：T = p·h·b
+      if (!tie || pk * h > tie.q * tie.trib) tie = { q: pk, trib: h, beam: true, label: `第 ${k + 1} 支（距底 ${Math.round(zk)}），p = ${fmt(pk, 1)} kPa；直立蜂巢鋼依實際螺桿位置之連續梁支點反力` };
+    }
     return { secondary: sec, cantilever: cant, primary: pri, priCantilever: pc, tie, plywood: ply };
   }
 
@@ -754,7 +761,7 @@
     const t = res.tie;
     const cornerOnly = !!(o.L.corner && o.L.tieMode !== 'inside');
     const tieName = cornerOnly ? '角隅斜拉螺桿' : '繫桿';
-    html += `<tr><td>${tieName}${t.label ? `<br><span class="sub-cell">${t.label}</span>` : ''}</td><td>拉力 T = ${t.share === 1 ? '' : t.share < 0.6 ? '½·' : '(√2/2)·'}p·h·b<br><span class="sub-cell">h = ${fmt(t.trib, 0)}、b = ${fmt(t.width, 0)} mm</span></td>
+    html += `<tr><td>${tieName}${t.label ? `<br><span class="sub-cell">${t.label}</span>` : ''}</td><td>拉力 T = ${t.share === 1 ? '' : t.share < 0.6 ? '½·' : '(√2/2)·'}p·h·b<br><span class="sub-cell">h = ${fmt(t.trib, 0)}、b = ${fmt(t.width, 0)} mm${o.L && o.L.priCoef && !o.c.isWall ? '（b＝蜂巢鋼連續梁最大支點反力 ÷ w，依實際螺桿位置分析，非平均分配）' : ''}</span></td>
       <td colspan="5">T = ${fmt(t.force, 2)} kN${t.capacity ? ` / 容許 ${fmt(t.capacity, 1)} kN　${pct(t.ratio)}` : '（未輸入容許拉力）'}</td>
       <td>—</td><td>${t.capacity ? TAG[st(t.ratio)] : '<span class="sub-cell">未檢核</span>'}</td></tr>`;
     if (t.capacity) items.push({ label: tieName, ratio: t.ratio, status: st(t.ratio), ctrl: '拉力' });
