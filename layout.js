@@ -157,6 +157,29 @@
     return { positions: pos, maxGap, bottomGap: pos[0], topGap: H - pos[pos.length - 1] };
   }
 
+  /**
+   * 螺桿高度等間距化（牆）：層數不變，搜尋最下層 z0 與間距 g，使 z0 + k·g 全部避開上頂樑列／加勁板／封板，
+   * 且各間距 ≤ 該處容許間距、底部 ≤ 容許懸臂、頂部懸臂 ≤ 容許；取 g 最小者（同 g 取最接近原配置）。找不到則維持原配置
+   */
+  function uniformLevels(pos, H, s, aBot, aTop, minBot, minTop, botMax, clash) {
+    const n = pos.length;
+    if (n < 2) return pos;
+    const sF = (z) => (typeof s === 'function' ? s(z) : s) - 10;
+    const Ab = Math.min(aBot - 10, botMax - 5), At = aTop - 10;
+    let best = null;
+    for (let z0 = Math.ceil(minBot / 5) * 5; z0 <= Ab; z0 += 5) {
+      if (clash(z0)) continue;
+      for (let g = Math.max(50, Math.ceil((H - At - z0) / (n - 1) / 5) * 5); g <= sF(z0); g += 5) {
+        const zs = Array.from({ length: n }, (_, i) => z0 + i * g);
+        if (H - zs[n - 1] < minTop) break;
+        if (zs.some(clash) || !zs.every((z, i) => i === 0 || g <= sF(zs[i - 1]))) continue;
+        if (!best || g < best.g || (g === best.g && Math.abs(z0 - pos[0]) < Math.abs(best.z0 - pos[0]))) best = { g, z0, zs };
+        break;
+      }
+    }
+    return best ? best.zs : pos;
+  }
+
   /** 以標準長度組合達到所需長度：先取最長者，餘數取不小於餘數之最短標準長度 */
   function combineLengths(need, std) {
     const max = std[std.length - 1];
@@ -625,7 +648,7 @@
     // 淨距 = 板厚/2 + 螺桿半徑 + 餘裕
     const rr = (p.tieDia ?? 17) / 2 + (p.slotMargin ?? 10);
     const clash = (z) => secZ.some((sz) => Math.abs(sz - z) < 60) || obst.some((o) => Math.abs(o.z - z) < o.t / 2 + rr);
-    const tieZ = lv.positions.map((z) => { for (let d = 0; d < 300; d += 5) { if (!clash(z + d) && z + d < H - 60) return z + d; if (!clash(z - d) && z - d > 60) return z - d; } return z; });
+    const tieZ = uniformLevels(lv.positions.map((z) => { for (let d = 0; d < 300; d += 5) { if (!clash(z + d) && z + d < H - 60) return z + d; if (!clash(z - d) && z - d > 60) return z - d; } return z; }), H, s3fn, aPri.bot, aPri.top, Math.max(150, p.botMin || 0), 150, p.botMax ?? Infinity, clash); // 可統一間距時採等間距
     const gaps = tieZ.slice(1).map((z, i) => z - tieZ[i]);
     const s3act = gaps.length ? Math.max(...gaps) : H;
     const tieTrib = tieZ.map((z, i) => (i === 0 ? z : (z - tieZ[i - 1]) / 2) + (i === tieZ.length - 1 ? H - z : (tieZ[i + 1] - z) / 2));
@@ -798,7 +821,7 @@
     });
     const rr = (p.tieDia ?? 17) / 2 + (p.slotMargin ?? 10);
     const clash = (z) => secZ.some((sz) => Math.abs(sz - z) < 60) || obst.some((o) => Math.abs(o.z - z) < o.t / 2 + rr);
-    const tieZ = lv.positions.map((z) => { for (let d = 0; d < 300; d += 5) { if (!clash(z + d) && z + d < H - 60) return z + d; if (!clash(z - d) && z - d > 60) return z - d; } return z; });
+    const tieZ = uniformLevels(lv.positions.map((z) => { for (let d = 0; d < 300; d += 5) { if (!clash(z + d) && z + d < H - 60) return z + d; if (!clash(z - d) && z - d > 60) return z - d; } return z; }), H, s3fn, aPri.bot, aPri.top, Math.max(150, p.botMin || 0), 150, p.botMax ?? Infinity, clash); // 可統一間距時採等間距
     const gaps = tieZ.slice(1).map((z, i) => z - tieZ[i]);
     const s3act = gaps.length ? Math.max(...gaps) : H;
     const tieTrib = tieZ.map((z, i) => (i === 0 ? z : (z - tieZ[i - 1]) / 2) + (i === tieZ.length - 1 ? H - z : (tieZ[i + 1] - z) / 2));
