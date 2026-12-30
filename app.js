@@ -210,11 +210,12 @@
     $('tieLenRow').hidden = !one; $('wallTypeHint').hidden = !one;
     $('braceSideRow').hidden = !isWall || one; $('braceSpRow').hidden = !isWall; $('platSideRow').hidden = !isWall || one; $('platSet').hidden = !isWall;
     $('s3Row').hidden = !(isWall || $('tieMode').value !== 'outside');
+    $('cornerPlanRow').hidden = isWall || $('tieMode').value !== 'corner';
     $('sleeveRow').hidden = one || (!isWall && $('tieMode').value === 'outside');
     $('sleeveHint').hidden = $('sleeveRow').hidden;
     $('sleeveHint').textContent = { pvc: '螺桿穿 PVC 套管，拆模後抽出重複使用；貫穿孔以無收縮水泥砂漿填補，兩端錐形止水塞。',
       none: '螺桿直接埋入混凝土（一次性耗材）；拆模後切除外露段、磨平並做防鏽處理，無貫穿孔。',
-      coupler: '混凝土內埋入段（一次性）＋兩端內牙接頭接可回收外段螺桿；拆模只拆外段，柱／牆面留小凹孔補平。' }[$('tieSleeve').value];
+      coupler: '混凝土內埋入段（一次性）＋兩端內牙接頭接可回收外段螺桿，兩端蓮霧頭成凹孔；拆模只拆外段並取出蓮霧頭，柱／牆面留小凹孔補平。' }[$('tieSleeve').value];
     const mode = document.querySelector('input[name=rateMode]:checked').value;
     $('rateDirect').hidden = mode !== 'direct';
     $('rateTime').hidden = mode !== 'time';
@@ -517,7 +518,13 @@
       });
       const cmp = C.map((x) => `${x.name} ${x.R.ok ? `${x.R.n} 層` : `不可行（${Math.round(x.R.rsMax * 100)}%）`}`).join('；');
       const ok = C.filter((x) => x.R.ok).sort((a, b) => a.R.n - b.R.n || a.ties - b.ties);
-      if (ok.length) {
+      const want = $('cornerPlan').value;
+      const man = want !== 'auto' ? (C.find((x) => x.m === want) || C.find((x) => x.m === 'both1')) : null;
+      if (man) {
+        const P = man;
+        setMode(P.m); runPass();
+        cornerTxt = `L 型配置比較：${cmp} → <b>手動指定：${P.name.replace(/，?每層 \d+ 支$/, '')}</b>（每層 ${P.ties} 支；${P.R.ok ? `最大使用率 ${Math.round(P.R.rsMax * 100)}%，最小層距 ${Math.round(P.R.gmin)} mm` : `⚠ 層距縮至蜂巢鋼寬仍不足（${Math.round(P.R.rsMax * 100)}%），請改其他配置`}）${ok.length && ok[0].m !== P.m ? `；自動會選「${ok[0].name}」${ok[0].R.n} 層` : ''}。`;
+      } else if (ok.length) {
         const P = ok[0];
         setMode(P.m); runPass();
         const why = P.m === 'corner' ? '螺桿不穿柱'
@@ -1232,7 +1239,8 @@
         const outs = {};
         thkGroups.forEach((g) => { const E = Math.floor((g.T - 2 * REC) / 50) * 50, Lo = Math.ceil(((tieLenR - E) / 2 + 30) / 50) * 50; outs[Lo] = (outs[Lo] || 0) + 2 * g.n; });
         Object.entries(outs).forEach(([Lo, n]) => items.push({ key: `tieOut-${Lo}`, name: `可回收外段${rodNm}`, spec: `長 ${Lo} mm`, qty: n, unit: '支', note: '每支螺桿兩端各 1（旋入內牙接頭約 30 mm），拆模後拆下回收' }));
-        items.push({ key: 'tieCoupler', name: '內牙接頭（連接器）', spec: o.tieOpt ? `${o.tieOpt.thread} Ø${o.tieOpt.dia}（與螺桿同牙型）` : '配繫桿', qty: 2 * L.quantities.ties, unit: '個', note: '每支螺桿兩端各 1，置於凹孔內（錐形塞成孔 by site）' });
+        items.push({ key: 'tieCoupler', name: '內牙接頭（連接器）', spec: o.tieOpt ? `${o.tieOpt.thread} Ø${o.tieOpt.dia}（與螺桿同牙型）` : '配繫桿', qty: 2 * L.quantities.ties, unit: '個', note: '每支螺桿兩端各 1，置於蓮霧頭內' });
+        items.push({ key: 'tieCone', name: '蓮霧頭（錐形塞）', spec: o.tieOpt ? `配 ${o.tieOpt.thread} Ø${o.tieOpt.dia}` : '配繫桿', qty: 2 * L.quantities.ties, unit: '個', note: `每支螺桿兩端各 1，貼模板內側成凹孔（深約 ${REC} mm）；拆模後取出` });
         items.push({ key: 'tieRecess', name: '凹孔補平（無收縮水泥砂漿）', spec: '拆模後', qty: 'by site', unit: '', note: `每支螺桿兩端各 1 處（${2 * L.quantities.ties} 處）` });
       } else {
       items.push({ key: `tie-${$('tieType').value}`, name: o.tieOpt ? `螺桿${o.tieOpt.code} ${o.tieOpt.thread} Ø${o.tieOpt.dia}` : '繫桿（含螺帽、墊板）', spec: `長${L.oneSide ? '' : '約'} ${tieLenR} mm`, qty: L.quantities.ties, unit: '支', note: L.wall ? `直立蜂巢鋼 ${L.tiesPerLevel} 支 × 每支 ${L.levels} 支${L.oneSide ? '；外端盤帽、內端焊牆內鋼筋' : ''}` : `${L.levels} 層 × ${L.tiesPerLevel} 支` });
