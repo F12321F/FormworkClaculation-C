@@ -948,6 +948,7 @@
         { x: -priLen / 2 + fs, y: -oy - dp / 2, lines: c.names.pri },
         { x: -B / 2 - t + fX.secX[1], y: -D / 2 - t - ds / 2, lines: c.names.sec },
         { x: -B / 2 + 60, y: -D / 2 - t / 2, lines: c.names.ply },
+        ...(K && L.tieDir === 'XY' && xs.length && ys.length ? [{ x: xs[0], y: ys[0], lines: ['兩向穿柱螺桿交叉', '於蜂巢鋼中央縫內上下錯開', '（X 向偏下、Y 向偏上）'], size: fs * 0.8 }] : []),
         ...(K ? [] : [{ x: -ox - dp / 2, y: D / 4, lines: ['Y 向蜂巢鋼（虛線）', `上下錯開 ${c.wPri}`, ...(inside ? ['避開兩向穿柱螺桿交叉'] : [])], size: fs * 0.85 }]),
         ...(cornerOnly ? [] : [{ x: xs[xs.length - 1], y: oy + dp + 15, lines: c.names.nut, size: fs * 0.85, side: 'R' }]),
         ...(bLine ? [{ x: bLine[0], y: bLine[1], lines: [c.brace.label], size: fs * 0.85 },

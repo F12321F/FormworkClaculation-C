@@ -408,9 +408,9 @@
     const variable = $('s2auto').checked && pDist && !c.isWall;
     // L 型：同時計算「只用角隅」與「角隅＋只在需要的方向（長邊面）補穿柱螺桿」兩種，皆依面板、次墊條、主墊條、螺桿等檢核設計主墊條層距，取層數少者（同層數取只用角隅）；兩者皆排不下才改雙向穿柱
     const gapMin = primary.width || 160;
-    let hyb = false;
+    let hyb = false, both = false;
     const runPass = () => {
-      const cc = corner && (!inside || hyb); // 角隅斜拉／連接器參與檢核
+      const cc = corner && (!inside || hyb || both); // 角隅斜拉／連接器參與檢核
       L1 = LY.computeLayout({ ...base, s2max: num('s2') || 600, aMax: 500 });
       if (L1.splicesPerBeam > 0 && primary.maker) primary = M.steelSection(priOpt, { steel, joint: true });
       if (hyb) coefPri = coef;
@@ -426,6 +426,7 @@
           ['主墊條', (D.maxLoad(primary, s3, coefPri, deflSteel) * target) / w]];
         if (hyb) l.push(['短邊主墊條', (D.maxLoad(primary, L1.shortSpan, D.SUPPORT.simple, deflSteel) * target) / w]);
         if (tieCap > 0) l.push(['繫桿', (target * tieCap * 1000) / (tieShare * w * tieW)]);
+        if (both && tieCap > 0) l.push(['角隅斜拉螺桿', (target * tieCap * 1000) / (w * L1.cornerRw.T)]);
         if (hyb && tieCap > 0) l.push(['角隅斜拉螺桿', (target * tieCap * 1000) / (w * 0.5 * Math.hypot(L1.s3act, L1.shortSpan))]);
         return l;
       };
@@ -466,7 +467,10 @@
         if (cc && primary.A > 0) { // L 型：角隅斜拉螺桿、矩形連接器螺栓、蜂巢鋼軸拉＋彎矩
           const qh = cases.tie.q / 1000 * cases.tie.trib; // N/mm
           const Ta = 0.6 * (primary.Fy || 245) * primary.A / 1000, Rc = 4 * 303 * 198 / 1000;
-          if (hyb) {
+          if (both) {
+            const RT = qh * L.cornerRw.T / 1000, RE = qh * L.cornerRw.R / 1000;
+            rs.push(tieCap > 0 ? RT / tieCap : 0, RE / Rc, rs[2] + RE / Ta);
+          } else if (hyb) {
             const RL = 0.5 * qh * L.s3act / 1000, RS = 0.5 * qh * L.shortSpan / 1000;
             const rShort = D.checkBeam(cases.primary.q / 1000 * cases.primary.trib, L.shortSpan, primary, D.SUPPORT.simple, deflSteel).ratio;
             rs.push(rShort, tieCap > 0 ? Math.hypot(RL, RS) / tieCap : 0, Math.max(RL, RS) / Rc, Math.max(rs[2] + RS / Ta, rShort + RL / Ta));
@@ -485,27 +489,34 @@
       return { ok: rsMax <= 1.0005 && gmin >= gapMin, n: zs.length, rsMax, gmin, ties: L.quantities.ties };
     };
     const setMode = (m) => {
-      hyb = m === 'hyb'; inside = m !== 'corner';
+      hyb = m === 'hyb'; both = /^both/.test(m); inside = m !== 'corner';
+      base.tieN = m === 'both1' ? 1 : null;
       tieShare = m === 'corner' ? Math.SQRT1_2 : 1;
-      base.tieMode = inside ? 'inside' : 'outside'; base.tieDir = hyb ? 'long' : null;
+      base.tieMode = inside ? 'inside' : 'outside'; base.tieDir = hyb ? 'long' : both ? 'both' : null;
     };
     if (corner && !inside) {
-      setMode('corner'); const A = runPass();
-      setMode('hyb'); const B = runPass();
-      const dirTx = `${L.tieDir} 向${Math.abs(c.B - c.D) > 1e-9 ? '（長邊）' : ''}面`;
-      const nB = L.tiesPerLevel;
-      const cmp = `只用角隅 ${A.ok ? `${A.n} 層` : `不可行（層距縮至 ${Math.round(A.gmin)} 仍 ${Math.round(A.rsMax * 100)}%）`}；角隅＋${dirTx}補穿柱螺桿每層 ${nB} 支 ${B.ok ? `${B.n} 層` : `不可行（${Math.round(B.rsMax * 100)}%）`}`;
-      let pickM = null;
-      if (A.ok && (!B.ok || A.n <= B.n)) pickM = 'corner';
-      else if (B.ok) pickM = 'hyb';
-      if (pickM === 'corner') {
-        setMode('corner'); runPass();
-        cornerTxt = `L 型配置比較：${cmp} → 採<b>只用角隅</b>（螺桿不穿柱，最大使用率 ${Math.round(A.rsMax * 100)}%，最小層距 ${Math.round(A.gmin)} mm）。`;
-      } else if (pickM === 'hyb') {
-        cornerTxt = `L 型配置比較：${cmp} → 採<b>角隅＋${dirTx}補穿柱螺桿</b>（螺桿平行短邊穿柱，加 PVC 套管 by site；最大使用率 ${Math.round(B.rsMax * 100)}%，最小層距 ${Math.round(B.gmin)} mm）。`;
+      // 候選：只用角隅、角隅＋單向（長邊）補穿柱、角隅＋雙向補穿柱（每面 1 支／依 s₃ 支數）；取層數最少，同層數取每層螺桿少者，再依此順序
+      const dirTxOf = () => `${L.tieDir} 向${Math.abs(c.B - c.D) > 1e-9 ? '（長邊）' : ''}面`;
+      const C = [];
+      [['corner', '只用角隅'], ['hyb', null], ['both1', '角隅＋雙向補穿柱螺桿（每面 1 支）'], ['both', null]].forEach(([m, nm]) => {
+        setMode(m); const R = runPass();
+        const n = L.tiesPerLevel || 0;
+        const name = m === 'hyb' ? `角隅＋${dirTxOf()}補穿柱螺桿每層 ${n} 支` : m === 'both' ? `角隅＋雙向補穿柱螺桿每層 ${n} 支` : m === 'both1' ? `${nm}，每層 ${n} 支` : nm;
+        if (m === 'both' && C.some((x) => x.m === 'both1' && x.ties === n)) return; // 與每面 1 支相同
+        C.push({ m, name, R, ties: n, dir: m === 'hyb' ? dirTxOf() : '' });
+      });
+      const cmp = C.map((x) => `${x.name} ${x.R.ok ? `${x.R.n} 層` : `不可行（${Math.round(x.R.rsMax * 100)}%）`}`).join('；');
+      const ok = C.filter((x) => x.R.ok).sort((a, b) => a.R.n - b.R.n || a.ties - b.ties);
+      if (ok.length) {
+        const P = ok[0];
+        setMode(P.m); runPass();
+        const why = P.m === 'corner' ? '螺桿不穿柱'
+          : P.m === 'hyb' ? '螺桿平行短邊穿柱，加 PVC 套管 by site'
+            : '兩向螺桿同層交叉，於蜂巢鋼中央縫內上下錯開（X 向偏下、Y 向偏上），PVC 套管 by site';
+        cornerTxt = `L 型配置比較：${cmp} → 採<b>${P.name.replace(/，?每層 \d+ 支$/, '')}</b>（${why}；最大使用率 ${Math.round(P.R.rsMax * 100)}%，最小層距 ${Math.round(P.R.gmin)} mm）。`;
       } else {
         setMode('inside'); runPass();
-        cornerTxt = `L 型配置比較：${cmp}，兩者皆排不下（層距 < 蜂巢鋼寬 ${gapMin}）→ 改<b>雙向穿柱螺桿</b>（間距 ≤ s₃），角隅斜拉與矩形連接器照常配置。`;
+        cornerTxt = `L 型配置比較：${cmp}，皆排不下（層距 < 蜂巢鋼寬 ${gapMin}）→ 改<b>雙向穿柱螺桿</b>（間距 ≤ s₃），角隅斜拉與矩形連接器照常配置。`;
       }
     } else runPass();
     $('cornerHint').hidden = !corner; $('cornerHint').innerHTML = cornerTxt;
@@ -782,7 +793,28 @@
         items.push({ label: '主墊條軸拉＋彎矩', ratio: rT, status: st(rT), ctrl: '組合' });
       }
     }
-    if (o.L.corner && o.L.tieDir) {
+    if (o.L.corner && o.L.tieDir === 'XY') {
+      // L 型＋雙向補穿柱螺桿：蜂巢鋼為角隅＋螺桿支承之連續梁（已列於主墊條）；角隅斜拉螺桿＝兩向端部反力合力，矩形連接器＝單向端部反力
+      const qh = t.force / t.width, RT = qh * o.L.cornerRw.T, RE = qh * o.L.cornerRw.R;
+      if (t.capacity) {
+        const rT = RT / t.capacity;
+        html += `<tr><td>角隅斜拉螺桿<br><span class="sub-cell">${t.label}</span></td><td>T = √(R<sub>X</sub>² + R<sub>Y</sub>²)<br><span class="sub-cell">兩向蜂巢鋼端部（角隅）支點反力，依連續梁分析</span></td>
+          <td colspan="5">T = ${fmt(RT, 2)} kN / 容許 ${fmt(t.capacity, 1)} kN　${pct(rT)}</td><td>—</td><td>${TAG[st(rT)]}</td></tr>`;
+        items.push({ label: '角隅斜拉螺桿', ratio: rT, status: st(rT), ctrl: '拉力' });
+      }
+      const Rcap = (4 * 303 * 198) / 1000, rC = RE / Rcap;
+      html += `<tr><td>矩形連接器<br><span class="sub-cell">L 型直角接頭</span></td><td>螺栓拉力 R = 端部支點反力<br><span class="sub-cell">每面 4 組 5/8" A325，F<sub>t</sub> = 303 MPa</span></td>
+        <td colspan="5">R = ${fmt(RE, 2)} kN / 容許 ${fmt(Rcap, 1)} kN　${pct(rC)}</td><td>—</td><td>${TAG[st(rC)]}</td></tr>`;
+      items.push({ label: '矩形連接器', ratio: rC, status: st(rC), ctrl: '螺栓拉力' });
+      const pm = res.members.find((m) => m.key === 'primary') || res.members.find((m) => m.label === '主墊條');
+      const A = o.primary.A || 0;
+      if (pm && A > 0) {
+        const Ta = (0.6 * (o.primary.Fy || 245) * A) / 1000, rT = pm.rb + RE / Ta;
+        html += `<tr><td>主墊條 軸拉＋彎矩<br><span class="sub-cell">相鄰面端部反力為軸拉</span></td><td>N/T<sub>a</sub> + M/M<sub>a</sub><br><span class="sub-cell">T<sub>a</sub> = 0.6F<sub>y</sub>·A = ${fmt(Ta, 1)} kN</span></td>
+          <td colspan="5">${fmt(RE / Ta, 3)} + ${fmt(pm.rb, 3)} = ${pct(rT)}</td><td>—</td><td>${TAG[st(rT)]}</td></tr>`;
+        items.push({ label: '主墊條軸拉＋彎矩', ratio: rT, status: st(rT), ctrl: '組合' });
+      }
+    } else if (o.L.corner && o.L.tieDir) {
       // L 型＋單向補穿柱螺桿：短邊蜂巢鋼（角隅支點單跨）、角隅斜拉螺桿（兩面端部反力合力）、矩形連接器、蜂巢鋼軸拉＋彎矩
       const Lc = o.L.s3act, Ls = o.L.shortSpan, cp = o.cases.primary;
       const wS = cp.q / 1000 * cp.trib, sb = D.checkBeam(wS, Ls, o.primary, D.SUPPORT.simple, o.deflSteel);
@@ -825,6 +857,7 @@
     if (t.capacity && t.ok && t.ratio > o.warn) notes.push(`⚠ 繫桿使用率 ${fmt(t.ratio * 100, 0)}% 接近上限。`);
     if (t.capacity && !t.ok) notes.push('繫桿拉力超過容許值，請縮小主墊條間距或繫桿間距，或改用較高容量之繫桿。');
     if (cornerOnly) notes.push(`L 型柱模：每層 4 支蜂巢鋼風車式排列，兩角以矩形連接器直角相接（組成 2 組 L），另兩角以斜拉桿座＋五分螺桿斜向對鎖，螺桿不穿柱。蜂巢鋼以相鄰面蜂巢鋼中心為支點之單跨簡支梁檢核（跨距 ${Math.round(o.L.s3act)} mm）；角隅斜拉螺桿拉力 = 相鄰兩面端部反力之合力 = √2 × ½·p·h·b；矩形連接器螺栓受拉 R = ½·p·h·b；蜂巢鋼另以相鄰面反力為軸拉，與彎矩組合檢核。`);
+    else if (o.L.corner && o.L.tieDir === 'XY') notes.push(`L 型柱模（角隅＋雙向補穿柱螺桿，每層 X 向 ${o.L.tieX.length} 支、Y 向 ${o.L.tieY.length} 支）：各面蜂巢鋼以兩端角隅（相鄰面蜂巢鋼中心）及穿柱螺桿為支點之連續梁，依實際位置分析（載重作用於柱面寬，最大跨距 ${Math.round(o.L.s3act)} mm）；穿柱螺桿拉力取內支點最大反力，角隅斜拉螺桿取兩向端部反力之合力，矩形連接器取端部反力。L 型 4 支蜂巢鋼同一高度，兩向螺桿於柱內交叉，須於蜂巢鋼中央縫（50 mm）內上下錯開（X 向偏下、Y 向偏上），PVC 套管外徑須能錯開。`);
     else if (o.L.corner && o.L.tieDir) notes.push(`L 型柱模（角隅＋${o.L.tieDir} 向長邊面補穿柱螺桿）：長邊蜂巢鋼以角隅及穿柱螺桿為支點之連續梁（最大跨距 ${Math.round(o.L.s3act)} mm），穿柱螺桿拉力取中間支點反力 1.25·p·h·L（保守）；短邊蜂巢鋼以角隅為支點之單跨簡支梁（跨距 ${Math.round(o.L.shortSpan)} mm）；角隅斜拉螺桿拉力 = 長、短邊端部反力（各取 ½·p·h·L，保守）之合力；矩形連接器螺栓受拉取兩者大值；蜂巢鋼另以相鄰面反力為軸拉，與彎矩組合檢核。`);
     else if (o.L.corner) notes.push('L 型柱模（已補穿柱螺桿）：蜂巢鋼以穿柱螺桿為支點檢核；角隅斜拉螺桿與矩形連接器僅承受邊跨反力，照常配置。');
     else if (!o.c.isWall) notes.push('柱模：主墊條（柱箍）為兩端繫桿支承之單跨，以簡支梁檢核，每支繫桿承受柱箍載重之一半。');
@@ -1172,7 +1205,7 @@
     } else if (L.wall) {
       items.push({ key: 'pvc', name: 'PVC 套管（螺桿穿牆）', spec: `長 ${Math.round(c.D * 1000)} mm（＝牆厚）`, qty: 'by site', unit: '', note: `現場自備；參考每支螺桿 1 支（${L.quantities.ties} 支），兩端錐形止水塞，拆模後螺桿抽出回收` });
     } else if (L.tieMode === 'inside') {
-      items.push({ key: 'pvc', name: 'PVC 套管（螺桿穿柱）', spec: L.tieDir ? `長 ${Math.round((L.tieDir === 'X' ? c.D : c.B) * 1000)} mm` : `長 ${Math.round(c.B * 1000)}／${Math.round(c.D * 1000)} mm`, qty: 'by site', unit: '', note: `現場自備；參考每支螺桿 1 支（${L.quantities.ties} 支），含錐形止水塞` });
+      items.push({ key: 'pvc', name: 'PVC 套管（螺桿穿柱）', spec: L.tieDir && L.tieDir !== 'XY' ? `長 ${Math.round((L.tieDir === 'X' ? c.D : c.B) * 1000)} mm` : `長 ${Math.round(c.B * 1000)}／${Math.round(c.D * 1000)} mm`, qty: 'by site', unit: '', note: `現場自備；參考每支螺桿 1 支（${L.quantities.ties} 支），含錐形止水塞` });
     }
     if (L.quantities.ties > 0) {
       items.push({ key: `tie-${$('tieType').value}`, name: o.tieOpt ? `螺桿${o.tieOpt.code} ${o.tieOpt.thread} Ø${o.tieOpt.dia}` : '繫桿（含螺帽、墊板）', spec: `長${L.oneSide ? '' : '約'} ${tieLenR} mm`, qty: L.quantities.ties, unit: '支', note: L.wall ? `直立蜂巢鋼 ${L.tiesPerLevel} 支 × 每支 ${L.levels} 支${L.oneSide ? '；外端盤帽、內端焊牆內鋼筋' : ''}` : `${L.levels} 層 × ${L.tiesPerLevel} 支` });

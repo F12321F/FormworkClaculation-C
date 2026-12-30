@@ -979,7 +979,34 @@
     let tieY = null, tieWidth = null, priCoef = null;
     const inside = isCol && p.tieMode === 'inside';
     let shortSpan = null, tieDir = null;
-    if (inside && p.corner && p.tieDir === 'long') {
+    let cornerRw = null;
+    if (inside && p.corner && p.tieDir === 'both') {
+      // L 型＋雙向補穿柱螺桿：X、Y 向面皆補穿柱螺桿；各面蜂巢鋼以兩端角隅（相鄰面蜂巢鋼中心）＋螺桿為支點之連續梁，
+      // 依實際位置分析（載重作用於柱面寬）。兩向螺桿同層交叉，於蜂巢鋼中央縫內上下錯開
+      const FD = (typeof FormworkDesign !== 'undefined' && FormworkDesign) || (typeof require === 'function' ? require('./design.js') : null);
+      const one = (Lg, face) => {
+        const c0 = -(assembly + p.dPri / 2), c1 = Lg + assembly + p.dPri / 2, span = c1 - c0;
+        const n = p.tieN || Math.max(1, Math.ceil(span / p.s3max) - 1);
+        const raw = Array.from({ length: n }, (_, k) => c0 + (span * (k + 1)) / (n + 1));
+        const clash = (v) => face.secX.some((sx) => Math.abs(sx - (v + p.tPly)) < 60);
+        const pos = raw.map((x) => { for (let d = 0; d < 300; d += 5) { if (!clash(x + d)) return x + d; if (!clash(x - d)) return x - d; } return x; });
+        const sup = [c0, ...pos, c1];
+        const an = FD.beamAnalyze(sup, () => 1, 0, Lg);
+        const R = an.R.map(Math.abs);
+        return { pos, sup, an, span, mid: Math.max(...R.slice(1, -1)), end: Math.max(R[0], R[R.length - 1]), smax: sup.slice(1).reduce((m, v, i) => Math.max(m, v - sup[i]), 0) };
+      };
+      const ax = one(p.B, faces[0]), ay = one(p.D, faces[1]);
+      tieX = ax.pos; tieY = ay.pos;
+      s3act = Math.max(ax.smax, ay.smax);
+      tieSpan = s3act;
+      tiesPerLevel = tieX.length + tieY.length;
+      tieWidth = Math.max(ax.mid, ay.mid); // 中間螺桿拉力＝最大內支點反力 ÷ w
+      cornerRw = { T: Math.hypot(ax.end, ay.end), R: Math.max(ax.end, ay.end) }; // 角隅：兩向端部反力合力（斜拉螺桿）、單向最大（連接器螺栓）÷ w
+      const gov = ax.an.M >= ay.an.M ? ax.an : ay.an, L = s3act;
+      priCoef = { m: Math.max(ax.an.M, ay.an.M) / L ** 2, v: Math.max(ax.an.V, ay.an.V) / L, d: Math.max(ax.an.dEI, ay.an.dEI) / L ** 4, label: '連續梁（角隅＋穿柱螺桿，依實際位置分析）', beam: gov };
+      tieDir = 'XY';
+      priNeed = Math.max(p.B, p.D) + 2 * assembly + p.dPri;
+    } else if (inside && p.corner && p.tieDir === 'long') {
       // L 型＋單向補穿柱螺桿：只在長邊面（蜂巢鋼跨距大者）補穿柱螺桿，螺桿平行短邊穿柱；長邊蜂巢鋼以角隅＋螺桿為支點（連續梁），短邊蜂巢鋼仍以角隅為支點之單跨
       const longX = p.B >= p.D, Lg = longX ? p.B : p.D, Sh = longX ? p.D : p.B, face = faces[longX ? 0 : 1];
       const c0 = -(assembly + p.dPri / 2), c1 = Lg + assembly + p.dPri / 2, span = c1 - c0;
@@ -1114,7 +1141,7 @@
 
     // 繫桿長度估算
     const tieLen = isCol
-      ? (tieDir ? (tieDir === 'X' ? p.D : p.B) : Math.max(p.B, p.D)) + 2 * (assembly + p.dPri) + 2 * 150
+      ? (tieDir === 'X' ? p.D : tieDir === 'Y' ? p.B : Math.max(p.B, p.D)) + 2 * (assembly + p.dPri) + 2 * 150
       : p.D + 2 * (assembly + p.dPri) + 2 * 150;
 
     const ply = packPlywood(plyPieces, p.sheet);
@@ -1132,7 +1159,7 @@
     return {
       faces, pw, ph, H: p.H, edge,
       tieMode: inside ? 'inside' : isCol ? 'outside' : 'wall', tieY, tieWidth, priCoef,
-      s1act, s2act, s3act, trib, tribMax, bottomGap: pz.bottomGap, topGap: pz.topGap, tieSpan, tieX, tiesPerLevel, tieLen, shortSpan, tieDir,
+      s1act, s2act, s3act, trib, tribMax, bottomGap: pz.bottomGap, topGap: pz.topGap, tieSpan, tieX, tiesPerLevel, tieLen, shortSpan, tieDir, cornerRw,
       sec, secJointZ, secLines, priZ, levels,
       pri, priNeed, splicesPerBeam, beamsPerLevel,
       splices: splicesAll, corner, bbStiff: p.stiffeners || null,
